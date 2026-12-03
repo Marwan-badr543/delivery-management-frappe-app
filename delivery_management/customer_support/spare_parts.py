@@ -82,7 +82,8 @@ def stock_of(items, warehouse: str | None = None, exclude: str | None = None, fo
 			sum(case when r.status = %s then i.approved_qty else i.qty end) from `tabSpare Part Request Item` i
 		join `tabSpare Part Request` r on r.name = i.parent
 		where r.status in %s and r.warehouse = %s and r.name != %s and i.item_code in %s
-		group by i.item_code""", (APPROVED, OPEN, warehouse, exclude or "", items)))
+		group by i.item_code""" + (" lock in share mode" if for_update else ""),
+		(APPROVED, OPEN, warehouse, exclude or "", items)))
 	return {i: {"in_store": flt(in_store.get(i)), "held": flt(held.get(i)),
 		"free": flt(in_store.get(i)) - flt(held.get(i))} for i in items}
 
@@ -163,7 +164,7 @@ def _save(req) -> None:
 def update_ticket_cost(ticket_name: str) -> dict:
 	"""Parts cost = what was taken minus what came back, over the ticket's requests."""
 	parts = flt(frappe.db.sql("""select coalesce(sum(total_cost), 0) from `tabSpare Part Request`
-		where ticket = %s and status in %s""", (ticket_name, COSTED))[0][0])
+		where ticket = %s and status in %s lock in share mode""", (ticket_name, COSTED))[0][0])
 	repair = flt(frappe.db.get_value(t.ISSUE, ticket_name, "sm_repair_cost"))
 	values = {"sm_parts_cost": parts, "sm_total_cost": parts + repair}
 	frappe.db.set_value(t.ISSUE, ticket_name, values, update_modified=False)
@@ -257,7 +258,9 @@ def cancel(name: str, reason: str | None = None) -> None:
 	from delivery_management.api.drivers import _with_full_rights
 
 	req = _get(name)
-	_require(req.technician == frappe.session.user, _("Only {0}, who asked, can cancel this request.").format(
+	# The requester, or a System Manager (the technician left: Finish Repair must not stay blocked).
+	_require(req.technician == frappe.session.user or "System Manager" in frappe.get_roles(),
+		_("Only {0}, who asked, or a System Manager can cancel this request.").format(
 		req.technician_name or req.technician))
 	_require_status(req, *OPEN)
 	entry = req.issue_entry
@@ -352,9 +355,15 @@ def return_parts(name: str, rows) -> str:
 	ticket = _ticket_in_repair(req.ticket)
 	by_item = {r.item_code: r for r in req.items}
 	has = {i for i in frappe.get_all("Item", filters={"name": ["in", list(by_item)], "has_serial_no": 1}, pluck="name")}
-	back = []
+	# Rows of the same item are added together first: two rows "A, 2" check as one "A, 4".
+	merged: dict[str, dict] = {}
 	for row in rows or []:
-		code, qty = cstr(row.get("item_code")), flt(row.get("qty"))
+		m = merged.setdefault(cstr(row.get("item_code")), {"qty": 0, "serials": []})
+		m["qty"] += flt(row.get("qty"))
+		m["serials"] += _serials(row.get("serials"))
+	back = []
+	for code, row in merged.items():
+		qty = row["qty"]
 		if not qty:
 			continue
 		r = by_item.get(code)
@@ -363,7 +372,7 @@ def return_parts(name: str, rows) -> str:
 		left = flt(r.taken_qty) - flt(r.returned_qty)
 		if qty < 0 or qty > left or qty != int(qty):
 			frappe.throw(_("Return between 1 and {0} of {1}.").format(left, code))
-		serials = _serials(row.get("serials")) if code in has else []
+		serials = row["serials"] if code in has else []
 		if code in has:
 			_check_serials(code, serials, qty, None, _("out of the stores"))
 			outside = set(cstr(r.serial_no).split()) - set(cstr(r.returned_serials).split())
@@ -416,7 +425,10 @@ def set_repair_cost(ticket_name: str, amount) -> dict:
 
 def require_none_open(ticket_name: str) -> None:
 	"""The repair is not finished while parts are asked for or held."""
-	row = frappe.db.get_value(REQ, {"ticket": ticket_name, "status": ["in", OPEN]}, ["name", "status"], as_dict=True)
+	# Read fresh: a request sent while this one waited on the ticket lock counts too.
+	row = frappe.db.sql("select name, status from `tabSpare Part Request` where ticket = %s and status in %s "
+		"limit 1 lock in share mode", (ticket_name, OPEN), as_dict=True)
+	row = row[0] if row else None
 	if row:
 		frappe.throw(_("Spare part request {0} is still {1}. Take the parts or cancel the request first.").format(
 			row.name, _(row.status)), title=_("Spare parts open"))
@@ -450,7 +462,8 @@ def ticket_parts(ticket, view: str | None = None) -> dict:
 		mine = r.technician == user or approver
 		r["can"] = {
 			"take": repair and workshop and mine and r.status == APPROVED,
-			"cancel": repair and workshop and r.technician == user and r.status in OPEN,
+			"cancel": repair and r.status in OPEN and ((workshop and r.technician == user)
+				or "System Manager" in frappe.get_roles(user)),
 			"return": repair and workshop and mine and r.status == TAKEN,
 			"decide": repair and approver and r.status == PENDING,
 		}

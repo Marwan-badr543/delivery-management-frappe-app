@@ -346,10 +346,14 @@ def fetch_item(name: str, serial: str | None = None, report: str | None = None,
 	# At the customer the driver may correct the serial typed by customer service.
 	serial = _serial_to_move(ticket, serial, None, can_change=True)
 	t.log_technician_visit(ticket, completion_status, report)
+	# The warranty of the serial really taken (the one typed at the call may be wrong), read
+	# before the stock move touches the serial.
+	corrected = serial and serial != ticket.sm_serial_no
+	expiry = t.warranty_expiry(serial, ticket.get("sm_sales_invoice"), ticket.sm_item_code) if corrected else None
 	entry = _move(ticket, "Material Receipt", None, _transit(), serial)
-	if serial and serial != ticket.sm_serial_no:
+	if corrected:
 		ticket.sm_serial_no = serial
-		ticket.sm_warranty_expiry = ticket.sm_warranty_expiry or t.warranty_expiry(serial)
+		ticket.sm_warranty_expiry = expiry
 	driver = ticket.sm_driver
 	ticket.sm_driver = None
 	_set_step(ticket, t.STEP_TO_WORKSHOP)

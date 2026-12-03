@@ -83,7 +83,15 @@ def salesman_of(doc) -> str:
 
 
 def set_salesman(doc, method=None):
-	"""Sales Invoice ``before_submit``: freeze who made the sale (indexed, for the commission payment)."""
+	"""Sales Invoice ``before_submit``: freeze who made the sale (indexed, for the commission payment).
+	A credit note belongs to the salesman of the sale it returns, whoever makes the return."""
+	if doc.is_return and doc.return_against:
+		original = frappe.db.get_value("Sales Invoice", doc.return_against, ["dm_salesman", "posa_cashier", "owner"],
+			as_dict=True) if frappe.db.has_column("Sales Invoice", "posa_cashier") else \
+			frappe.db.get_value("Sales Invoice", doc.return_against, ["dm_salesman", "owner"], as_dict=True)
+		if original:
+			doc.dm_salesman = original.dm_salesman or original.get("posa_cashier") or original.owner
+			return
 	doc.dm_salesman = salesman_of(doc)
 
 
@@ -138,7 +146,10 @@ def _invoice_query(params: dict) -> str:
 	# The payment reads its rows through the commission index and skips returns it must not subtract.
 	unpaid = f"""and si.dm_salesman = %(unpaid_of)s and si.dm_commission_payment is null
 		and not {RETURN_OF_PAID}""" if params.get("unpaid_of") else ""
-	return f"""select si.name, {_salesman()} as user, si.creation, date_format(si.creation, '%%Y-%%m-01') as month,
+	# A payment counts a return in the month of the sale it returns: unpaid together, they cancel out.
+	month = "date_format(if(si.is_return = 1 and orig.name is not null, orig.creation, si.creation), '%%Y-%%m-01')" \
+		if params.get("unpaid_of") else "date_format(si.creation, '%%Y-%%m-01')"
+	return f"""select si.name, {_salesman()} as user, si.creation, {month} as month,
 			si.posting_date, si.customer, si.customer_name, not {RETURN_OF_PAID} as commissionable,
 			si.is_return, si.return_against, ifnull(si.dm_order_type, '') as order_type, si.status,
 			{TOTAL_COLUMN} - %(exclude)s * {SERVICE_TOTAL} as total,
@@ -147,6 +158,7 @@ def _invoice_query(params: dict) -> str:
 			coalesce(sum(sii.dm_small_units), 0) as small_units
 		from `tabSales Invoice` si {"force index (dm_commission_index)" if params.get("unpaid_of") else ""}
 		left join `tabSales Invoice Item` sii on sii.parent = si.name and sii.parenttype = 'Sales Invoice'
+		{"left join `tabSales Invoice` orig on orig.name = si.return_against" if params.get("unpaid_of") else ""}
 		where si.company = %(company)s and si.docstatus = 1
 			{"" if params.get("unpaid_of") else "and si.creation >= %(start)s"} and si.creation < %(end)s
 			{unpaid}
@@ -373,6 +385,9 @@ def branch_summary(params: dict, branch: str) -> dict:
 		"invoices": cint(r.invoices), **{k: _money(r[k]) for k in MONEY_KEYS}}
 
 
+EXPORT_LIMIT = 20000  # the CSV export warns when the period has more invoices
+
+
 def invoices(from_date, to_date, company: str, user: str | None = None, search: str | None = None,
 		page: int = 0, page_len: int | None = INVOICES_PER_PAGE, exclude_services: bool = True,
 		pos_profile: str | None = None, branch: str | None = None) -> dict:
@@ -381,7 +396,7 @@ def invoices(from_date, to_date, company: str, user: str | None = None, search: 
 	query = _invoice_query(params)
 	count = cint(frappe.db.sql(f"select count(*) from ({query}) inv", params)[0][0])
 	# The export (no page) is capped too, so one click cannot read a whole year of lines.
-	limit = f"limit {cint(page_len)} offset {cint(page) * cint(page_len)}" if page_len else "limit 20000"
+	limit = f"limit {cint(page_len)} offset {cint(page) * cint(page_len)}" if page_len else f"limit {EXPORT_LIMIT}"
 	rows = frappe.db.sql(f"{query} order by si.creation desc {limit}", params, as_dict=True)
 	return {"count": count, "page": cint(page), "page_len": page_len, "invoices": [{
 		"name": inv.name,
@@ -413,7 +428,7 @@ def _clean_qty(value):
 # ---------------------------------------------------------------- commission payment
 
 
-def unpaid_commission(salesman: str, company: str, to_month, exclude_services: bool = True, basis: str = "total",
+def unpaid_commission(salesman: str, company: str, to_month, exclude_services: bool = True, basis: str = "net_total",
 		from_month=None, names: list[str] | None = None) -> dict:
 	"""What a Sales Commission Payment pays: every invoice / return of the salesman whose
 	commission is not paid yet, created up to the end of ``to_month`` (late ones from older
@@ -464,4 +479,50 @@ def unpaid_commission(salesman: str, company: str, to_month, exclude_services: b
 				"amount": _money(r[basis]), "small_units": _clean_qty(r.small_units),
 				"percent": result["percent"], "commission": _money(flt(r[basis]) * factor),
 			})
-	return {"months": months, "invoices": invoices, "total": _money(sum(m["commission"] for m in months))}
+	earned = _money(sum(m["commission"] for m in months))
+	deductions = paid_returns(salesman, company, end, basis, exclude_services, names)
+	total, kept = earned, []
+	for d in deductions:  # oldest first; what does not fit waits for the next payment
+		if total + d["commission"] < -0.0005:
+			break
+		total += d["commission"]
+		kept.append(d)
+	return {"months": months, "invoices": invoices + kept, "total": _money(total), "earned": earned,
+		"deducted": _money(sum(d["commission"] for d in kept)),
+		"waiting": _money(sum(d["commission"] for d in deductions[len(kept):]))}
+
+
+def paid_returns(salesman: str, company: str, end, basis: str = "net_total", exclude_services: bool = True,
+		names: list[str] | None = None) -> list[dict]:
+	"""Returns of the salesman's sales whose commission was already paid and that were not taken
+	back yet: each takes back the commission paid for its sale, in the share it returns
+	(e.g. 400 of a 1000 sale paid 20 takes back 8), whatever the % now."""
+	params = _params(end, end, company, exclude_services=exclude_services)
+	params["salesman"] = salesman
+	rows = frappe.db.sql(f"""select si.name, si.creation, si.customer, si.customer_name, si.return_against,
+			{TOTAL_COLUMN} - %(exclude)s * {SERVICE_TOTAL} as total,
+			si.base_net_total - %(exclude)s * {SERVICE_NET} as net_total,
+			coalesce(sum(sii.dm_small_units), 0) as small_units
+		from `tabSales Invoice` si
+		left join `tabSales Invoice Item` sii on sii.parent = si.name and sii.parenttype = 'Sales Invoice'
+		where si.company = %(company)s and si.docstatus = 1 and si.is_return = 1 and si.dm_salesman = %(salesman)s
+			and si.dm_commission_payment is null and si.creation < %(end)s and {RETURN_OF_PAID}
+		group by si.name order by si.creation""", params, as_dict=True)
+	if names is not None:
+		rows = [r for r in rows if r.name in set(names)]
+	if not rows:
+		return []
+	paid = {r.sales_invoice: r for r in frappe.db.sql("""select i.sales_invoice, i.amount, i.commission
+		from `tabSales Commission Payment Invoice` i join `tabSales Commission Payment` p on p.name = i.parent
+		where p.docstatus = 1 and i.deduction = 0 and i.sales_invoice in %s""",
+		(tuple(r.return_against for r in rows),), as_dict=True)}
+	out = []
+	for r in rows:
+		sale = paid.get(r.return_against)
+		share = min(abs(flt(r[basis])) / abs(flt(sale.amount)), 1) if sale and flt(sale.amount) else 0
+		taken = _money(-flt(sale.commission) * share) if sale else 0
+		out.append({"sales_invoice": r.name, "deduction": 1, "month": str(month_start(r.creation)), "late": 0,
+			"created": str(r.creation)[:19], "customer_name": r.customer_name or r.customer, "is_return": 1,
+			"return_against": r.return_against, "amount": _money(r[basis]), "small_units": _clean_qty(r.small_units),
+			"percent": 0, "commission": taken})
+	return out

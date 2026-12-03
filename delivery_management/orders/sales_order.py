@@ -13,9 +13,11 @@ user cannot pick a taken slot by typing it in.
 
 from __future__ import annotations
 
+import json
+
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from delivery_management.orders import address as address_utils
 from delivery_management.orders import reservation
@@ -161,9 +163,15 @@ def update_status(status, name):
 	"""ERPNext's Close / Re-open of the Sales Order form; a closed order's reserved stock is freed."""
 	from erpnext.selling.doctype.sales_order.sales_order import update_status as erpnext_update_status
 
+	from delivery_management.orders import guards
+
+	if status == "Closed":
+		guards.before_close(name)
+	elif frappe.db.get_value("Sales Order", name, "status") == "Closed":
+		guards.before_reopen(name)
 	erpnext_update_status(status, name)
 	if status == "Closed":
-		reservation.release_undelivered(name)
+		guards.after_close(name)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -173,8 +181,46 @@ def close_or_unclose_sales_orders(names, status):
 
 	from erpnext.selling.doctype.sales_order.sales_order import close_or_unclose_sales_orders as erpnext_close
 
+	from delivery_management.orders import guards
+
+	for name in json.loads(names):
+		if status == "Closed":
+			guards.before_close(name)
+		else:
+			guards.before_reopen(name)
 	erpnext_close(names, status)
 	if status == "Closed":
 		for name in json.loads(names):
 			if frappe.db.get_value("Sales Order", name, "status") == "Closed":
-				reservation.release_undelivered(name)
+				guards.after_close(name)
+
+
+def before_update_after_submit(doc, method=None):
+	"""ERPNext's Update Items saves a submitted order without the booking code: refused while the
+	order holds a delivery slot or AC day, so its AC units and slot cannot drift from the items."""
+	before = doc.get_doc_before_save()
+	if not before or not engine.get_reservations(doc.doctype, doc.name):
+		return
+	def qtys(d):
+		return sorted((r.item_code, flt(r.qty)) for r in d.items)
+	if qtys(before) != qtys(doc):
+		frappe.throw(_("{0} holds a delivery booking: its items cannot be changed here. Cancel lines on "
+			"Return / Exchange, or make a new order.").format(doc.name), title=_("Booked order"))
+
+
+@frappe.whitelist()
+def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+	"""ERPNext's "Update Items". It saves the rows before the order, so the order's own check
+	(``before_update_after_submit``) never sees the old quantities: a booked Sales Order is
+	checked here first, against the rows as they are saved now. Rates may still change."""
+	from erpnext.controllers.accounts_controller import update_child_qty_rate as erpnext_update
+
+	if parent_doctype == "Sales Order" and engine.get_reservations(parent_doctype, parent_doctype_name):
+		rows = json.loads(trans_items) if isinstance(trans_items, str) else trans_items
+		saved = {r.name: (r.item_code, flt(r.qty)) for r in frappe.get_all("Sales Order Item",
+			filters={"parent": parent_doctype_name, "parenttype": parent_doctype}, fields=["name", "item_code", "qty"])}
+		asked = {r.get("docname"): (r.get("item_code"), flt(r.get("qty"))) for r in rows}
+		if asked != saved:
+			frappe.throw(_("{0} holds a delivery booking: its items cannot be changed here. Cancel lines on "
+				"Return / Exchange, or make a new order.").format(parent_doctype_name), title=_("Booked order"))
+	return erpnext_update(parent_doctype, trans_items, parent_doctype_name, child_docname)

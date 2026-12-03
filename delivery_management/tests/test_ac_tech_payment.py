@@ -21,6 +21,7 @@ class TestACTechPayment(DriversTestCase):
 		self.company = company().name
 		self.cash = frappe.db.get_value("Account", {"company": self.company, "account_type": "Cash", "is_group": 0})
 		frappe.db.set_value("User", self.ac1, "dm_ac_unit_cost", 10)
+		self.settings(ac_tech_max_orders_per_day=5)  # the daily limit counts AC units: a 3-unit job must fit
 		self.installed = [self.install(units, add_days(DAY, i)) for i, units in enumerate((1, 2, 3))]
 
 	def install(self, units, day):
@@ -89,4 +90,4 @@ class TestACTechPayment(DriversTestCase):
 	def test_a_paid_installation_note_cannot_be_cancelled(self):
 		self.pay(self.installed[:1])
 		dn = frappe.get_doc("Delivery Note", self.installed[0])
-		self.assertRaises(frappe.LinkExistsError, dn.cancel)
+		self.assertRaises(frappe.ValidationError, dn.cancel)  # delivered: never cancelled (and paid)

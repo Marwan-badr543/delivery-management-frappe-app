@@ -304,6 +304,11 @@ def take_off_note(delivery_note: str, lines: list) -> list[str]:
 	dn = frappe.get_doc(DN, delivery_note, for_update=True)
 	if not (dn.docstatus == 0 and dn.get("dm_delivery_status") == ON_THE_WAY):
 		frappe.throw(_("Only goods of an order On the way can be taken off its note."))
+	# The lines read fresh after the lock: a request sent twice (a slow phone) sees what the
+	# first one already took off, not the note as it was before.
+	fresh = dict(frappe.db.sql("select name, qty from `tabDelivery Note Item` where parent = %s for update", dn.name))
+	if set(fresh) != {r.name for r in dn.items} or any(abs(flt(fresh[r.name]) - flt(r.qty)) > EPSILON for r in dn.items):
+		frappe.throw(_("{0} was just changed. Refresh and try again.").format(dn.name), title=_("Changed"))
 	rows = {r.name: r for r in dn.items}
 	by_line = {line.key: line for line in stock_lines(dn)}
 	serials: dict[str, list[str]] = {k: list(line.serials) for k, line in by_line.items()}

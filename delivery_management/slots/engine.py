@@ -356,7 +356,7 @@ def _reserve_delivery(area, delivery_date, delivery_time, force, now, common) ->
 			_unavailable(_("Delivery area {0} is disabled.").format(area))
 		if is_too_soon(date, time, get_settings().slot_lead_time_hours, now):
 			_unavailable(_("The {0} slot on {1} is too soon or already passed.").format(time[:5], date))
-		if _row_exists(DISABLED, disabled_key(SOURCE_MANUAL, area, date, time)):
+		if _manually_closed(area, date, time):
 			_unavailable(_("The {0} slot on {1} in {2} is closed.").format(time[:5], date, area))
 		if cint(counter.is_full) or area_row.cars_number <= 0:
 			_unavailable(
@@ -365,7 +365,7 @@ def _reserve_delivery(area, delivery_date, delivery_time, force, now, common) ->
 				)
 			)
 
-	_write_counter(counter.name, area, date, time, reserved + 1, area_row.cars_number)
+	_write_counter(counter.name, area, date, time, reserved + 1, area_row.cars_number, counter.is_full)
 	return _insert_ledger(
 		SLOT_DELIVERY, area=area, delivery_date=date, delivery_time=time, qty=1, **common
 	)
@@ -437,9 +437,12 @@ def move_reservation(
 	old = frappe.db.get_value(LEDGER, reservation, ["slot_type", "area", "delivery_date", "delivery_time"], as_dict=True)
 	lock_in_order([old], ac_dates=[ac_date] if row.slot_type == SLOT_AC else [],
 		slots=[(area, delivery_date, delivery_time)] if row.slot_type != SLOT_AC else [])
-	_release_rows([row.name])
+	if not _release_rows([row.name]):
+		frappe.throw(_("Reservation {0} was just freed. Refresh the page.").format(reservation))
+	# add_to_existing: a support ticket or a return may hold two trips; the moved one is replaced.
 	common = dict(
-		customer=row.customer, contact_phone=row.contact_phone, remarks=row.remarks, force=force, now=now
+		customer=row.customer, contact_phone=row.contact_phone, remarks=row.remarks, force=force, now=now,
+		add_to_existing=True,
 	)
 	if row.slot_type == SLOT_AC:
 		booked = reserve(row.reference_doctype, row.reference_name, ac_date=ac_date, ac_units=row.qty, **common)
@@ -482,7 +485,7 @@ def _release_rows(names: list[str]) -> int:
 	)
 	# Same lock order as lock_in_order: AC days before delivery slots, each by date.
 	rows = sorted((r for r in rows if r.status == STATUS_RESERVED), key=lambda r: (r.slot_type != SLOT_AC,
-		str(r.delivery_date), r.area or "", str(r.delivery_time or "")))
+		r.area or "", str(r.delivery_date), to_time_str(r.delivery_time) if r.delivery_time else ""))
 	for r in rows:
 		if r.slot_type == SLOT_AC:
 			day = _lock_ac_day(r.delivery_date)
@@ -496,6 +499,7 @@ def _release_rows(names: list[str]) -> int:
 				r.delivery_time,
 				max(cint(counter.reserved_count) - cint(r.qty), 0),
 				get_area(r.area).cars_number,
+				counter.is_full,
 			)
 		frappe.db.set_value(
 			LEDGER,
@@ -552,7 +556,7 @@ def resync_area(area: str, from_date=None) -> None:
 		order_by="delivery_date asc, delivery_time asc",
 	):
 		locked = _lock_counter(area, c.delivery_date, c.delivery_time)
-		_write_counter(locked.name, area, c.delivery_date, c.delivery_time, cint(locked.reserved_count), cars)
+		_write_counter(locked.name, area, c.delivery_date, c.delivery_time, cint(locked.reserved_count), cars, locked.is_full)
 
 
 def resync_ac_days(from_date=None) -> None:
@@ -568,38 +572,34 @@ def resync_ac_days(from_date=None) -> None:
 def rebuild_from_ledger(from_date=None) -> dict:
 	"""Repair tool: regenerate every counter from the ledger.
 
-	Counters are only a cache of the ledger, so this is always safe. Run with
-	``bench --site <site> execute delivery_management.slots.engine.rebuild_from_ledger``.
+	Safe while people book: each counter is locked first (AC days, then delivery slots, each
+	sorted, as everywhere) and only then its bookings are counted with a locking read.
+	Run with ``bench --site <site> execute delivery_management.slots.engine.rebuild_from_ledger``.
 	"""
 	from_date = to_date(from_date) if from_date else now_datetime().date()
-	delivery_totals: dict[tuple, int] = {}
-	ac_totals: dict[datetime.date, int] = {}
-	for r in frappe.get_all(
-		LEDGER,
-		filters={"status": STATUS_RESERVED, "delivery_date": [">=", from_date]},
-		fields=["slot_type", "area", "delivery_date", "delivery_time", "qty"],
-	):
-		if r.slot_type == SLOT_AC:
-			ac_totals[r.delivery_date] = ac_totals.get(r.delivery_date, 0) + cint(r.qty)
-		else:
-			key = (r.area, r.delivery_date, to_time_str(r.delivery_time))
-			delivery_totals[key] = delivery_totals.get(key, 0) + cint(r.qty)
+	keys = frappe.db.sql(f"""select distinct slot_type, area, delivery_date, delivery_time from `tab{LEDGER}`
+		where status = %s and delivery_date >= %s""", (STATUS_RESERVED, from_date), as_dict=True)
+	ac_days = {to_date(r.delivery_date) for r in keys if r.slot_type == SLOT_AC}
+	ac_days |= {to_date(d) for d in frappe.get_all(AC_DAY, filters={"delivery_date": [">=", from_date]},
+		pluck="delivery_date")}
+	slots = {(r.area, to_date(r.delivery_date), to_time_str(r.delivery_time)) for r in keys
+		if r.slot_type != SLOT_AC and r.area and r.delivery_time}
+	slots |= {(c.area, to_date(c.delivery_date), to_time_str(c.delivery_time)) for c in frappe.get_all(
+		COUNTER, filters={"delivery_date": [">=", from_date]}, fields=["area", "delivery_date", "delivery_time"])}
 
-	for c in frappe.get_all(
-		COUNTER, filters={"delivery_date": [">=", from_date]}, fields=["area", "delivery_date", "delivery_time"]
-	):
-		delivery_totals.setdefault((c.area, c.delivery_date, to_time_str(c.delivery_time)), 0)
-	for d in frappe.get_all(AC_DAY, filters={"delivery_date": [">=", from_date]}, pluck="delivery_date"):
-		ac_totals.setdefault(d, 0)
-
-	for (area, date, time), total in delivery_totals.items():
-		counter = _lock_counter(area, date, time)
-		_write_counter(counter.name, area, date, time, total, get_area(area).cars_number)
-	for date, total in ac_totals.items():
+	for date in sorted(ac_days):
 		day = _lock_ac_day(date)
+		total = cint(frappe.db.sql(f"""select coalesce(sum(qty), 0) from `tab{LEDGER}` where status = %s
+			and slot_type = %s and delivery_date = %s lock in share mode""", (STATUS_RESERVED, SLOT_AC, date))[0][0])
 		_write_ac_day(day.name, total, _ac_capacity(day))
+	for area, date, time in sorted(slots):
+		counter = _lock_counter(area, date, time)
+		total = cint(frappe.db.sql(f"""select coalesce(sum(qty), 0) from `tab{LEDGER}` where status = %s
+			and slot_type != %s and area = %s and delivery_date = %s and delivery_time = %s lock in share mode""",
+			(STATUS_RESERVED, SLOT_AC, area, date, time))[0][0])
+		_write_counter(counter.name, area, date, time, total, get_area(area).cars_number, counter.is_full)
 
-	return {"delivery_slots": len(delivery_totals), "ac_days": len(ac_totals)}
+	return {"delivery_slots": len(slots), "ac_days": len(ac_days)}
 
 
 # ---------------------------------------------------------------------------
@@ -648,6 +648,12 @@ def _lock_or_create(doctype: str, name: str, columns: str, values: dict) -> frap
 	return row
 
 
+def _manually_closed(area, date, time) -> bool:
+	"""Read fresh under the counter lock: a slot closed by hand a moment ago counts."""
+	return bool(frappe.db.sql(f"select name from `tab{DISABLED}` where name = %s lock in share mode",
+		disabled_key(SOURCE_MANUAL, area, date, time)))
+
+
 def _row_exists(doctype: str, name: str) -> bool:
 	"""Non-locking (snapshot) read; may be stale, callers must tolerate that."""
 	return bool(frappe.db.exists(doctype, name))
@@ -661,28 +667,31 @@ def _select_for_update(doctype: str, name: str, columns: str):
 
 
 def _insert_if_missing(doctype: str, name: str, **values) -> None:
-	"""Insert, treating "another transaction just inserted it" as success."""
-	savepoint = "dm_" + frappe.generate_hash(length=10)
-	frappe.db.savepoint(savepoint)
-	try:
-		_insert(doctype, name, **values)
-	except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
-		frappe.db.rollback(save_point=savepoint)
-
-
-def _insert(doctype: str, name: str, **values):
+	"""Insert, treating "another transaction just inserted it" as success. One
+	``INSERT ... ON DUPLICATE KEY UPDATE`` takes the row's exclusive lock at once: no
+	"already exists" message for the user, and no deadlock when three bookings create the
+	same new row together (a plain insert that waits on a duplicate key only gets a shared lock)."""
 	doc = frappe.get_doc({"doctype": doctype, **values})
 	doc.name = name
-	doc.flags.name_set = True
-	doc.insert(ignore_permissions=True, set_name=name)
-	return doc
+	now = frappe.utils.now()
+	doc.creation = doc.modified = now
+	doc.owner = doc.modified_by = frappe.session.user
+	doc.docstatus = 0
+	row = doc.get_valid_dict(convert_dates_to_str=True, ignore_nulls=True)
+	columns = ", ".join(f"`{c}`" for c in row)
+	frappe.db.sql(f"insert into `tab{doctype}` ({columns}) values ({', '.join(['%s'] * len(row))}) "
+		"on duplicate key update `name` = `name`", list(row.values()))
 
 
-def _write_counter(name, area, date, time, reserved: int, cars: int) -> None:
+def _write_counter(name, area, date, time, reserved: int, cars: int, was_full=None) -> None:
+	"""``was_full``: the locked counter's flag before this write. The "full" row is written only
+	when the flag changes (no needless insert or delete, no gap lock on a missing row)."""
 	is_full = reserved >= cars
 	frappe.db.set_value(
 		COUNTER, name, {"reserved_count": reserved, "capacity": cars, "is_full": 1 if is_full else 0}
 	)
+	if was_full is not None and bool(cint(was_full)) == is_full:
+		return
 	_set_block_row(SOURCE_CAPACITY, area, date, time, is_full, _("Full: {0}/{1} cars booked").format(reserved, cars))
 
 

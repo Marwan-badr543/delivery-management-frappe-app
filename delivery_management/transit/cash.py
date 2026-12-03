@@ -9,6 +9,8 @@ office receives it.
   Journal Entry moves it from Cash With Drivers into the store's cash account (the Cash
   mode's default account), each order logs "Cash handed over" and the rows are removed.
   So the Cash With Drivers balance is always the sum of the open rows.
+* A refund the driver paid at the door of a return pickup is a negative row (no Delivery
+  Note, ``return_request`` set): it lowers what he hands over.
 * A Payment Entry cancelled before the hand-over takes its row with it.
 """
 
@@ -76,6 +78,11 @@ def on_payment_cancel(doc, method=None):
 	frappe.db.delete(CASH, {"payment_entry": doc.name})
 
 
+def _what(row) -> str:
+	"""The order of a cash row, or the return pickup whose refund the driver paid."""
+	return row.delivery_note or row.get("return_request") or row.sales_invoice or row.name
+
+
 def receive(names: list[str]) -> list[str]:
 	"""The office received these rows' cash: one Journal Entry per company and mode, the
 	orders logged, the rows removed. Returns the Journal Entries."""
@@ -96,10 +103,13 @@ def receive(names: list[str]) -> list[str]:
 		drivers = ", ".join(sorted({r.driver_name or r.driver for r in group}))
 		je = frappe.get_doc({
 			"doctype": "Journal Entry", "voucher_type": "Cash Entry", "company": company, "posting_date": nowdate(),
-			"user_remark": _("Cash handed over by {0}: {1}").format(drivers, ", ".join(r.delivery_note for r in group)),
+			"user_remark": _("Cash handed over by {0}: {1}").format(drivers, ", ".join(_what(r) for r in group)),
+			# A driver who paid more refunds than he collected gets the difference back.
 			"accounts": [
-				{"account": store_cash_account(mode, company), "debit_in_account_currency": total},
-				{"account": drivers_account(company), "credit_in_account_currency": total},
+				{"account": store_cash_account(mode, company), **({"debit_in_account_currency": total} if total >= 0
+					else {"credit_in_account_currency": -total})},
+				{"account": drivers_account(company), **({"credit_in_account_currency": total} if total >= 0
+					else {"debit_in_account_currency": -total})},
 			],
 		})
 		je.flags.ignore_permissions = True

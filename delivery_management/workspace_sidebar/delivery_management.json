@@ -122,6 +122,45 @@
    "idx": 9
   },
   {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Delivery Transit",
+   "link_to": "Delivery Transit",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 10
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Driver Schedule",
+   "link_to": "Driver Schedule",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 11
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Driver Cash",
+   "link_to": "Driver Cash",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 12
+  },
+  {
    "child": 0,
    "collapsible": 1,
    "icon": "",
@@ -130,7 +169,7 @@
    "label": "Customer Service",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 10
+   "idx": 13
   },
   {
    "child": 1,
@@ -143,7 +182,7 @@
    "link_type": "Page",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 11
+   "idx": 14
   },
   {
    "child": 1,
@@ -156,7 +195,7 @@
    "link_type": "Page",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 12
+   "idx": 15
   },
   {
    "child": 1,
@@ -169,7 +208,33 @@
    "link_type": "Page",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 13
+   "idx": 16
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "file",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Spare Parts",
+   "link_to": "spare-parts",
+   "link_type": "Page",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 17
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Spare Part Requests",
+   "link_to": "Spare Part Request",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 18
   },
   {
    "child": 1,
@@ -182,7 +247,33 @@
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 14
+   "idx": 19
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Return Requests",
+   "link_to": "Return Request",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 20
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Customer Returns",
+   "link_to": "Customer Return",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 21
   },
   {
    "child": 0,
@@ -193,7 +284,7 @@
    "label": "Reports",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 15
+   "idx": 22
   },
   {
    "child": 1,
@@ -206,7 +297,7 @@
    "link_type": "Page",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 16
+   "idx": 23
   },
   {
    "child": 1,
@@ -219,7 +310,7 @@
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 17
+   "idx": 24
   },
   {
    "child": 1,
@@ -232,7 +323,7 @@
    "link_type": "Page",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 18
+   "idx": 25
   },
   {
    "child": 1,
@@ -245,7 +336,7 @@
    "link_type": "Page",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 19
+   "idx": 26
   },
   {
    "child": 1,
@@ -258,7 +349,33 @@
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 20
+   "idx": 27
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Sales Commission Payments",
+   "link_to": "Sales Commission Payment",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 28
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Order Log",
+   "link_to": "Order Log",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 29
   },
   {
    "child": 0,
@@ -269,7 +386,7 @@
    "label": "Setup",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 21
+   "idx": 30
   },
   {
    "child": 1,
@@ -282,7 +399,7 @@
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 22
+   "idx": 31
   },
   {
    "child": 1,
@@ -295,10 +412,75 @@
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 23
+   "idx": 32
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "AC Day Capacity",
+   "link_to": "AC Day Capacity",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 33
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Delivery Slot Reservations",
+   "link_to": "Delivery Slot Reservation",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 34
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Delivery Slot Counters",
+   "link_to": "Delivery Slot Counter",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 35
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Delivery Disabled Slots",
+   "link_to": "Delivery Disabled Slot",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 36
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Delivery Work Hours",
+   "link_to": "Delivery Work Hour",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 37
   }
  ],
- "modified": "2026-11-09 11:00:00.000000",
+ "modified": "2026-12-03 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Management",

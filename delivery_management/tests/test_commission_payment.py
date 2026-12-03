@@ -106,6 +106,22 @@ class TestSalesCommissionPayment(SalesStatsCase):
 		self.assertEqual(self.row(page, SECOND)["total"], -100)
 		self.assertEqual(self.row(page, SECOND)["months"][0]["commission"]["total"]["amount"], 0)
 
+	def test_return_of_a_paid_sale_takes_back_what_was_paid(self):
+		sold = self.sale([(self.w.tv, 1, 100)], self.m1)
+		first = self.pay(self.m1)
+		paid_for_sale = next(flt(r.commission) for r in first.invoices if r.sales_invoice == sold)
+		ret = self.credit_note(sold, self.w.tv, owner=SECOND)
+		self.set_created(ret, f"{self.m2} 10:00:00")
+		# Nothing earned in the month yet: the deduction waits for the next payment.
+		self.assertEqual(self.unpaid(self.m2)["invoices"], [])
+		earned = self.sale([(self.w.tv, 2, 100)], self.m2)
+		doc = self.pay(self.m2)
+		row = next(r for r in doc.invoices if r.sales_invoice == ret)
+		self.assertEqual((row.deduction, flt(row.commission)), (1, -paid_for_sale))
+		earned_row = next(r for r in doc.invoices if r.sales_invoice == earned)
+		self.assertAlmostEqual(flt(doc.total_amount), flt(earned_row.commission) - paid_for_sale, places=3)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", ret, "dm_commission_payment"), doc.name)
+
 	def test_return_before_payment_is_subtracted(self):
 		kept = self.sale([(self.w.tv, 1, 100)], self.m1)
 		sold = self.sale([(self.w.tv, 1, 100)], self.m1)

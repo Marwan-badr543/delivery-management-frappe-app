@@ -65,18 +65,9 @@ class SalesCommissionPayment(Document):
 			frappe.throw(_("The Commission Account must be an expense account of {0}.").format(self.company))
 
 	def _set_rows(self):
-		"""Every row from the server, for the invoices in the list: each one must still be an
-		unpaid sale of this salesman up to To Month."""
-		names = [r.sales_invoice for r in self.invoices]
-		twice = {n for n in names if names.count(n) > 1}
-		if twice:
-			frappe.throw(_("{0} is in the list more than once.").format(", ".join(sorted(twice))))
-		result = self.calculate(names)
-		found = {r["sales_invoice"] for r in result["invoices"]}
-		wrong = [n for n in names if n not in found]
-		if wrong:
-			frappe.throw(_("{0}: not a sale of {1} with unpaid commission up to {2}.").format(
-				", ".join(wrong), self.salesman, self.to_month.strftime("%B %Y")))
+		"""Every row comes from the server: all the salesman's unpaid sales and returns up to To
+		Month, and the returns of paid sales to take back (rows cannot be removed by hand)."""
+		result = self.calculate()
 		self.set("invoices", result["invoices"])
 		self.set("months", result["months"])
 		self.total_amount = result["total"]
@@ -126,8 +117,12 @@ class SalesCommissionPayment(Document):
 		self.db_set("journal_entry", je.name)
 
 	def on_cancel(self):
-		frappe.db.sql("update `tabSales Invoice` set dm_commission_payment = null where dm_commission_payment = %s",
-			self.name)
+		# Only this payment's own invoices, found by name (the primary key): no scan of all
+		# invoices, so POS sales are not held up while it runs.
+		names = [r.sales_invoice for r in self.invoices]
+		if names:
+			frappe.db.sql("""update `tabSales Invoice` set dm_commission_payment = null
+				where name in %(names)s and dm_commission_payment = %(me)s""", {"names": names, "me": self.name})
 		if self.journal_entry:
 			je = frappe.get_doc("Journal Entry", self.journal_entry)
 			if je.docstatus == 1:
@@ -147,7 +142,7 @@ def _store(run_id: str, value: dict) -> None:
 
 
 @frappe.whitelist()
-def start_unpaid(salesman, company, to_month, exclude_services=1, basis="Total (incl. VAT)", from_month=None):
+def start_unpaid(salesman, company, to_month, exclude_services=1, basis="Net Total (excl. VAT)", from_month=None):
 	"""Queue the calculation of the salesman's unpaid commission. Returns ``{key, status[, result]}``."""
 	frappe.has_permission("Sales Commission Payment", "create", throw=True)
 	if basis not in BASIS:

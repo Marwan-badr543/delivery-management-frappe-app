@@ -258,9 +258,12 @@ class TestSerialRule(SupportTestCase):
 		invoice, serial = self.sold_tv()
 		name = self.at_pickup(sales_invoice=invoice, serial_no=serial)
 		_other_invoice, other = self.sold_tv()
+		frappe.db.set_value("Serial No", serial, "warranty_expiry_date", "2030-01-01")
+		frappe.db.set_value("Serial No", other, "warranty_expiry_date", "2031-06-30")
 		# Filled from the ticket; the driver corrects it at the customer.
 		self.as_(self.tech1, api.fetch_item, name, other, "Took it")
 		self.assertEqual(frappe.db.get_value("Issue", name, "sm_serial_no"), other)
+		self.assertEqual(str(frappe.db.get_value("Issue", name, "sm_warranty_expiry")), "2031-06-30")  # the new serial's
 		# From now on only that serial moves.
 		self.assertRaises(frappe.ValidationError, self.as_, self.maint, api.receive_in_workshop, name, serial)
 		self.as_(self.maint, api.receive_in_workshop, name)

@@ -108,13 +108,23 @@ class TestSpareParts(SupportTestCase):
 		self.as_(self.boss, sp_api.approve, own)
 		self.assertEqual(frappe.db.get_value(sp.REQ, own, "status"), "Approved")
 
-	def test_only_the_requester_cancels_from_maintenance(self):
+	def test_only_the_requester_or_a_system_manager_cancels(self):
 		name = self.approved((self.screw, 1))
-		self.assertRaises(frappe.PermissionError, self.as_, self.boss, sp_api.cancel, name)
 		self.assertRaises(frappe.PermissionError, self.as_, self.maint2, sp_api.cancel, name)
 		can = lambda who, view: self.as_(who, api.get_ticket_detail, self.ticket, view)["parts"]["requests"][0]["can"]["cancel"]
-		self.assertEqual((can(self.maint, "maintenance"), can(self.maint, "cs"), can(self.boss, "maintenance")), (True, False, False))
+		self.assertEqual((can(self.maint, "maintenance"), can(self.maint, "cs"), can(self.maint2, "maintenance"),
+			can(self.boss, "maintenance")), (True, False, False, True))
 		self.as_(self.maint, sp_api.cancel, name)
+		other = self.approved((self.screw, 1))
+		self.as_(self.boss, sp_api.cancel, other)  # the technician left: a System Manager ends it
+		self.assertEqual(frappe.db.get_value(sp.REQ, other, "status"), "Cancelled")
+
+	def test_same_item_twice_is_checked_as_one(self):
+		name = self.approved((self.screw, 2))
+		self.as_(self.maint, sp_api.take, name)
+		self.assertRaises(frappe.ValidationError, self.as_, self.maint, sp_api.return_parts, name,
+			frappe.as_json([{"item_code": self.screw, "qty": 2}, {"item_code": self.screw, "qty": 2}]))
+		self.assertEqual(self.qty(self.screw), 8)
 
 	def test_reject_needs_a_reason(self):
 		name = self.ask((self.screw, 1))

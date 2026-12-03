@@ -32,6 +32,8 @@ app_include_js = [
 	"pos_reload_qty.bundle.js",
 	"pos_returns.bundle.js",
 	"slot_move.bundle.js",
+	"return_tickets.bundle.js",
+	"date_click.bundle.js",
 ]
 
 # include js, css files in header of web template
@@ -154,7 +156,10 @@ doc_events = {
 			"delivery_management.orders.delivery_note.create_from_sales_order",
 			"delivery_management.control.log.on_sales_order_submit",
 		],
+		"before_cancel": "delivery_management.orders.guards.sales_order_before_cancel",
+		"before_update_after_submit": "delivery_management.orders.sales_order.before_update_after_submit",
 		"on_cancel": [
+			"delivery_management.orders.guards.sales_order_on_cancel",
 			"delivery_management.orders.events.on_sales_order_cancel",
 			"delivery_management.control.log.on_sales_order_cancel",
 		],
@@ -190,7 +195,10 @@ doc_events = {
 			"delivery_management.returns.service.after_return",
 			"delivery_management.control.log.on_delivery",
 		],
-		"before_cancel": "delivery_management.orders.reservation.undeliver",
+		"before_cancel": [
+			"delivery_management.orders.guards.delivery_note_before_cancel",
+			"delivery_management.orders.reservation.undeliver",
+		],
 		"on_update": "delivery_management.drivers.delivery_note.on_update",
 		"on_cancel": [
 			"delivery_management.drivers.delivery_note.on_cancel",
@@ -204,6 +212,7 @@ doc_events = {
 		],
 	},
 	"Payment Entry": {
+		"before_cancel": "delivery_management.orders.guards.payment_entry_before_cancel",
 		"on_submit": [
 			"delivery_management.returns.service.settle_after_payment",
 			"delivery_management.control.log.on_payment_submit",
@@ -215,15 +224,21 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"before_validate": "delivery_management.orders.taxes.apply_default",
-		"before_submit": "delivery_management.stats.sales.set_salesman",
+		"before_submit": [
+			"delivery_management.orders.guards.returns_only_by_the_app",
+			"delivery_management.stats.sales.set_salesman",
+		],
 		"validate": [
+			"delivery_management.orders.free_items.link_to_order",
 			"delivery_management.customer_support.spare_parts.guard_selling",
 			"delivery_management.orders.serial_choice.apply_to_packed_items",
 			"delivery_management.stats.units.set_line_units",
 		],
 		"on_submit": "delivery_management.control.log.on_invoice_submit",
+		"before_cancel": "delivery_management.orders.guards.sales_invoice_before_cancel",
 		"on_cancel": "delivery_management.control.log.on_invoice_cancel",
 	},
+	"Journal Entry": {"before_cancel": "delivery_management.orders.guards.journal_entry_before_cancel"},
 	"User": {
 		"validate": "delivery_management.stats.rules.validate_user_rules",
 	},
@@ -243,7 +258,11 @@ required_apps = ["erpnext"]
 ignore_links_on_delete = ["Order Log", "Delivery Slot Reservation"]
 
 after_install = "delivery_management.install.after_install"
-after_migrate = "delivery_management.install.after_migrate"
+after_migrate = [
+	"delivery_management.install.after_migrate",
+	"delivery_management.returns.setup.ensure_refund_modes",
+	"delivery_management.returns.setup.remove_old_page",
+]
 
 doctype_js = {
 	"Sales Order": "public/js/sales_order.js",
@@ -271,6 +290,9 @@ extend_bootinfo = "delivery_management.api.pos.extend_bootinfo"
 
 # POS Awesome's Customer Credit counted a credit paid out from the drawer twice.
 override_whitelisted_methods = {
+	# Update Items: a booked Sales Order's items cannot change (orders.sales_order).
+	"erpnext.controllers.accounts_controller.update_child_qty_rate":
+		"delivery_management.orders.sales_order.update_child_qty_rate",
 	"posawesome.posawesome.api.payments.get_available_credit": "delivery_management.api.returns.get_available_credit",
 	# Closing an order frees the stock still reserved for it (orders.reservation.release_undelivered).
 	"erpnext.selling.doctype.sales_order.sales_order.update_status":

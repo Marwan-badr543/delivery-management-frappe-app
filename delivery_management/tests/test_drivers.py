@@ -201,6 +201,9 @@ class TestAvailability(DriversTestCase):
 		asg.assign(a.name, self.ac1)
 		deliver_note(a.name)
 		a.reload()
+		self.assertRaises(frappe.ValidationError, a.cancel)  # delivered: returned, never cancelled
+		a.reload()
+		a.flags.dm_force_cancel = True
 		a.cancel()
 		self.assertFalse(frappe.db.exists("Driver Schedule", a.name))
 

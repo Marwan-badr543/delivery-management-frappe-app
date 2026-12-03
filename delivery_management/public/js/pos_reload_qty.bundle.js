@@ -60,7 +60,26 @@
                 @media (max-width: 768px) { .dm-reload-qty span { display:none; } .dm-reload-qty { padding:0 8px; } }`;
         document.head.appendChild(style);
 
-        new MutationObserver(() => {
-                if (location.pathname.includes("posapp")) inject();
-        }).observe(document.documentElement, { childList: true, subtree: true });
+        // Watch the page only while the POS is open (it redraws its header), at most once per frame.
+        let observer = null;
+        let queued = false;
+        const onChange = () => {
+                if (queued) return;
+                queued = true;
+                requestAnimationFrame(() => { queued = false; inject(); });
+        };
+        const follow = () => {
+                const onPos = location.pathname.includes("posapp");
+                if (onPos && !observer) {
+                        observer = new MutationObserver(onChange);
+                        observer.observe(document.documentElement, { childList: true, subtree: true });
+                        onChange();
+                } else if (!onPos && observer) {
+                        observer.disconnect();
+                        observer = null;
+                }
+        };
+        $(document).on("page-change", () => { follow(); setTimeout(follow, 300); });
+        window.addEventListener("popstate", follow);
+        follow();
 })();

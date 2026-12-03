@@ -133,19 +133,19 @@ def schedules_conflict(scheduled, target, window_hours: float) -> bool:
 
 
 def busy_tv_drivers(day, time, window_hours: float, exclude_delivery_note: str | None = None,
-		exclude_ticket: str | None = None) -> set[str]:
-	"""TV Drivers with a TV order, or a support ticket trip, too close to ``time`` that day."""
+		exclude_ticket: str | None = None, fresh: bool = False, exclude_return: str | None = None) -> set[str]:
+	"""TV Drivers with a TV order, or a support ticket trip, too close to ``time`` that day.
+	``fresh``: read with a locking read (after the driver lock), never an older view."""
 	from delivery_management.customer_support import tickets as t
 
-	rows = frappe.get_all(
-		ASSIGNMENT,
-		filters={"order_type": TYPE_NON_AC, "delivery_date": day,
-			"delivery_note": ["!=", exclude_delivery_note or ""]},
-		fields=["driver", "delivery_time"],
-	)
-	rows += frappe.get_all("Issue", filters={"sm_trip_date": day, "sm_step": ["in", t.TRIP_STEPS],
-		"sm_driver": ["is", "set"], "name": ["!=", exclude_ticket or ""]},
-		fields=["sm_driver as driver", "sm_trip_time as delivery_time"])
+	lock = " lock in share mode" if fresh else ""
+	rows = frappe.db.sql(f"""select driver, delivery_time from `tab{ASSIGNMENT}` where order_type = %s
+		and delivery_date = %s and delivery_note != %s{lock}""", (TYPE_NON_AC, day, exclude_delivery_note or ""),
+		as_dict=True)
+	rows += frappe.db.sql(f"""select sm_driver as driver, sm_trip_time as delivery_time from `tabIssue`
+		where sm_trip_date = %s and sm_step in %s and ifnull(sm_driver, '') != '' and name != %s{lock}""",
+		(day, tuple(t.TRIP_STEPS), exclude_ticket or ""), as_dict=True)
+	rows += _return_trips(day, fresh, exclude_return)
 	return {r.driver for r in rows if schedules_conflict(r.delivery_time, time, window_hours)}
 
 
@@ -171,15 +171,38 @@ def ac_units_of(names) -> dict[str, int]:
 
 def assigned_ac_units(work_date, exclude_delivery_note: str | None = None, driver: str | None = None) -> dict[str, int]:
 	"""``{driver: AC units}`` already assigned on ``work_date``."""
-	filters = {"order_type": TYPE_AC, "delivery_date": getdate(work_date), "delivery_note": ["!=", exclude_delivery_note or ""]}
-	if driver:
-		filters["driver"] = driver
-	rows = frappe.get_all(ASSIGNMENT, filters=filters, fields=["driver", "delivery_note"])
+	# With a driver (assigning him): a locking read, so a job given to him a moment ago counts.
+	lock = " lock in share mode" if driver else ""
+	rows = frappe.db.sql(f"""select driver, delivery_note from `tab{ASSIGNMENT}` where order_type = %(t)s
+		and delivery_date = %(d)s and delivery_note != %(x)s {"and driver = %(u)s" if driver else ""}{lock}""",
+		{"t": TYPE_AC, "d": getdate(work_date), "x": exclude_delivery_note or "", "u": driver}, as_dict=True)
 	units = ac_units_of([r.delivery_note for r in rows])
 	totals: dict[str, int] = {}
 	for r in rows:
 		totals[r.driver] = totals.get(r.driver, 0) + units.get(r.delivery_note, 1)
+	for r in _return_ac_jobs(work_date, driver, bool(driver)):
+		totals[r.driver] = totals.get(r.driver, 0) + cint(r.units)
 	return totals
+
+
+def _return_trips(day, fresh: bool = False, exclude: str | None = None) -> list:
+	"""TV return pickups (Return Request) of ``day`` with a driver: they keep him busy too."""
+	if not frappe.db.table_exists("Return Request"):
+		return []
+	lock = " lock in share mode" if fresh else ""
+	return frappe.db.sql(f"""select driver, delivery_time from `tabReturn Request` where kind = 'Goods'
+		and delivery_date = %s and ifnull(driver, '') != '' and status in ('Assigned') and name != %s{lock}""",
+		(day, exclude or ""), as_dict=True)
+
+
+def _return_ac_jobs(day, driver: str | None = None, fresh: bool = False) -> list:
+	"""AC uninstall pickups (Return Request) of ``day`` with an AC tech, with their units."""
+	if not frappe.db.table_exists("Return Request"):
+		return []
+	lock = " lock in share mode" if fresh else ""
+	return frappe.db.sql(f"""select driver, ac_units as units from `tabReturn Request` where kind = 'AC'
+		and ac_date = %(d)s and ifnull(driver, '') != '' and status in ('Assigned')
+		{"and driver = %(u)s" if driver else ""}{lock}""", {"d": getdate(day), "u": driver}, as_dict=True)
 
 
 def ac_loads(work_date, exclude_delivery_note: str | None = None, units: int = 0) -> tuple[list[dict], int | None]:
@@ -283,7 +306,7 @@ def check_assignable(dn, driver: str, user: str | None = None) -> None:
 				assigned, max_units, frappe.format(day, "Date"), units))
 		return
 
-	if driver in busy_tv_drivers(day, time, conflict_window_hours(user), exclude_delivery_note=dn.name):
+	if driver in busy_tv_drivers(day, time, conflict_window_hours(user), exclude_delivery_note=dn.name, fresh=True):
 		frappe.throw(_("This driver already has another order too close to this delivery time."))
 
 

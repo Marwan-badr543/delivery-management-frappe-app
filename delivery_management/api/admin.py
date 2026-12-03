@@ -102,11 +102,12 @@ def release_reservation(reservation):
 def move_reservation(reservation, area=None, date=None, time=None, ac_date=None, force=0):
 	"""Reschedule one booking (delivery slot or AC day) of an order."""
 	_only_managers()
-	row = frappe.db.get_value(engine.LEDGER, reservation, ["reference_doctype", "reference_name"], as_dict=True)
+	row = frappe.db.get_value(engine.LEDGER, reservation, ["reference_doctype", "reference_name", "area",
+		"delivery_date", "delivery_time"], as_dict=True)
 	new = engine.move_reservation(reservation, area=area, delivery_date=date, delivery_time=time, ac_date=ac_date,
 		force=cint(force))
 	if row and row.reference_doctype:
-		stamp_schedule(row.reference_doctype, row.reference_name)
+		stamp_schedule(row.reference_doctype, row.reference_name, moved_from=row, moved_to=new)
 	return new
 
 

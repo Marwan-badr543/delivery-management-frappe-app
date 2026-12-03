@@ -53,8 +53,8 @@ class StockKeeperPage {
 		const send = this.tab === "send";
 		const $p = this.$root.find(".dd-filter-panel").html(`
 			<div class="dd-filters">
-				${send && this.tab !== "support" ? `<div class="dd-field"><label>${__("Delivery / installation day")}</label>
-					<input type="date" class="form-control" data-f="work_date" value="${this.f.work_date}"></div>` : ""}
+				${send && this.tab !== "support" ? `<div class="dd-field dd-day-group"><label>${__("Delivery / installation day")}</label>
+					<input type="date" class="form-control" data-f="work_date" value="${this.f.work_date}">${this.D.dayChips()}</div>` : ""}
 				<div class="dd-field dd-search"><label>${__("Search")}</label>
 					<span class="dd-search-icon">${frappe.utils.icon("search", "sm")}</span>
 					<input class="form-control" data-f="search" placeholder="${__("DN number, customer, phone")}"
@@ -66,6 +66,9 @@ class StockKeeperPage {
 				? __("Orders with a driver, waiting in the store. Open one, scan its serials and send it out.")
 				: __("Goods out with drivers that are coming back. Open one and scan what came back.")}</span>
 				<span class="dd-count" data-count-label>–</span></div>`);
+		this.D.markDayChips($p.find(".dd-day-group"));
+		// Ready for the barcode scanner (not on phones: it would pop the keyboard up).
+		if (!frappe.is_mobile()) setTimeout(() => $p.find('[data-f="search"]').trigger("focus"), 200);
 		const reload = frappe.utils.debounce(() => this.load(), 300);
 		$p.find("[data-f]").on("input change", (e) => {
 			this.f[$(e.currentTarget).data("f")] = $(e.currentTarget).val();
@@ -86,11 +89,14 @@ class StockKeeperPage {
 		const rows = send
 			? await sk_call("get_to_send", { search: this.f.search, work_date: this.f.work_date })
 			: await sk_call("get_transit", { search: this.f.search, coming_back_only: 1 });
-		this.$root.find("[data-count-label]").text(__("{0} orders", [rows.length]));
-		this.$root.find(`[data-count="${this.tab}"]`).text(rows.length);
-		if (!rows.length) {
-			$tbody.html(D.emptyRow(send ? 6 : 5, __("Nothing here"),
-				send ? __("No order with a driver is waiting in the store.") : __("Nothing is coming back.")));
+		// Return pickups the drivers collected: their goods come back too.
+		const returns = send || !window.dm_returns ? []
+			: await window.dm_returns.call("get_in_transit", { search: this.f.search }).catch(() => []);
+		this.$root.find("[data-count-label]").text(__("{0} orders", [rows.length + returns.length]));
+		this.$root.find(`[data-count="${this.tab}"]`).text(rows.length + returns.length);
+		if (!rows.length && !returns.length) {
+			$tbody.html(D.emptyRowDated(send ? 6 : 5, __("Nothing here"),
+				send ? __("No order with a driver is waiting in the store.") : __("Nothing is coming back."), send && !!this.f.work_date));
 			return;
 		}
 		$tbody.html(rows.map((r) => send ? `
@@ -111,7 +117,22 @@ class StockKeeperPage {
 				<td data-label="${__("Left the store")}">${frappe.datetime.str_to_user(r.out_at)}</td>
 				<td data-label="${__("Coming back")}" class="dd-long">${r.items.filter((i) => i.coming_back > 0)
 					.map((i) => `${D.esc(i.item_name || i.item_code)} × ${i.coming_back}`).join("<br>")}</td>
+			</tr>`).join("") + returns.map((r) => `
+			<tr data-return="${D.esc(r.name)}" tabindex="0" class="dd-return-row">
+				<td data-label="${__("Return")}"><span class="dd-dn">${D.esc(r.name)}</span> ${window.dm_returns.kindPill(r)}</td>
+				<td data-label="${__("Customer")}"><b>${D.esc(r.customer_name)}</b><span class="dd-sub">${D.phoneLink(r.phone)}</span></td>
+				<td data-label="${__("Driver / AC Tech")}">${D.esc(r.driver_name || r.driver)}</td>
+				<td data-label="${__("Collected")}">${frappe.datetime.str_to_user(r.collected_on)}</td>
+				<td data-label="${__("Coming back")}" class="dd-long">${D.esc(window.dm_returns.itemsText({ items: r.items.filter((i) => !i.refused) }))}</td>
 			</tr>`).join(""));
+		$tbody.find("tr[data-return]").on("click keydown", (e) => {
+			if (e.type === "keydown" && e.key !== "Enter") return;
+			const r = returns.find((x) => x.name === e.currentTarget.dataset.return);
+			window.dm_returns.receive(r, () => {
+				frappe.show_alert({ message: __("Received into the store"), indicator: "green" });
+				this.load();
+			});
+		});
 		this.rows = rows;
 		$tbody.find("tr[data-name]").on("click keydown", (e) => {
 			if (e.type === "keydown" && e.key !== "Enter") return;

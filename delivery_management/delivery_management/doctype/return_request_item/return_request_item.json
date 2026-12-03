@@ -1,0 +1,102 @@
+{
+ "actions": [],
+ "creation": "2026-11-30 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "istable": 1,
+ "field_order": [
+  "si_detail",
+  "so_detail",
+  "item_code",
+  "item_name",
+  "qty",
+  "serial_nos",
+  "unit_value",
+  "collected_qty",
+  "refused",
+  "refuse_reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "si_detail",
+   "fieldtype": "Data",
+   "label": "Invoice Row",
+   "read_only": 1
+  },
+  {
+   "fieldname": "so_detail",
+   "fieldtype": "Data",
+   "label": "Order Row",
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item",
+   "in_list_view": 1,
+   "columns": 3,
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Qty",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "serial_nos",
+   "fieldtype": "Small Text",
+   "label": "Serials",
+   "in_list_view": 1,
+   "columns": 3,
+   "read_only": 1
+  },
+  {
+   "fieldname": "unit_value",
+   "fieldtype": "Currency",
+   "label": "Unit Value",
+   "read_only": 1
+  },
+  {
+   "fieldname": "collected_qty",
+   "fieldtype": "Float",
+   "label": "Collected",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "refused",
+   "fieldtype": "Check",
+   "label": "Left with the customer",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "refuse_reason",
+   "fieldtype": "Data",
+   "label": "Why left",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-30 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Delivery Management",
+ "name": "Return Request Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

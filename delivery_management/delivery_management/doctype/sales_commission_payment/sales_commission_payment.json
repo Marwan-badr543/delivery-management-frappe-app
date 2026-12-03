@@ -89,8 +89,8 @@
    "fieldtype": "Select",
    "label": "Commission On",
    "reqd": 1,
-   "options": "Total (incl. VAT)\nNet Total (excl. VAT)",
-   "default": "Total (incl. VAT)"
+   "options": "Net Total (excl. VAT)\nTotal (incl. VAT)",
+   "default": "Net Total (excl. VAT)"
   },
   {
    "fieldname": "exclude_services",
@@ -170,7 +170,8 @@
    "fieldtype": "Table",
    "label": "Invoices",
    "options": "Sales Commission Payment Invoice",
-   "reqd": 1
+   "reqd": 1,
+   "read_only": 1
   },
   {
    "fieldname": "more_section",
@@ -205,7 +206,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-11-16 15:00:00.000000",
+ "modified": "2026-12-02 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Sales Commission Payment",

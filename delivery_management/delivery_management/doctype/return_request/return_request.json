@@ -1,0 +1,424 @@
+{
+ "actions": [],
+ "autoname": "format:RR-{#####}",
+ "creation": "2026-11-30 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sales_invoice",
+  "status",
+  "kind",
+  "customer",
+  "customer_name",
+  "phone",
+  "column_break_a",
+  "sales_order",
+  "company",
+  "currency",
+  "reason",
+  "notes",
+  "section_items",
+  "items",
+  "section_trip",
+  "area",
+  "block_no",
+  "road_no",
+  "building_no",
+  "address",
+  "column_break_b",
+  "delivery_date",
+  "delivery_time",
+  "ac_date",
+  "ac_units",
+  "driver",
+  "driver_name",
+  "not_home_count",
+  "section_money",
+  "refund_mode",
+  "refund_amount",
+  "customer_took_money",
+  "refund_signature",
+  "column_break_c",
+  "return_value",
+  "max_refund",
+  "section_docs",
+  "credit_note",
+  "return_notes",
+  "column_break_d",
+  "refund_entry",
+  "receive_entries",
+  "collected_on",
+  "received_on",
+  "received_by",
+  "cancel_reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Sale",
+   "options": "Sales Invoice",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "New\nBooked\nAssigned\nCollected\nDone\nCancelled",
+   "default": "New",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "bold": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Goods\nAC",
+   "default": "Goods",
+   "in_list_view": 1,
+   "description": "AC: an AC Tech uninstalls; the day's AC units are used.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Customer Name",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "Order",
+   "options": "Sales Order",
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Select",
+   "label": "Reason",
+   "options": "Defective\nWrong item\nCustomer changed mind\nDamaged in delivery\nExchange\nOther",
+   "reqd": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "section_items",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Return Request Item",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_trip",
+   "fieldtype": "Section Break",
+   "label": "Pickup"
+  },
+  {
+   "fieldname": "area",
+   "fieldtype": "Link",
+   "label": "Area",
+   "options": "Delivery Area",
+   "read_only": 1
+  },
+  {
+   "fieldname": "block_no",
+   "fieldtype": "Data",
+   "label": "Block",
+   "read_only": 1
+  },
+  {
+   "fieldname": "road_no",
+   "fieldtype": "Data",
+   "label": "Road",
+   "read_only": 1
+  },
+  {
+   "fieldname": "building_no",
+   "fieldtype": "Data",
+   "label": "Building",
+   "read_only": 1
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Full Address",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "delivery_date",
+   "fieldtype": "Date",
+   "label": "Pickup Date",
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "delivery_time",
+   "fieldtype": "Time",
+   "label": "Pickup Time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ac_date",
+   "fieldtype": "Date",
+   "label": "Uninstall Day",
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ac_units",
+   "fieldtype": "Int",
+   "label": "AC Units",
+   "read_only": 1
+  },
+  {
+   "fieldname": "driver",
+   "fieldtype": "Link",
+   "label": "Driver / AC Tech",
+   "options": "User",
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "driver_name",
+   "fieldtype": "Data",
+   "label": "Driver Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "not_home_count",
+   "fieldtype": "Int",
+   "label": "Not Home",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_money",
+   "fieldtype": "Section Break",
+   "label": "Money"
+  },
+  {
+   "fieldname": "refund_mode",
+   "fieldtype": "Link",
+   "label": "Refund By",
+   "options": "Mode of Payment",
+   "description": "Empty: the customer keeps it as credit. Can be changed until the items are collected.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refund_amount",
+   "fieldtype": "Currency",
+   "label": "Refund Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "customer_took_money",
+   "fieldtype": "Check",
+   "label": "Customer Took the Money",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refund_signature",
+   "fieldtype": "Attach Image",
+   "label": "Customer Signature (money)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_c",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "return_value",
+   "fieldtype": "Currency",
+   "label": "Return Value",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "max_refund",
+   "fieldtype": "Currency",
+   "label": "Most Refund",
+   "options": "currency",
+   "description": "The return value less what the customer still owes on the sale.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_docs",
+   "fieldtype": "Section Break",
+   "label": "Documents"
+  },
+  {
+   "fieldname": "credit_note",
+   "fieldtype": "Link",
+   "label": "Credit Note",
+   "options": "Sales Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "return_notes",
+   "fieldtype": "Small Text",
+   "label": "Return Notes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_d",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "refund_entry",
+   "fieldtype": "Link",
+   "label": "Refund Payment",
+   "options": "Payment Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receive_entries",
+   "fieldtype": "Small Text",
+   "label": "Received Into Store",
+   "read_only": 1
+  },
+  {
+   "fieldname": "collected_on",
+   "fieldtype": "Datetime",
+   "label": "Collected On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_on",
+   "fieldtype": "Datetime",
+   "label": "Received On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Received By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancel_reason",
+   "fieldtype": "Small Text",
+   "label": "Cancel Reason",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-30 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Delivery Management",
+ "name": "Return Request",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Delivery Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Support Team",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Stock User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "TV Driver",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "AC Tech",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "customer_name",
+ "track_changes": 1
+}

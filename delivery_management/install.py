@@ -304,6 +304,13 @@ def _ensure_ac_item_groups():
 	frappe.db.delete("Singles", {"doctype": "Delivery Settings", "field": "ac_item_group"})
 
 
+def ensure_tickets_not_auto_closed():
+	"""A support ticket is closed only by its own workflow, never by ERPNext's daily auto-close
+	of "Replied" tickets (a repair waiting for parts would be closed after 7 days)."""
+	if frappe.db.exists("DocType", "Support Settings"):
+		frappe.db.set_single_value("Support Settings", "close_issue_after_days", 0)
+
+
 def after_install():
 	after_migrate()
 
@@ -319,6 +326,9 @@ def ensure_indexes():
 		index_name="dm_commission_index")
 	# Driver Assignment / Schedule, Stock Keeper and Installation Statistics: one type, one state, by day.
 	frappe.db.add_index("Delivery Note", ["dm_delivery_type", "docstatus", "dm_work_date"], index_name="dm_type_work_date_index")
+	# Finding a customer by phone (POS search, new support tickets, returns).
+	frappe.db.add_index("Customer", ["mobile_no"], index_name="dm_mobile_no_index")
+	frappe.db.add_index("Contact Phone", ["phone"], index_name="dm_phone_index")
 
 
 DRIVER_ROLES = ("AC Tech", "TV Driver")
@@ -396,6 +406,7 @@ def after_migrate():
 	create_custom_fields(get_custom_fields(), ignore_validate=True, update=True)
 	ensure_default_settings()
 	ensure_returns_not_reserved()
+	ensure_tickets_not_auto_closed()
 	ensure_ac_installation_account()
 	ensure_drivers_cash_account()
 	remove_old_commission_fields()

@@ -33,7 +33,8 @@
 
 	function picked(line) {
 		const p = state.picked[line.si_detail];
-		const returned = line.serial_nos.length ? p.serials.size : p.returned;
+		// A bundle (indoor + outdoor) comes back with all its parts' serials.
+		const returned = line.serial_nos.length ? p.serials.size / (line.serials_per_unit || 1) : p.returned;
 		return { returned, cancelled: p.cancelled };
 	}
 
@@ -153,7 +154,9 @@
 		const parts = [];
 		if (line.max_return > 0) {
 			if (line.serial_nos.length) {
-				parts.push(`<div class="dmr-step-label">${__("Tap the serials coming back")}</div><div class="dmr-chips">` +
+				parts.push(`<div class="dmr-step-label">${(line.serials_per_unit || 1) > 1
+					? __("Tap the serials coming back (all {0} parts of each unit)", [line.serials_per_unit])
+					: __("Tap the serials coming back")}</div><div class="dmr-chips">` +
 					line.serial_nos.map((sn) => `<button type="button" class="dmr-chip ${p.serials.has(sn) ? "on" : ""}"
 						data-act="serial" data-row="${esc(line.si_detail)}" data-sn="${esc(sn)}">${esc(sn)}</button>`).join("") + "</div>");
 			} else {
@@ -498,7 +501,26 @@
 		anchor.parentElement.insertBefore(btn, anchor);
 	}
 
-	new MutationObserver(() => {
-		if (location.pathname.includes("posapp")) inject();
-	}).observe(document.documentElement, { childList: true, subtree: true });
+	// Watch the page only while the POS is open (it redraws its header), at most once per frame.
+	let observer = null;
+	let queued = false;
+	const onChange = () => {
+		if (queued) return;
+		queued = true;
+		requestAnimationFrame(() => { queued = false; inject(); });
+	};
+	const follow = () => {
+		const onPos = location.pathname.includes("posapp");
+		if (onPos && !observer) {
+			observer = new MutationObserver(onChange);
+			observer.observe(document.documentElement, { childList: true, subtree: true });
+			onChange();
+		} else if (!onPos && observer) {
+			observer.disconnect();
+			observer = null;
+		}
+	};
+	$(document).on("page-change", () => { follow(); setTimeout(follow, 300); });
+	window.addEventListener("popstate", follow);
+	follow();
 })();

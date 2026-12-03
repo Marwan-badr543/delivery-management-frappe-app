@@ -70,6 +70,7 @@
 .dd-pill-red { background: var(--red-50, var(--bg-red)); color: var(--red-700, var(--red)); }
 .dd-pill-blue { background: var(--blue-50, var(--bg-blue)); color: var(--blue-700, var(--blue)); }
 .dd-pill-gray { background: var(--control-bg); color: var(--text-muted); }
+.dd-pill-purple { background: var(--purple-50, #f3e8ff); color: var(--purple-700, #7e22ce); }
 
 /* driver button in the assignment table */
 .dd-driver-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 210px; max-width: 100%;
@@ -380,3 +381,30 @@
 .dm-sp-month > div { border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
 .dm-sp-month b { font-variant-numeric: tabular-nums; }
 @media (max-width: 520px) { .dm-cost { grid-template-columns: 1fr; } }
+
+/* Return tickets (return_tickets.bundle.js) */
+.dd-return-row > td:first-child { box-shadow: inset 3px 0 0 var(--purple-500, #a855f7); }
+.dm-rt-lines { display: flex; flex-direction: column; gap: 8px; }
+.dm-rt-line { border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.dm-rt-line.left { background: var(--control-bg); opacity: .8; }
+.dm-rt-line-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dm-rt-line .dm-rt-sn { display: flex; flex-wrap: wrap; gap: 4px; }
+.dm-rt-sale { border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.dm-rt-sale:hover, .dm-rt-sale.active { border-color: var(--primary, #2563eb); background: var(--blue-50, var(--bg-blue)); }
+.dm-rt-sales { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
+.dm-rt-money { border: 1px dashed var(--border-color); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.dm-rt-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.dm-rt-total b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.dm-rt-ways { display: flex; flex-wrap: wrap; gap: 6px; }
+.dm-rt-ways .btn.active { background: var(--primary, #2563eb); color: #fff; border-color: var(--primary, #2563eb); }
+.dm-rt-history { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.dm-rt-history > div { display: flex; gap: 8px; }
+.dm-rt-history time { color: var(--text-muted); white-space: nowrap; min-width: 118px; }
+
+/* Day buttons under a date filter (drivers_common.dayChips) */
+.dd-day-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.dd-day-chip { border: 1px solid var(--border-color); background: var(--control-bg, var(--fg-color)); color: var(--text-color);
+	border-radius: 999px; padding: 2px 10px; font-size: 12px; line-height: 20px; cursor: pointer; }
+.dd-day-chip:hover { background: var(--fg-hover-color, var(--gray-100)); }
+.dd-day-chip.active { background: var(--primary, #2490ef); border-color: var(--primary, #2490ef); color: #fff; }
+@media (max-width: 767px) { .dd-day-chip { padding: 6px 14px; font-size: 13px; } }

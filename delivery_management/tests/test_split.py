@@ -51,6 +51,15 @@ class TestSplitDelivery(SplitTestCase):
 		self.assertEqual(reserved_qty(so, self.w.tv), 2)
 		self.assertIn("Delivery split", frappe.get_all("Order Log", filters={"sales_order": so}, pluck="event"))
 
+	def test_fixed_discount_is_shared_not_copied(self):
+		_si, so = self.order([(self.w.tv, 2, 100)])
+		first = self.note(so)
+		frappe.db.set_value(DN, first, {"additional_discount_percentage": 0, "discount_amount": 20})
+		part = self.split_tv(first)
+		self.assertEqual([frappe.db.get_value(DN, n, "discount_amount") for n in (first, part)], [10, 10])
+		split.merge(part)
+		self.assertEqual(frappe.db.get_value(DN, first, "discount_amount"), 20)
+
 	def test_sending_one_part_keeps_the_rest_reserved(self):
 		_si, so = self.order([(self.w.tv, 2, 100)])
 		first = self.note(so)

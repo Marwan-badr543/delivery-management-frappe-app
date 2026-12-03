@@ -25,7 +25,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from delivery_management.slots.cart import _group_range, stock_qty
+from delivery_management.slots.cart import _group_range, bundle_components, stock_qty
 from delivery_management.slots.settings import get_settings
 
 USERNAME_PREFIX = "ERP-"
@@ -91,8 +91,19 @@ def get_tv_item_codes(item_codes) -> set[str]:
 
 
 def tv_units(items) -> int:
-	codes = get_tv_item_codes([row.get("item_code") for row in items])
-	return sum(cint(stock_qty(row)) for row in items if row.get("item_code") in codes)
+	"""TV units in ``items``; a Product Bundle counts the TVs inside it (a bundle that is
+	itself a TV item counts as one TV)."""
+	lines = [(row.get("item_code"), stock_qty(row)) for row in items]
+	components = bundle_components([code for code, _qty in lines])
+	codes = get_tv_item_codes([code for code, _qty in lines]
+		+ [part for parts in components.values() for part, _qty in parts])
+	units = 0
+	for code, qty in lines:
+		if code in codes:
+			units += cint(qty)
+		elif code in components:
+			units += sum(cint(qty * per) for part, per in components[code] if part in codes)
+	return units
 
 
 def add_to_pos_sale(invoice: str, sales_order: str | None = None) -> None:

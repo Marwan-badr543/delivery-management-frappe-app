@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from delivery_management.drivers import assignment as asg
 from delivery_management.drivers.delivery_note import OTHER_TYPE_FIELDS
@@ -82,7 +82,23 @@ def split_by_order_type(dn) -> list:
 		for field in OTHER_TYPE_FIELDS[order_type]:
 			note.set(field, None)
 		notes.append(note)
+	share_discount(flt(dn.discount_amount), notes)
 	return notes
+
+
+def share_discount(total: float, notes: list) -> None:
+	"""A fixed discount (an amount, no percentage) is shared between ``notes`` by the value of
+	their lines, so each note shows only its own share and the shares add up to ``total``.
+	A percentage discount needs nothing: ERPNext takes it from each note's own total."""
+	if not total or not notes or flt(notes[0].additional_discount_percentage):
+		return
+	values = [sum(flt(r.rate) * flt(r.qty) for r in n.items) for n in notes]
+	whole = sum(values)
+	left = total
+	for i, (note, value) in enumerate(zip(notes, values)):
+		share = left if i == len(notes) - 1 else flt(total * value / whole, note.precision("discount_amount")) if whole else 0
+		note.discount_amount = share
+		left -= share
 
 
 def should_create(so) -> bool:

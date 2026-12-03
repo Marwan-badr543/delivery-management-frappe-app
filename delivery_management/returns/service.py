@@ -58,14 +58,20 @@ EPSILON_MONEY = 0.0005
 # ---------------------------------------------------------------------------
 
 
-def get_sale(invoice: str) -> dict:
+def get_sale(invoice: str, lock: bool = False, exclude_request: str | None = None) -> dict:
 	"""The sale as the return screen shows it: each line with what can still be given
 	back (``max_return``: with the customer) or cancelled (``max_cancel``: never left
 	the store), and the serials still with the customer."""
 	si = frappe.get_doc(SI, invoice)
 	_check_returnable(si)
-	credited = _credited_qty(si.name)
-	so_items = _sales_order_items(si)
+	if lock:
+		# Read fresh after the invoice lock: a plain read could show the sale as it was before
+		# another cashier's return of it was saved.
+		si.outstanding_amount = frappe.db.sql("select outstanding_amount from `tabSales Invoice` where name = %s "
+			"for update", si.name)[0][0]
+	credited = _credited_qty(si.name, lock)
+	so_items = _sales_order_items(si, lock)
+	held = held_by_requests(si.name, exclude_request, lock)
 	# What one unit is worth with tax and invoice discount, to show the money on screen.
 	ratio = flt(si.rounded_total or si.grand_total) / flt(si.net_total) if flt(si.net_total) else 1
 	lines = []
@@ -77,10 +83,24 @@ def get_sale(invoice: str) -> dict:
 			# Goods out with a driver are not in the store to cancel: they come back first.
 			not_delivered = max(flt(soi.qty) - flt(soi.delivered_qty) - flt(soi.returned_qty) - out_qty(row.so_detail), 0)
 			max_return, max_cancel = min(open_qty, with_customer), min(open_qty, not_delivered)
-			serials = _serials_out(_delivered_rows(row.so_detail)) if soi.has_serial_no else []
+			delivered = _delivered_rows(row.so_detail)
+			parts = _bundle_parts(row.item_code)
+			if parts:
+				serials = _serials_out(_packed_rows([r.name for r in delivered]), delivered)
+			else:
+				serials = _serials_out(delivered, delivered) if soi.has_serial_no else []
 		else:
 			max_return, max_cancel = (open_qty if cint(si.update_stock) else 0), 0
-			serials = _serials_out([row]) if _has_serial(row.item_code) else []
+			parts = _bundle_parts(row.item_code)
+			if parts:
+				serials = _serials_out(_packed_rows([row.name], "Sales Invoice"), [frappe._dict(parent=si.name)])
+			else:
+				serials = _serials_out([row], [frappe._dict(parent=si.name)]) if _has_serial(row.item_code) else []
+		# Units on an open pickup (Return Request) wait for the driver: not returnable twice.
+		on_request = held.get(row.name)
+		if on_request:
+			max_return -= on_request["qty"]
+			serials = [sn for sn in serials if sn not in on_request["serials"]]
 		lines.append({
 			"si_detail": row.name, "so_detail": row.so_detail, "item_code": row.item_code,
 			"item_name": row.item_name, "uom": row.uom, "conversion_factor": flt(row.conversion_factor) or 1,
@@ -88,6 +108,9 @@ def get_sale(invoice: str) -> dict:
 			"unit_value": flt(row.net_amount) / flt(row.qty) * ratio if flt(row.qty) else 0,
 			"returned_before": credited.get(row.name, 0), "max_return": max(max_return, 0),
 			"max_cancel": max(max_cancel, 0), "serial_nos": serials,
+			# A bundle comes back with the serials of each of its serialised parts (indoor + outdoor).
+			"serial_parts": {c: q for c, q in parts.items() if _has_serial(c)} if parts else {},
+			"serials_per_unit": sum(q for c, q in parts.items() if _has_serial(c)) if parts else 1,
 		})
 	return {
 		"name": si.name, "customer": si.customer, "customer_name": si.customer_name,
@@ -99,6 +122,25 @@ def get_sale(invoice: str) -> dict:
 	}
 
 
+OPEN_REQUESTS = ("New", "Booked", "Assigned")
+
+
+def held_by_requests(invoice: str, exclude: str | None = None, lock: bool = False) -> dict:
+	"""``{invoice row: {qty, serials}}`` on open Return Requests of the sale."""
+	if not frappe.db.table_exists("Return Request"):
+		return {}
+	rows = frappe.db.sql("""select i.si_detail, i.qty, i.serial_nos from `tabReturn Request Item` i
+		join `tabReturn Request` r on r.name = i.parent
+		where r.sales_invoice = %s and r.status in %s and r.name != %s""" + (" lock in share mode" if lock else ""),
+		(invoice, OPEN_REQUESTS, exclude or ""), as_dict=True)
+	held: dict = {}
+	for r in rows:
+		h = held.setdefault(r.si_detail, {"qty": 0, "serials": set()})
+		h["qty"] += flt(r.qty)
+		h["serials"].update((r.serial_nos or "").split())
+	return held
+
+
 def _check_returnable(si) -> None:
 	if si.docstatus != 1:
 		frappe.throw(_("Invoice {0} is not submitted.").format(si.name))
@@ -106,20 +148,20 @@ def _check_returnable(si) -> None:
 		frappe.throw(_("{0} is already a return; open the original sale instead.").format(si.name))
 
 
-def _credited_qty(invoice: str) -> dict[str, float]:
+def _credited_qty(invoice: str, lock: bool = False) -> dict[str, float]:
 	"""``{original invoice row: qty already credited}`` by submitted Credit Notes."""
 	rows = frappe.db.sql(
 		"""select item.sales_invoice_item, sum(-item.qty) as qty
 		from `tabSales Invoice Item` item join `tabSales Invoice` cn on cn.name = item.parent
 		where cn.docstatus = 1 and cn.is_return = 1 and cn.return_against = %s
-		group by item.sales_invoice_item""",
+		group by item.sales_invoice_item""" + (" lock in share mode" if lock else ""),
 		invoice,
 		as_dict=True,
 	)
 	return {r.sales_invoice_item: flt(r.qty) for r in rows}
 
 
-def _sales_order_items(si) -> dict:
+def _sales_order_items(si, lock: bool = False) -> dict:
 	details = [r.so_detail for r in si.items if r.get("so_detail")]
 	if not details:
 		return {}
@@ -127,7 +169,7 @@ def _sales_order_items(si) -> dict:
 		"""select soi.name, soi.parent, soi.item_code, soi.qty, soi.delivered_qty, soi.returned_qty,
 			soi.conversion_factor, item.has_serial_no
 		from `tabSales Order Item` soi join `tabItem` item on item.name = soi.item_code
-		where soi.name in %(names)s""",
+		where soi.name in %(names)s""" + (" for update" if lock else ""),
 		{"names": tuple(details)},
 		as_dict=True,
 	)
@@ -147,14 +189,50 @@ def _row_serials(row) -> list[str]:
 	return get_serial_nos(row.get("serial_no") or "")
 
 
-def _serials_out(rows) -> list[str]:
-	"""Serials sold on ``rows`` that are still with the customer (not back in a store)."""
-	serials = [s for row in rows for s in _row_serials(row)]
+def _serials_out(rows, vouchers) -> list[str]:
+	"""Serials sold on ``rows`` that are still with this customer: not back in a store, and their
+	last movement is this sale's (``vouchers``' parents). A serial returned and sold again to
+	someone else is never offered."""
+	serials = list(dict.fromkeys(s for row in rows for s in _row_serials(row)))
 	if not serials:
 		return []
 	out = set(frappe.get_all("Serial No", filters={"name": ["in", serials], "warehouse": ["is", "not set"]},
 		pluck="name"))
-	return [s for s in serials if s in out]
+	mine = {v.parent for v in vouchers}
+	last = _last_vouchers([s for s in serials if s in out])
+	return [s for s in serials if s in out and last.get(s, next(iter(mine), None)) in mine]
+
+
+def _last_vouchers(serials: list[str]) -> dict[str, str]:
+	"""``{serial: voucher of its latest stock movement}``."""
+	if not serials:
+		return {}
+	rows = frappe.db.sql("""select sbe.serial_no, sbb.voucher_no from `tabSerial and Batch Entry` sbe
+		join `tabSerial and Batch Bundle` sbb on sbb.name = sbe.parent
+		where sbe.serial_no in %s and sbb.docstatus = 1 and sbb.is_cancelled = 0
+		order by sbb.posting_datetime, sbb.creation""", (tuple(serials),), as_dict=True)
+	return {r.serial_no: r.voucher_no for r in rows}
+
+
+def _bundle_parts(item_code: str) -> dict[str, float]:
+	"""``{component: qty per bundle}`` of an active Product Bundle, else ``{}``."""
+	if not frappe.db.exists("Product Bundle", {"new_item_code": item_code, "disabled": 0}):
+		return {}
+	name = frappe.db.get_value("Product Bundle", {"new_item_code": item_code, "disabled": 0}, "name")
+	parts: dict[str, float] = {}
+	for c in frappe.get_all("Product Bundle Item", filters={"parent": name, "parenttype": "Product Bundle"},
+			fields=["item_code", "qty"]):
+		parts[c.item_code] = parts.get(c.item_code, 0) + flt(c.qty)
+	return parts
+
+
+def _packed_rows(parent_details: list[str], parenttype: str = DN) -> list:
+	"""Packed Item rows (bundle parts) of the given document rows, with their serials."""
+	if not parent_details:
+		return []
+	return frappe.db.sql("""select name, parent, parent_detail_docname, item_code, qty, serial_no,
+		serial_and_batch_bundle from `tabPacked Item` where parenttype = %s and parent_detail_docname in %s""",
+		(parenttype, tuple(parent_details)), as_dict=True)
 
 
 def _delivered_rows(so_detail: str) -> list:
@@ -197,7 +275,7 @@ def make_return(data: dict) -> dict:
 	# Two cashiers (or a double click) returning from the same sale wait for each other.
 	frappe.db.sql("select name from `tabSales Invoice` where name = %s for update", data.sales_invoice)
 	si = frappe.get_doc(SI, data.sales_invoice)
-	sale = get_sale(si.name)
+	sale = get_sale(si.name, lock=True)
 	profile = frappe.get_cached_doc("POS Profile", data.pos_profile)
 	if profile.company != si.company:
 		frappe.throw(_("Invoice {0} belongs to company {1}, not to this POS ({2}).").format(
@@ -214,12 +292,14 @@ def make_return(data: dict) -> dict:
 	accounts = tv_accounts.remove_from_sale(si.name, sale["sales_order"], tv_accounts.tv_units(
 		[{"item_code": p.item_code, "qty": p.returned_qty + p.cancelled_qty, "conversion_factor": p.conversion_factor}
 			for p in plan]))
-	return_notes = []
+	return_notes, leftovers = [], []
 	if not cint(si.update_stock):
 		return_notes = _return_delivered(plan, warehouse)
-		_cancel_undelivered(plan)
+		leftovers = _cancel_undelivered(plan)
 	cn.submit()
 	_clear_debt(si.name, cn.name)
+	if not cint(si.update_stock) and leftovers:
+		_credit_leftovers(si, leftovers)
 	value = -flt(cn.rounded_total or cn.grand_total)
 	cleared = owed - max(flt(frappe.db.get_value(SI, si.name, "outstanding_amount")), 0)
 	refund = -flt(cn.paid_amount)
@@ -281,6 +361,9 @@ def _plan(sale: dict, lines: list) -> list:
 	"""The requested lines, checked against what the sale allows."""
 	by_detail = {line["si_detail"]: line for line in sale["lines"]}
 	plan = []
+	seen = [frappe._dict(r).si_detail for r in lines]
+	if len(seen) != len(set(seen)):
+		frappe.throw(_("A line is in the return twice."))
 	for req in lines:
 		req = frappe._dict(req)
 		line = by_detail.get(req.si_detail)
@@ -315,15 +398,26 @@ def _check_serials(line: dict, returned: float, chosen) -> list[str]:
 	if isinstance(chosen, str):
 		chosen = [s.strip() for s in chosen.replace(",", "\n").split("\n") if s.strip()]
 	chosen = list(dict.fromkeys(chosen or []))
-	if not chosen and len(line["serial_nos"]) == returned:
+	per_unit = cint(line.get("serials_per_unit")) or 1
+	need = cint(round(returned * per_unit))
+	if not chosen and len(line["serial_nos"]) == need:
 		chosen = list(line["serial_nos"])
-	if len(chosen) != returned:
+	if len(chosen) != need:
 		frappe.throw(_("{0}: choose the {1} serial number(s) coming back ({2} chosen).").format(
-			line["item_code"], cint(returned), len(chosen)), title=_("Serial numbers"))
+			line["item_code"], need, len(chosen)), title=_("Serial numbers"))
 	foreign = [s for s in chosen if s not in line["serial_nos"]]
 	if foreign:
 		frappe.throw(_("{0}: serial {1} was not sold on this sale, or is already back.").format(
 			line["item_code"], ", ".join(foreign)), title=_("Serial numbers"))
+	if line.get("serial_parts"):
+		# A bundle comes back whole: each part's serials, as many as the units returned.
+		items = dict(frappe.get_all("Serial No", filters={"name": ["in", chosen]}, fields=["name", "item_code"],
+			as_list=True))
+		for code, qty in line["serial_parts"].items():
+			got = sum(1 for s in chosen if items.get(s) == code)
+			if got != cint(round(returned * qty)):
+				frappe.throw(_("{0}: choose {1} serial(s) of {2} ({3} chosen).").format(
+					line["item_code"], cint(round(returned * qty)), code, got), title=_("Serial numbers"))
 	return chosen
 
 
@@ -337,43 +431,74 @@ def _return_delivered(plan, warehouse: str) -> list[str]:
 	per_note: dict[str, dict] = defaultdict(dict)  # {dn: {dn_detail: (qty, serials)}}
 	for p in plan:
 		qty, wanted = p.returned_qty, set(p.serial_nos)
+		per_unit = cint(p.get("serials_per_unit")) or 1
 		rows = _delivered_rows(p.so_detail)
 		returned = _returned_per_row([r.name for r in rows])
+		packed = defaultdict(list)
+		for pr in _packed_rows([r.name for r in rows]) if p.get("serial_parts") else []:
+			packed[pr.parent_detail_docname].extend(_row_serials(pr))
 		# Rows holding the chosen serials first.
-		rows.sort(key=lambda r: not wanted.intersection(_row_serials(r)))
+		rows.sort(key=lambda r: not wanted.intersection(packed.get(r.name) or _row_serials(r)))
 		for row in rows:
 			if qty <= EPSILON:
 				break
 			take = min(flt(row.qty) - returned.get(row.name, 0), qty)
+			serials = []
+			if wanted:
+				# Only the chosen serials that left on this very row: serials split over two
+				# notes come back from each of them.
+				serials = [s for s in (packed.get(row.name) or _row_serials(row)) if s in wanted]
+				take = min(take, len(serials) / per_unit)
 			if take <= EPSILON:
 				continue
-			serials = [s for s in _row_serials(row) if s in wanted][: cint(take)] if wanted else []
 			wanted -= set(serials)
 			per_note[row.parent][row.name] = (take, serials)
 			qty -= take
+		if qty > EPSILON:
+			frappe.throw(_("{0}: the chosen serials were not delivered on this order.").format(p.item_code),
+				title=_("Serial numbers"))
 	names = []
 	for note, rows in per_note.items():
 		from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_return
 
 		ret = make_sales_return(note)
 		ret.set("items", [r for r in ret.items if r.dn_detail in rows])
+		bundle_serials = {}
 		for r in ret.items:
 			take, serials = rows[r.dn_detail]
 			r.qty, r.stock_qty = -take, -take * flt(r.conversion_factor or 1)
 			r.warehouse = warehouse
-			if serials:
+			if serials and _bundle_parts(r.item_code):
+				bundle_serials[r.dn_detail] = serials
+			elif serials:
 				r.update({"serial_no": "\n".join(serials), "use_serial_batch_fields": 1, "serial_and_batch_bundle": None})
 		ret.set_warehouse = warehouse
 		ret.dm_customer_return = 1
 		ret.set("packed_items", [])  # rebuilt from the kept rows
 		ret.flags.ignore_permissions = True
 		ret.insert()
+		if bundle_serials:
+			_set_packed_serials(ret, {r.name: bundle_serials[r.dn_detail] for r in ret.items
+				if r.dn_detail in bundle_serials}, warehouse)
 		# Reloaded: ERPNext sets up the order's returned_qty update only for a return loaded as one.
 		ret = frappe.get_doc(DN, ret.name)
 		ret.flags.ignore_permissions = True
 		ret.submit()
 		names.append(ret.name)
 	return names
+
+
+def _set_packed_serials(doc, serials_by_row: dict, warehouse: str | None = None) -> None:
+	"""Put the chosen serials on the bundle parts (Packed Items) of a return, part by part."""
+	items = dict(frappe.get_all("Serial No", filters={"name": ["in", [s for v in serials_by_row.values() for s in v]]},
+		fields=["name", "item_code"], as_list=True))
+	for pr in doc.packed_items:
+		chosen = [s for s in serials_by_row.get(pr.parent_detail_docname, []) if items.get(s) == pr.item_code]
+		if chosen:
+			pr.update({"serial_no": "\n".join(chosen), "use_serial_batch_fields": 1, "serial_and_batch_bundle": None})
+		if warehouse:
+			pr.warehouse = warehouse
+	doc.save()
 
 
 def _returned_per_row(dn_details: list[str]) -> dict[str, float]:
@@ -389,10 +514,11 @@ def _returned_per_row(dn_details: list[str]) -> dict[str, float]:
 	return {r.dn_detail: flt(r.qty) for r in rows}
 
 
-def _cancel_undelivered(plan) -> None:
+def _cancel_undelivered(plan) -> list:
 	"""Take the cancelled goods off the order's draft Delivery Notes still in the store (a
 	note left empty is deleted), release their stock reservation and count them as returned
-	on the order."""
+	on the order. Returns the non-stock lines of notes deleted for having no goods left."""
+	leftovers = []
 	for p in plan:
 		qty = p.cancelled_qty
 		if qty <= EPSILON:
@@ -415,15 +541,42 @@ def _cancel_undelivered(plan) -> None:
 			for row in [r for r in dn.items if r.so_detail == p.so_detail]:
 				take = min(flt(row.qty), qty)
 				row.qty = flt(row.qty) - take
+				row.stock_qty = flt(row.qty) * (flt(row.conversion_factor) or 1)
 				qty -= take
-			dn.set("items", [r for r in dn.items if flt(r.qty) > EPSILON])
-			dn.flags.ignore_permissions = True
-			if dn.items:
-				for i, r in enumerate(dn.items, 1):
-					r.idx = i
-				dn.save()
-			else:
-				frappe.delete_doc(DN, dn.name, ignore_permissions=True)
+			leftovers.extend(_shrink_note(dn))
+	# A note left with only non-stock lines (a delivery charge) was deleted: those lines are
+	# cancelled on the order too, and credited by the caller.
+	for so_detail, qty in leftovers:
+		cancelled = frappe.db.get_value(SOI, so_detail, "dm_cancelled_qty")
+		frappe.db.set_value(SOI, so_detail, "dm_cancelled_qty", flt(cancelled) + qty, update_modified=False)
+		frappe.db.set_value(SOI, so_detail, "returned_qty", returned_for_good(so_detail), update_modified=False)
+	return leftovers
+
+
+def _shrink_note(dn) -> list:
+	"""Save a draft note that lost goods: its AC units and AC booking follow; a note left
+	with no stock goods (only a delivery charge, say) is deleted with its own booking."""
+	from delivery_management.orders.split import _change_ac_booking, own_booking_notes
+
+	before = cint(dn.get("dm_ac_units"))
+	dn.set("items", [r for r in dn.items if flt(r.qty) > EPSILON])
+	dn.flags.ignore_permissions = True
+	stock = [r for r in dn.items if frappe.get_cached_value("Item", r.item_code, "is_stock_item")]
+	if not stock:
+		if before and dn.name not in own_booking_notes([dn.name]):
+			_change_ac_booking(dn, -before)  # the order's booking held this note's units
+		left = [(r.so_detail, flt(r.qty)) for r in dn.items if r.get("so_detail")]
+		frappe.delete_doc(DN, dn.name, ignore_permissions=True)
+		return left
+	for i, r in enumerate(dn.items, 1):
+		r.idx = i
+	after = profile_cart(dn.items).ac_units if before else 0
+	if before:
+		dn.dm_ac_units = after
+	dn.save()
+	if before and after != before:
+		_change_ac_booking(dn, after - before)
+	return []
 
 
 def unreserve(so_detail: str, qty: float) -> None:
@@ -455,6 +608,7 @@ def _credit_note(si, plan, warehouse: str, shift: str, profile, refund: float | 
 
 	qty = {p.si_detail: p for p in plan}
 	cn = make_sales_return(si.name)
+	cn.flags.dm_return = True
 	cn.set("items", [r for r in cn.items if r.sales_invoice_item in qty])
 	for r in cn.items:
 		p = qty[r.sales_invoice_item]
@@ -463,7 +617,7 @@ def _credit_note(si, plan, warehouse: str, shift: str, profile, refund: float | 
 		if cint(cn.update_stock):
 			r.warehouse = warehouse
 			r.serial_and_batch_bundle = None
-			if p.serial_nos:
+			if p.serial_nos and not p.get("serial_parts"):
 				r.update({"serial_no": "\n".join(p.serial_nos), "use_serial_batch_fields": 1})
 	if cint(cn.update_stock):
 		cn.set_warehouse = warehouse
@@ -471,8 +625,13 @@ def _credit_note(si, plan, warehouse: str, shift: str, profile, refund: float | 
 	cn.update({"posa_pos_opening_shift": shift, "pos_profile": profile.name, "update_outstanding_for_self": 1,
 		"update_billed_amount_in_sales_order": 1, "is_pos": 0})
 	cn.set("payments", [])
+	_share_discount(cn, si)
 	cn.flags.ignore_permissions = True
 	cn.insert()
+	bundles = {r.name: qty[r.sales_invoice_item].serial_nos for r in cn.items
+		if qty[r.sales_invoice_item].get("serial_parts") and qty[r.sales_invoice_item].serial_nos}
+	if cint(cn.update_stock) and bundles:
+		_set_packed_serials(cn, bundles, warehouse)
 
 	value = -flt(cn.rounded_total or cn.grand_total)
 	most = max(value - max(owed, 0), 0)  # the debt on the sale is cleared first
@@ -499,7 +658,10 @@ def cancel_not_installed(dn, taken) -> list[str]:
 	Returns the Credit Notes."""
 	per_line: dict[str, float] = defaultdict(float)
 	for t in taken:
-		per_line[t.so_detail] += flt(t.qty)
+		if t.get("so_detail"):
+			per_line[t.so_detail] += flt(t.qty)
+	if not per_line:
+		return []
 	for so_detail, qty in per_line.items():
 		cancelled = flt(frappe.db.get_value(SOI, so_detail, "dm_cancelled_qty")) + qty
 		frappe.db.set_value(SOI, so_detail, "dm_cancelled_qty", cancelled, update_modified=False)
@@ -524,32 +686,64 @@ def cancel_not_installed(dn, taken) -> list[str]:
 			left[r.so_detail] -= take
 	sales_order = sales_order_of(dn)
 	notes = []
+	row_info = {r.name: r for r in frappe.get_all("Sales Invoice Item", filters={"name": ["in",
+		[n for rows in to_credit.values() for n in rows] or [""]]}, fields=["name", "item_code", "conversion_factor"])}
 	for invoice, rows in to_credit.items():
 		notes.append(_credit_not_installed(invoice, rows, dn.name))
+		# Only the TVs credited on this invoice lose their accounts.
 		tv_accounts.remove_from_sale(invoice, sales_order, tv_accounts.tv_units(
-			[{"item_code": t.item_code, "qty": t.qty, "conversion_factor": t.conversion_factor} for t in taken]))
+			[{"item_code": row_info[n].item_code, "qty": q, "conversion_factor": row_info[n].conversion_factor}
+				for n, q in rows.items()]))
 	if sales_order:
 		settle_order(sales_order)
 	return notes
 
 
-def _credit_not_installed(invoice: str, rows: dict[str, float], delivery_note: str) -> str:
+def _credit_not_installed(invoice: str, rows: dict[str, float], delivery_note: str, remarks: str | None = None) -> str:
 	from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
 	cn = make_sales_return(invoice)
+	cn.flags.dm_return = True
 	cn.set("items", [r for r in cn.items if r.sales_invoice_item in rows])
 	for r in cn.items:
 		qty = rows[r.sales_invoice_item]
 		r.qty, r.stock_qty = -qty, -qty * flt(r.conversion_factor or 1)
 	cn.update({"update_stock": 0, "is_pos": 0, "update_outstanding_for_self": 1,
 		"update_billed_amount_in_sales_order": 1,
-		"remarks": _("Not delivered: taken off {0} by the driver.").format(delivery_note)})
+		"remarks": remarks or _("Not delivered: taken off {0} by the driver.").format(delivery_note)})
 	cn.set("payments", [])
+	_share_discount(cn, frappe.get_doc(SI, invoice))
 	cn.flags.ignore_permissions = True
 	cn.insert()
 	cn.submit()
 	_clear_debt(invoice, cn.name)
 	return cn.name
+
+
+def _credit_leftovers(si, leftovers) -> None:
+	"""Credit the delivery charge (non-stock lines) of notes deleted because all their goods were
+	cancelled: the customer does not pay for a trip that will never happen."""
+	credited = _credited_qty(si.name)
+	rows = {}
+	for so_detail, qty in leftovers:
+		row = next((r for r in si.items if r.get("so_detail") == so_detail), None)
+		if row:
+			take = min(qty, flt(row.qty) - credited.get(row.name, 0))
+			if take > EPSILON:
+				rows[row.name] = rows.get(row.name, 0) + take
+	if rows:
+		_credit_not_installed(si.name, rows, "", remarks=_("Delivery charge of an order whose goods were all cancelled."))
+
+
+def _share_discount(cn, si) -> None:
+	"""A credit note takes only the returned lines' share of the sale's invoice discount (ERPNext
+	copies the whole discount onto every credit note). 2 × 100 with 20 off: one back is 90, not 80."""
+	if not flt(si.discount_amount):
+		return
+	base = sum(flt(r.qty) * flt(r.rate) for r in si.items)  # before the invoice discount
+	back = sum(abs(flt(r.qty)) * flt(r.rate) for r in cn.items)
+	cn.additional_discount_percentage = 0
+	cn.discount_amount = -flt(si.discount_amount) * back / base if base else 0
 
 
 def _clear_debt(invoice: str, credit_note: str) -> None:
@@ -605,14 +799,28 @@ def settle_order(sales_order: str) -> None:
 	store's reservation, free the bookings of a delivery type with nothing left to deliver
 	that was never delivered, and close the order once it is done (``order_done``).
 	ERPNext completes by itself an order delivered and billed in full."""
-	from delivery_management.slots import get_reservations, release_reservation
-	from delivery_management.slots.engine import SLOT_AC
-
 	returned = frappe.get_all(SOI, filters={"parent": sales_order, "returned_qty": [">", 0]}, pluck="name")
 	if not returned:
 		return
 	frappe.get_doc("Sales Order", sales_order).update_reserved_qty(returned)
 	pending = pending_by_type(sales_order)
+	release_unused_bookings(sales_order, pending=pending)
+	if not pending and order_done(sales_order) \
+			and frappe.db.get_value("Sales Order", sales_order, "status") not in ("Closed", "Completed"):
+		so = frappe.get_doc("Sales Order", sales_order)
+		so.flags.ignore_permissions = True
+		so.update_status("Closed")
+		reservation.release_undelivered(sales_order)
+
+
+def release_unused_bookings(sales_order: str, pending: dict | None = None, nothing_pending: bool = False) -> None:
+	"""Free the order's bookings (its own and its split parts') of a delivery type with nothing left
+	to deliver that was never delivered (a delivered type's trip was used)."""
+	from delivery_management.orders.split import own_booking_notes
+	from delivery_management.slots import get_reservations, release_reservation
+	from delivery_management.slots.engine import SLOT_AC
+
+	pending = {} if nothing_pending else (pending if pending is not None else pending_by_type(sales_order))
 	delivered_types = set(frappe.db.sql(
 		"""select distinct dn.dm_delivery_type from `tabDelivery Note Item` dni
 		join `tabDelivery Note` dn on dn.name = dni.parent
@@ -620,16 +828,14 @@ def settle_order(sales_order: str) -> None:
 		sales_order,
 		pluck=True,
 	))
-	for booking in get_reservations("Sales Order", sales_order):
-		kind = asg.TYPE_AC if booking.slot_type == SLOT_AC else asg.TYPE_NON_AC
-		if pending.get(kind, 0) <= EPSILON and kind not in delivered_types:
-			release_reservation(booking.name)
-	if not pending and order_done(sales_order) \
-			and frappe.db.get_value("Sales Order", sales_order, "status") not in ("Closed", "Completed"):
-		so = frappe.get_doc("Sales Order", sales_order)
-		so.flags.ignore_permissions = True
-		so.update_status("Closed")
-		reservation.release_undelivered(sales_order)
+	notes = frappe.get_all("Delivery Note Item", filters={"against_sales_order": sales_order, "docstatus": 0},
+		pluck="parent", distinct=True)
+	owners = [("Sales Order", sales_order)] + [(DN, n) for n in own_booking_notes(notes)]
+	for doctype, name in owners:
+		for booking in get_reservations(doctype, name):
+			kind = asg.TYPE_AC if booking.slot_type == SLOT_AC else asg.TYPE_NON_AC
+			if pending.get(kind, 0) <= EPSILON and kind not in delivered_types:
+				release_reservation(booking.name)
 
 
 def order_done(sales_order: str) -> bool:

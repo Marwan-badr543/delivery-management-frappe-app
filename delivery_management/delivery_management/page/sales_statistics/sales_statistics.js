@@ -612,6 +612,10 @@ class SalesStatisticsPage {
 		);
 		const f = this.result.filters;
 		frappe.tools.downloadify(rows, null, `sales-statistics-${f.from_date}-to-${f.to_date}`);
+		if (all.count > all.invoices.length)
+			frappe.msgprint({ title: __("Export cut short"), indicator: "orange",
+				message: __("The period has {0} invoices, but the file lists only the newest {1}. Choose a shorter period to export them all.",
+					[all.count, all.invoices.length]) });
 	}
 
 	// ------------------------------------------------------------ prefs (this browser only)

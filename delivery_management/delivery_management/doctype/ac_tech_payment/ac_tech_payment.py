@@ -73,7 +73,7 @@ class ACTechPayment(Document):
 	def before_submit(self):
 		# Under a lock on the AC Tech, so two payments cannot both pay one installation.
 		frappe.db.sql("select name from `tabUser` where name = %s for update", self.technician)
-		paid = stats.paid_notes([r.delivery_note for r in self.items])
+		paid = stats.paid_notes([r.delivery_note for r in self.items], lock=True)
 		if paid:
 			frappe.throw(_("Already paid: {0}.").format(", ".join(sorted(paid))), title=_("Paid before"))
 
@@ -114,7 +114,7 @@ def get_unpaid_installations(technician: str, up_to_date=None, from_date=None) -
 	only (the last payment's date by default), so the tech's whole history is not read."""
 	frappe.has_permission("AC Tech Payment", "create", throw=True)
 	notes = stats.delivered_notes(start_date=from_date, end_date=up_to_date, technician=technician,
-		order_type=asg.TYPE_AC)
+		order_type=asg.TYPE_AC, unpaid_only=True)
 	units = stats.units_by_note([n.name for n in notes])
 	paid = stats.paid_notes(list(units))
 	cost = flt(frappe.db.get_value("User", technician, "dm_ac_unit_cost"))

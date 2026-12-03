@@ -30,7 +30,7 @@ from frappe.utils import cint, flt, getdate, nowdate
 
 from delivery_management.orders import address as address_utils
 from delivery_management.orders import serial_choice, tv_accounts
-from delivery_management.orders.stock import assert_in_stock
+from delivery_management.orders.stock import assert_in_stock, refresh_reserved_stock
 from delivery_management.slots import profile_cart
 from delivery_management.slots.settings import get_settings
 from delivery_management.slots.timeutils import to_time_str
@@ -71,15 +71,16 @@ def build_booking(items, delivery: dict | None) -> tuple[dict, dict]:
 # ---------------------------------------------------------------------------
 
 
+REPLAY_SAVEPOINT = "dm_pos_order"
+
+
 def submit_pos_invoice(invoice: dict, data: dict, delivery: dict | None = None) -> dict:
 	warehouse = frappe.db.get_value("POS Profile", invoice.get("pos_profile"), "warehouse")
 	if not warehouse:
 		frappe.throw(_("POS Profile {0} has no warehouse.").format(invoice.get("pos_profile")))
 
 	if cint(invoice.get("is_return")):
-		# Returns keep POS Awesome's own logic: they follow the original invoice's
-		# stock path (a returned delivery Order must not receive stock into the branch).
-		return _submit_with_posawesome(invoice, data)
+		frappe.throw(_("Use Return / Exchange to give goods back."), title=_("Return"))
 
 	items = invoice.get("items") or []
 	assert_in_stock(items, warehouse)
@@ -98,7 +99,8 @@ def submit_pos_invoice(invoice: dict, data: dict, delivery: dict | None = None) 
 		result = _submit_with_posawesome(invoice, data)
 	finally:
 		frappe.flags.dm_bundle_serials = None
-	tv_accounts.add_to_pos_sale(result["name"])
+	if not result.get("replayed"):  # a retried request: the first one made the TV accounts
+		tv_accounts.add_to_pos_sale(result["name"])
 	return result
 
 
@@ -132,10 +134,13 @@ def submit_pos_order(invoice: dict, data: dict, delivery: dict | None, unpaid: b
 		frappe.throw(_("There are no items."))
 
 	profile, booking = build_booking(items, delivery)
-	assert_in_stock(items, main_store)
+	# Locked and read fresh: two cashiers selling the last unit cannot both pass.
+	assert_in_stock(items, main_store, lock=True)
 	address_name = _apply_address(invoice, delivery, required=bool(booking))
 
 	invoice["sales_team"] = sales_team_of_current_user()
+	# A retried request that POS Awesome answers with "already done" (below) undoes all of this.
+	frappe.db.savepoint(REPLAY_SAVEPOINT)
 	so = _make_sales_order(invoice, items, main_store, booking, profile, address_name, delivery)
 	so.insert(ignore_permissions=True)
 	# The slot / AC day is booked last (below): its row stays locked until the request ends,
@@ -149,6 +154,7 @@ def submit_pos_order(invoice: dict, data: dict, delivery: dict | None, unpaid: b
 		frappe.flags.dm_book_later = False
 
 	# so.items were built from ``items`` in the same order, so index i matches i.
+	refresh_reserved_stock(items, main_store)
 	for row, so_item in zip(items, so.items):
 		_set_client_serials(row, None)
 		row.update(
@@ -169,6 +175,11 @@ def submit_pos_order(invoice: dict, data: dict, delivery: dict | None, unpaid: b
 		result = _submit_unpaid(invoice)
 	else:
 		result = _submit_with_posawesome(invoice, data)
+		if result.get("replayed"):
+			# The same sale went through already (a retried request): drop the second order
+			# and booking made above and answer with the first sale.
+			frappe.db.rollback(save_point=REPLAY_SAVEPOINT)
+			return already_submitted(invoice, data) or result
 	result["sales_order"] = so.name
 	tv_accounts.add_to_pos_sale(result["name"], so.name)
 	from delivery_management.orders.sales_order import book
@@ -252,16 +263,19 @@ def already_submitted(invoice: dict, data: dict | None = None) -> dict | None:
 	request_id = (invoice.get("posa_client_request_id") or data.get("client_request_id")
 		or data.get("idempotency_key"))
 	name = None
-	if request_id and frappe.db.has_column("Sales Invoice", "posa_client_request_id"):
-		name = frappe.db.get_value("Sales Invoice", {"posa_client_request_id": request_id, "docstatus": 1}, "name")
-	if not name and invoice.get("name"):
-		name = frappe.db.get_value("Sales Invoice", {"name": invoice["name"], "docstatus": 1}, "name")
+	# Sales Invoice mode, and POS Invoice mode (a profile that makes POS Invoices).
+	for doctype in ("Sales Invoice", "POS Invoice"):
+		if request_id and frappe.db.has_column(doctype, "posa_client_request_id"):
+			name = frappe.db.get_value(doctype, {"posa_client_request_id": request_id, "docstatus": 1}, "name")
+		if not name and invoice.get("name") and invoice.get("doctype", doctype) == doctype:
+			name = frappe.db.get_value(doctype, {"name": invoice["name"], "docstatus": 1}, "name")
+		if name:
+			break
 	if not name:
 		return None
-	sales_order = frappe.db.get_value("Sales Invoice Item", {"parent": name, "sales_order": ["is", "set"]},
+	sales_order = frappe.db.get_value(f"{doctype} Item", {"parent": name, "sales_order": ["is", "set"]},
 		"sales_order")
-	docstatus = frappe.db.get_value("Sales Invoice", name, "docstatus")
-	result = {"name": name, "status": docstatus, "docstatus": docstatus, "doctype": "Sales Invoice", "replayed": True}
+	result = {"name": name, "status": 1, "docstatus": 1, "doctype": doctype, "replayed": True}
 	if sales_order:
 		result["sales_order"] = sales_order
 	return result

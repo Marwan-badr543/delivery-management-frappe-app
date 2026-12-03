@@ -427,14 +427,14 @@
 		cs: {
 			title: __("Support Tickets"), icon: "support", search: __("Search by ticket, subject, customer or phone…"),
 			tabs: [{ key: "open", label: __("Open"), icon: "support" }, { key: "ready", label: __("Ready for Return"), icon: "truck" },
-				{ key: "closed", label: __("Closed"), icon: "check" }],
+				{ key: "closed", label: __("Closed"), icon: "check" }, { key: "returns", label: __("Returns"), icon: "undo" }],
 		},
 		technician: {
-			title: __("Technician Issues"), icon: "tool", search: __("Search your visits…"), dateFilter: true,
+			title: __("Technician Issues"), icon: "tool", search: __("Search your visits…"), dayOf: "trip", dayLabel: __("Visit date"),
 			tabs: [{ key: "open", label: __("My visits"), icon: "tool" }, { key: "closed", label: __("Done"), icon: "check" }],
 		},
 		maintenance: {
-			title: __("Maintenance Issues"), icon: "setting-gear", search: __("Search workshop tickets…"),
+			title: __("Maintenance Issues"), icon: "setting-gear", search: __("Search workshop tickets…"), dayOf: "created", dayLabel: __("Ticket created on"),
 			tabs: [{ key: "open", label: __("In the workshop"), icon: "setting-gear" }, { key: "closed", label: __("Sent out"), icon: "check" }],
 		},
 	};
@@ -445,16 +445,23 @@
 			this.cfg = VIEWS[view];
 			this.tab = "open";
 			this.page = frappe.ui.make_app_page({ parent: wrapper, title: this.cfg.title, single_column: true });
-			this.f = { search: "", trip_date: "" };
+			// The technician opens on today's visits; the other pages on every day.
+			this.f = { search: "", day: view === "technician" ? frappe.datetime.get_today() : "", day_of: this.cfg.dayOf || "trip" };
 			this.$root = $(`<div class="dd-page dm-support">
 				${window.dm_drivers.tabs(this.cfg.tabs, this.tab)}
 				<div class="dd-panel"><div class="dd-filters">
 					<div class="dd-field" style="grid-column: span 2"><label>${__("Search")}</label>
 						<input type="search" class="form-control" data-f="search" placeholder="${esc(this.cfg.search)}"></div>
-					${this.cfg.dateFilter ? `<div class="dd-field"><label>${__("Visit date")}</label>
-						<input type="date" class="form-control" data-f="trip_date"></div>` : ""}
+					${this.cfg.dayOf ? "" : `<div class="dd-field"><label>${__("Date of")}</label>
+						<select class="form-control" data-f="day_of">${window.dm_drivers.select([
+							{ value: "trip", label: __("Trip day") }, { value: "created", label: __("Ticket created") }], "trip")}</select></div>`}
+					<div class="dd-field dd-day-group"><label>${esc(this.cfg.dayLabel || __("Day"))}</label>
+						<input type="date" class="form-control" data-f="day" value="${this.f.day}">${window.dm_drivers.dayChips()}</div>
+					<div class="dd-field" style="justify-content:flex-end"><label>&nbsp;</label>
+						<button class="btn btn-default btn-sm" data-clear-filters>${__("Clear filters")}</button></div>
 				</div></div>
-				<div class="dd-panel"><div class="dd-scroll"><table class="dd-table dd-cards"><thead><tr>
+				<div class="dm-returns-host hidden"></div>
+				<div class="dd-panel dm-tickets-panel"><div class="dd-scroll"><table class="dd-table dd-cards"><thead><tr>
 					<th>${__("Ticket")}</th><th>${__("Customer")}</th><th>${__("Item")}</th><th>${__("Step")}</th>
 					<th>${__("Trip")}</th><th>${__("Address")}</th>
 				</tr></thead><tbody></tbody></table></div>
@@ -471,7 +478,12 @@
 			this.$root.find("[data-next]").on("click", () => { this.offset += this.pageSize; this.load(); });
 
 			this.page.set_secondary_action(__("Refresh"), () => this.load(true), "refresh");
-			if (view === "cs") this.page.set_primary_action(__("New Ticket"), () => this.newTicket(), "add");
+			if (view === "cs") {
+				// Returns: the customer calls to give goods back (window.dm_returns). On the Returns tab
+				// the main button makes a return ticket, never a support ticket.
+				this.returns = window.dm_returns && new window.dm_returns.ReturnsTab(this.$root.find(".dm-returns-host"));
+				this.set_main_button();
+			}
 			this.page.add_menu_item(__("Issue list"), () => frappe.set_route("List", "Issue", { sm_stage: ["is", "set"] }));
 			if (view === "maintenance")
 				this.page.set_primary_action(__("Spare Parts"), () => frappe.set_route("spare-parts"), "tool");
@@ -480,6 +492,15 @@
 				this.tab = $(e.currentTarget).data("tab");
 				this.$root.find(".dd-tab-btn").removeClass("active");
 				$(e.currentTarget).addClass("active");
+				this.offset = 0;
+				this.load();
+			});
+			window.dm_drivers.markDayChips(this.$root.find(".dd-day-group"));
+			this.$root.find("[data-clear-filters]").on("click", () => {
+				this.f = { search: "", day: "", day_of: this.cfg.dayOf || "trip" };
+				this.$root.find('[data-f="search"], [data-f="day"]').val("");
+				this.$root.find('[data-f="day_of"]').val("trip");
+				window.dm_drivers.markDayChips(this.$root.find(".dd-day-group"));
 				this.offset = 0;
 				this.load();
 			});
@@ -497,8 +518,25 @@
 			this.load().then(() => opts.ticket && openTicket(opts.ticket, () => this.load(), this.view));
 		}
 
+		set_main_button() {
+			if (this.view !== "cs") return;
+			const returns = this.tab === "returns" && this.returns;
+			this.page.set_primary_action(returns ? __("New Return") : __("New Ticket"),
+				() => (returns ? window.dm_returns.newReturn(() => this.load()) : this.newTicket()), "add");
+		}
+
 		async load(feedback) {
-			const $tbody = this.$root.find("tbody");
+			this.set_main_button();
+			const returns = this.tab === "returns" && this.returns;
+			this.$root.find(".dm-tickets-panel").toggleClass("hidden", !!returns);
+			this.$root.find(".dm-returns-host").toggleClass("hidden", !returns);
+			if (returns) {
+				const res = await this.returns.load(this.f.search);
+				this.$root.find('[data-count="returns"]').text(res.counts.open || 0);
+				if (feedback) frappe.show_alert({ message: __("Data refreshed"), indicator: "green" });
+				return;
+			}
+			const $tbody = this.$root.find(".dm-tickets-panel tbody");
 			if (!this.rows) $tbody.html(window.dm_drivers.skeleton(6, 4));
 			const seq = (this.seq = (this.seq || 0) + 1);
 			const res = await call("get_tickets", { view: this.view, tab: this.tab, ...this.f,
@@ -511,15 +549,28 @@
 			this.$root.find("[data-prev]").prop("disabled", this.offset === 0);
 			this.$root.find("[data-next]").prop("disabled", this.offset + this.pageSize >= total);
 			Object.entries(res.counts || {}).forEach(([k, n]) => this.$root.find(`[data-count="${k}"]`).text(n));
+			if (this.returns) window.dm_returns.call("get_list", { tab: "open", limit: 1 })
+				.then((r) => this.$root.find('[data-count="returns"]').text(r.counts.open || 0));
 			if (this.view === "cs" && !res.can_create) this.page.clear_primary_action();
 			this.render();
 			if (feedback) frappe.show_alert({ message: __("Data refreshed"), indicator: "green" });
 		}
 
 		render() {
-			const $tbody = this.$root.find("tbody");
+			const $tbody = this.$root.find(".dm-tickets-panel tbody");
+			const today = frappe.datetime.get_today();
+			// Late: the trip day has passed and the trip is still not done.
+			const lateMark = (r) => r.trip_date && r.trip_date < today && ["Pickup", "Return", "Out for Return"].includes(r.step)
+				? `<span class="dd-sub">${pill(__("Late: trip day was {0}", [day(r.trip_date)]), "red")}</span>` : "";
+			// Days in the workshop: red from 7 days, orange from 3.
+			const workshopDays = (r) => {
+				if (!r.workshop_since) return "";
+				const n = Math.max(0, frappe.datetime.get_day_diff(today, String(r.workshop_since).slice(0, 10)));
+				return `<span class="dd-sub">${pill(n === 1 ? __("1 day in workshop") : __("{0} days in workshop", [n]),
+					n >= 7 ? "red" : n >= 3 ? "orange" : "gray")}</span>`;
+			};
 			if (!this.rows.length) {
-				$tbody.html(window.dm_drivers.emptyRow(6, __("No tickets here"), __("Change the tab or the filters.")));
+				$tbody.html(window.dm_drivers.emptyRowDated(6, __("No tickets here"), __("Change the tab or the filters."), !!this.f.day));
 				return;
 			}
 			$tbody.html(this.rows.map((r) => `
@@ -531,6 +582,7 @@
 					<td data-label="${__("Item")}">${esc(r.item_code || "")}${r.serial_no ? `<span class="dd-sub">${esc(r.serial_no)}</span>` : ""}
 						<span class="dd-sub">${warrantyPill(r)}</span></td>
 					<td data-label="${__("Step")}">${stepPill(r.step)}
+						${lateMark(r)}${workshopDays(r)}
 						${r.not_home_count ? `<span class="dd-sub">${pill(__("Customer was not home ({0}): book a new slot", [r.not_home_count]), "red")}</span>` : ""}
 						${r.take_from && ["Ready for Return", "Return"].includes(r.step) ? `<span class="dd-sub">${frappe.utils.icon("map-pin", "xs")} ${__("Item in {0}", [esc(r.take_from)])}</span>` : ""}
 						${r.last_note ? `<span class="dd-sub dd-muted">${esc(r.last_note.length > 120 ? r.last_note.slice(0, 120) + "…" : r.last_note)}</span>` : ""}</td>

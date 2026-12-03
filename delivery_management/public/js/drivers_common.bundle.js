@@ -105,6 +105,45 @@
 		return areas._p;
 	}
 
+	// Day buttons (Yesterday / Today / Tomorrow) under a date filter. Put them, with the date
+	// box(es), inside one ".dd-day-group": a click fills every date box of the group and fires
+	// its "change", so each page reloads through its own filter code. One delegated handler for
+	// the whole app: nothing is bound per row or per render.
+	function dayChips() {
+		return `<div class="dd-day-chips">${[[-1, __("Yesterday")], [0, __("Today")], [1, __("Tomorrow")]]
+			.map(([n, label]) => `<button type="button" class="dd-day-chip" data-day="${n}">${esc(label)}</button>`).join("")}</div>`;
+	}
+
+	function markDayChips(group) {
+		const $g = $(group);
+		const values = $g.find('input[type="date"]').map((i, el) => el.value).get();
+		const same = values.length && values.every((v) => v && v === values[0]) ? values[0] : "";
+		$g.find(".dd-day-chip").each((i, el) => {
+			const d = frappe.datetime.add_days(frappe.datetime.get_today(), +el.dataset.day);
+			el.classList.toggle("active", same === d);
+		});
+	}
+
+	$(document).on("click", ".dd-day-group .dd-day-chip", (e) => {
+		const $g = $(e.currentTarget).closest(".dd-day-group");
+		const d = frappe.datetime.add_days(frappe.datetime.get_today(), +e.currentTarget.dataset.day);
+		$g.find('input[type="date"]').val(d).trigger("change");
+		markDayChips($g);
+	});
+	$(document).on("change input", '.dd-day-group input[type="date"]', (e) => markDayChips($(e.currentTarget).closest(".dd-day-group")));
+	// "Show all days" in an empty table: clears the page's date filters.
+	$(document).on("click", "[data-clear-date]", (e) => {
+		$(e.currentTarget).closest(".dd-page").find('.dd-day-group input[type="date"]').val("").trigger("change");
+	});
+
+	/** Empty table row; with a date filter on, offers to show every day. */
+	function emptyRowDated(cols, title, text, dated) {
+		return dated ? `<tr><td colspan="${cols}"><div class="dd-empty">${frappe.utils.icon("es-line-filter", "lg")}
+			<b>${esc(title)}</b><span>${esc(__("Nothing on this day."))}</span>
+			<button class="btn btn-default btn-sm" data-clear-date>${esc(__("Show all days"))}</button></div></td></tr>`
+			: emptyRow(cols, title, text);
+	}
+
 	/** Initials of the person's full name (frappe.avatar only knows users already in the boot info). */
 	function avatar(name) {
 		return `<span class="avatar avatar-small"><span class="avatar-frame standard-image">${esc(frappe.get_abbr(name || "?"))}</span></span>`;
@@ -113,6 +152,6 @@
 	window.dm_drivers = {
 		avatar,
 		call, esc, date, time, relativeDay, money, paymentPill, statusPill, typePill, phoneLink, whenCell,
-		emptyRow, skeleton, tabs, select, prefs, areas,
+		emptyRow, emptyRowDated, skeleton, tabs, select, prefs, areas, dayChips, markDayChips,
 	};
 })();

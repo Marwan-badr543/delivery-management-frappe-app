@@ -27,7 +27,10 @@
 		});
 	}
 
-	$(document).on("page-change", () => setTimeout(mount, 50));
+	// Each page draws its own .page-head when it opens, so mount after every page change (a few
+	// tries, as a page may take a moment to draw). No timer runs between page changes.
+	const after_change = () => [50, 300, 1000, 2500].forEach((ms) => setTimeout(mount, ms));
+	$(document).on("page-change", after_change);
 	$(document).on("toolbar_setup", () => setTimeout(mount, 300));
-	setInterval(mount, 1500); // page-head is re-rendered per route; mount() is a no-op if present
+	after_change();
 })();

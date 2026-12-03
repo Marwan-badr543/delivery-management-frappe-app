@@ -230,34 +230,84 @@ def get_assignment_orders(order_type, search=None, assigned_status=None, driver=
 			or dn.contact_mobile like %(search)s or dn.customer like %(search)s)""")
 		values["search"] = f"%{search.strip()}%"
 	where = " and ".join(conditions)
-	limit, offset = cint(limit) or 20, cint(offset)
+	# The page offers 10 to 100 per page: never more, whatever is asked.
+	limit, offset = min(cint(limit) or 20, 100), max(cint(offset), 0)
+	# Support trips (TV only) and return pickups share the slots: listed with the orders, one
+	# sorted page of all.
+	parts = [f"""select 'dn' as kind, dn.name, {date_col} as d, dn.dm_delivery_time as tm from `tabDelivery Note` dn
+		where {where}"""]
 	if order_type == asg.TYPE_NON_AC:
-		# Support trips share the TV slots: listed with the orders, one sorted page of both.
 		ticket_where, ticket_values = _ticket_trip_filters(assigned_status, driver, area, delivery_date, search)
-		union = f"""select 'dn' as kind, dn.name, {date_col} as d, dn.dm_delivery_time as tm from `tabDelivery Note` dn
-			where {where}
-			union all
-			select 'ticket', i.name, i.sm_trip_date, i.sm_trip_time from `tabIssue` i where {ticket_where}"""
+		parts.append(f"select 'ticket', i.name, i.sm_trip_date, i.sm_trip_time from `tabIssue` i where {ticket_where}")
 		values.update(ticket_values)
-		total = frappe.db.sql(f"select count(*) from ({union}) u", values)[0][0]
-		keys = frappe.db.sql(f"""select kind, name from ({union}) u order by d is null, d asc, tm asc, name asc
-			limit %(limit)s offset %(offset)s""", {**values, "limit": limit, "offset": offset}, as_dict=True)
-		dns = [k.name for k in keys if k.kind == "dn"]
-		by_name = {r.name: r for r in _finish_rows(frappe.db.sql(
-			f"select {_ROW_FIELDS} from `tabDelivery Note` dn where dn.name in %(names)s", {"names": dns},
-			as_dict=True))} if dns else {}
-		by_name.update({r["name"]: r for r in _ticket_rows([k.name for k in keys if k.kind == "ticket"])})
-		rows = [by_name[k.name] for k in keys if k.name in by_name]
-		return {"rows": rows, "total": total, "untyped": untyped_orders()}
-	total = frappe.db.sql(f"select count(*) from `tabDelivery Note` dn where {where}", values)[0][0]
-	rows = frappe.db.sql(
-		f"""select {_ROW_FIELDS} from `tabDelivery Note` dn where {where}
-		order by {date_col} is null, {date_col} asc, dn.dm_delivery_time asc, dn.name asc
-		limit %(limit)s offset %(offset)s""",
-		{**values, "limit": limit, "offset": offset},
-		as_dict=True,
-	)
-	return {"rows": _finish_rows(rows), "total": total, "untyped": untyped_orders()}
+	return_where, return_values = _return_filters(order_type, assigned_status, driver, area, delivery_date, search)
+	parts.append(f"""select 'return', rr.name, rr.delivery_date, rr.delivery_time from `tabReturn Request` rr
+		where {return_where}""")
+	values.update(return_values)
+	union = " union all ".join(parts)
+	total = frappe.db.sql(f"select count(*) from ({union}) u", values)[0][0]
+	keys = frappe.db.sql(f"""select kind, name from ({union}) u order by d is null, d asc, tm asc, name asc
+		limit %(limit)s offset %(offset)s""", {**values, "limit": limit, "offset": offset}, as_dict=True)
+	dns = [k.name for k in keys if k.kind == "dn"]
+	by_name = {r.name: r for r in _finish_rows(frappe.db.sql(
+		f"select {_ROW_FIELDS} from `tabDelivery Note` dn where dn.name in %(names)s", {"names": dns},
+		as_dict=True))} if dns else {}
+	by_name.update({r["name"]: r for r in _ticket_rows([k.name for k in keys if k.kind == "ticket"])})
+	by_name.update({r["name"]: r for r in _return_rows([k.name for k in keys if k.kind == "return"])})
+	rows = [by_name[k.name] for k in keys if k.name in by_name]
+	return {"rows": rows, "total": total, "untyped": untyped_orders(),
+		"loads": driver_loads(order_type, getdate(delivery_date)) if delivery_date else {}}
+
+
+def driver_loads(order_type: str, day) -> dict:
+	"""``{driver: [jobs, left]}`` on one day (left = not delivered yet): one grouped query on
+	the indexed day column (plus the support trips for TV drivers), whatever the number of
+	drivers or orders."""
+	loads = {d: [cint(n), cint(left)] for d, n, left in frappe.db.sql(f"""select dn.dm_driver, count(*),
+		sum(dn.docstatus = 0) from `tabDelivery Note` dn
+		where {_date_column(order_type)} = %(day)s and dn.docstatus < 2 and dn.is_return = 0
+		and dn.dm_delivery_type = %(type)s and dn.dm_driver is not null and dn.dm_driver != ''
+		group by dn.dm_driver""", {"day": day, "type": order_type})}
+	if order_type == asg.TYPE_NON_AC:
+		from delivery_management.customer_support import tickets as t
+
+		for driver, n, left in frappe.db.sql("""select sm_driver, count(*), sum(sm_step in %(trip_steps)s) from `tabIssue`
+				where sm_trip_date = %(day)s and sm_driver is not null and sm_driver != '' group by sm_driver""",
+				{"day": day, "trip_steps": t.TRIP_STEPS}):
+			row = loads.setdefault(driver, [0, 0])
+			row[0] += cint(n)
+			row[1] += cint(left)
+	return loads
+
+
+def _return_filters(order_type, assigned_status, driver, area, delivery_date, search) -> tuple[str, dict]:
+	"""Return pickups waiting for (or with) a driver: Booked / Assigned, goods or AC."""
+	conditions = ["rr.kind = %(rr_kind)s", "rr.status in ('Booked', 'Assigned')"]
+	values = {"rr_kind": "AC" if order_type == asg.TYPE_AC else "Goods"}
+	if assigned_status == "assigned":
+		conditions.append("rr.driver is not null and rr.driver != ''")
+	elif assigned_status == "unassigned":
+		conditions.append("(rr.driver is null or rr.driver = '')")
+	if driver:
+		conditions.append("rr.driver = %(driver)s")
+	if area:
+		conditions.append("rr.area = %(area)s")
+	if delivery_date:
+		conditions.append("rr.delivery_date = %(day)s")
+	if search:
+		conditions.append("""(rr.name like %(search)s or rr.customer_name like %(search)s
+			or rr.phone like %(search)s or rr.sales_invoice like %(search)s)""")
+	return " and ".join(conditions), values
+
+
+def _return_rows(names: list[str]) -> list[dict]:
+	if not names:
+		return []
+	from delivery_management.api.return_requests import as_order_row
+	from delivery_management.returns import pickup
+
+	rows = frappe.get_all(pickup.RR, filters={"name": ["in", names]}, fields=pickup.LIST_FIELDS)
+	return [frappe._dict(as_order_row(r)) for r in pickup.with_items(rows)]
 
 
 def _ticket_trip_filters(assigned_status, driver, area, delivery_date, search) -> tuple[str, dict]:
@@ -362,15 +412,7 @@ def get_schedule(order_type, start_date=None, end_date=None, status=None, search
 	elif driver:
 		conditions.append("dn.dm_driver = %(driver)s")
 		values["driver"] = driver
-	if status == "on_the_way":
-		conditions.append("dn.dm_delivery_status = %(state)s")
-		values["state"] = ON_THE_WAY
-	elif status == "delivered":
-		conditions.append("dn.dm_delivery_status = %(state)s")
-		values["state"] = DELIVERED
-	elif status == "returned":
-		conditions.append("dn.dm_delivery_status = %(state)s")
-		values["state"] = RETURNED
+	# The status is filtered after the counts (below): the status buttons show every count.
 	if area:
 		conditions.append("dn.dm_delivery_area = %(area)s")
 		values["area"] = area
@@ -383,7 +425,31 @@ def get_schedule(order_type, start_date=None, end_date=None, status=None, search
 		values,
 		as_dict=True,
 	)
-	return {"rows": _finish_rows(rows), "start_date": start, "end_date": end, "can_manage": asg.can_manage()}
+	rows = _finish_rows(rows)
+	# Return pickups of this type, among the orders, by day and time.
+	from delivery_management.api.return_requests import schedule_rows
+
+	from delivery_management.returns import pickup
+
+	returns = schedule_rows("AC" if order_type == asg.TYPE_AC else "Goods", start, end,
+		driver=driver if asg.can_manage() else None, search=search, area=area)
+	if returns:
+		rows = sorted(rows + returns, key=lambda r: (str(r.get("work_date") or ""), str(r.get("delivery_time") or ""),
+			r.get("name")))
+	# Count per status on the rows already read (one pass, at most the 1000-row cap), then keep
+	# the chosen status: no second query.
+	return_state = {pickup.ASSIGNED: "on_the_way", pickup.COLLECTED: "returned", pickup.DONE: "delivered"}
+	note_state = {ON_THE_WAY: "on_the_way", RETURNED: "returned", DELIVERED: "delivered"}
+	counts = {"on_the_way": 0, "returned": 0, "delivered": 0}
+	for r in rows:
+		r["state"] = return_state.get(r.get("status")) if r.get("kind") == "return" \
+			else note_state.get(r.get("dm_delivery_status"))
+		if r["state"] in counts:
+			counts[r["state"]] += 1
+	counts["all"] = len(rows)
+	if status in ("on_the_way", "returned", "delivered"):
+		rows = [r for r in rows if r["state"] == status]
+	return {"rows": rows, "counts": counts, "start_date": start, "end_date": end, "can_manage": asg.can_manage()}
 
 
 @frappe.whitelist()
@@ -508,6 +574,13 @@ def upload_attachment(delivery_note, filename, filedata):
 	})
 	file.flags.ignore_permissions = True
 	file.insert()
+	if filename.startswith(SIGNATURE_PREFIX):
+		# The customer's signature also goes on the order's invoice(s), like on the note.
+		for invoice in (payment_summary([delivery_note]).get(delivery_note) or {}).get("invoices") or []:
+			copy = frappe.get_doc({"doctype": "File", "file_name": filename, "attached_to_doctype": "Sales Invoice",
+				"attached_to_name": invoice, "content": content, "is_private": 1})
+			copy.flags.ignore_permissions = True
+			copy.insert()
 	return {"file_url": file.file_url, "attached_to": f"{DN} {delivery_note}"}
 
 

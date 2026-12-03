@@ -212,16 +212,26 @@ def unit_counts(items) -> tuple[int, float]:
 	only when there is no AC unit (otherwise they go with the installation). Non-stock
 	lines (delivery charge) and items of a service Item Group are not units, AC or not.
 	"""
-	lines = expand_bundles([(it.get("item_code"), stock_qty(it)) for it in items if it.get("item_code")])
-	services = service_item_codes(code for code, _qty in lines)
-	lines = [(code, qty) for code, qty in lines if code not in services]
-	codes = [code for code, _qty in lines]
+	return unit_counts_many([items])[0]
+
+
+def unit_counts_many(groups: list) -> list[tuple[int, float]]:
+	""":func:`unit_counts` of each group of lines (e.g. one per note), the items read once for all."""
+	groups = [[(it.get("item_code"), stock_qty(it)) for it in g if it.get("item_code")] for g in groups]
+	components = bundle_components([code for g in groups for code, _qty in g])
+	groups = [_expand(g, components) for g in groups]
+	codes = list({code for g in groups for code, _qty in g})
+	services = service_item_codes(codes)
 	kinds = classify_items(codes)
 	stock_codes = set(
 		frappe.get_all("Item", filters={"name": ["in", codes or [""]], "is_stock_item": 1}, pluck="name")
 	)
-	ac = sum(qty for code, qty in lines if kinds.get(code) == KIND_AC)
-	accessories = sum(qty for code, qty in lines if kinds.get(code) == KIND_ACCESSORY and code in stock_codes)
-	other = sum(qty for code, qty in lines if kinds.get(code, KIND_OTHER) == KIND_OTHER and code in stock_codes)
-	ac_units = cint(round(ac))
-	return ac_units, flt(other + (0 if ac_units else accessories))
+	out = []
+	for lines in groups:
+		lines = [(code, qty) for code, qty in lines if code not in services]
+		ac = sum(qty for code, qty in lines if kinds.get(code) == KIND_AC)
+		accessories = sum(qty for code, qty in lines if kinds.get(code) == KIND_ACCESSORY and code in stock_codes)
+		other = sum(qty for code, qty in lines if kinds.get(code, KIND_OTHER) == KIND_OTHER and code in stock_codes)
+		ac_units = cint(round(ac))
+		out.append((ac_units, flt(other + (0 if ac_units else accessories))))
+	return out

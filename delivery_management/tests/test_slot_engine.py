@@ -456,7 +456,7 @@ class TestMixedAndConsistency(DeliveryTestCase):
 		has already inserted it. The duplicate insert must be absorbed and the
 		booking must count on top of the winner's."""
 		area = self.make_area(cars=2)
-		engine._insert(engine.COUNTER, engine.slot_key(area, TOMORROW, "10:00"), area=area,
+		engine._insert_if_missing(engine.COUNTER, engine.slot_key(area, TOMORROW, "10:00"), area=area,
 			delivery_date=TOMORROW, delivery_time="10:00:00", reserved_count=1)
 
 		with patch.object(engine, "_row_exists", return_value=False):

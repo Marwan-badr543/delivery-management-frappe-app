@@ -36,7 +36,7 @@ class DeliverySchedulePage {
 		this.pageNo = 0;
 		const today = frappe.datetime.get_today();
 		this.f = {
-			start_date: today, end_date: frappe.datetime.add_months(today, 1),
+			start_date: today, end_date: today, // opens on today (Day buttons / dates to see more)
 			status: "", search: "", driver: "", area: "",
 		};
 		this.rows = null;
@@ -89,22 +89,20 @@ class DeliverySchedulePage {
 		]);
 		this.$root.find(".dd-filter-panel").html(`
 			<div class="dd-filters">
-				<div class="dd-field" style="grid-column: span 2; min-width: 260px">
+				<div class="dd-field dd-day-group" style="grid-column: span 2; min-width: 260px">
 					<label>${ac ? __("Installation dates") : __("Delivery dates")}</label>
 					<div class="dd-range">
 						<input type="date" class="form-control" data-f="start_date" value="${f.start_date}">
 						<span>${__("to")}</span>
 						<input type="date" class="form-control" data-f="end_date" value="${f.end_date}">
-						<button class="btn btn-default btn-sm" data-today>${__("Today")}</button>
-					</div>
+					</div>${D.dayChips()}
 				</div>
-				<div class="dd-field"><label>${__("Status")}</label>
-					<select class="form-control" data-f="status">${D.select([
-						{ value: "", label: __("All statuses") },
-						{ value: "on_the_way", label: __("On the way") },
-						{ value: "delivered", label: ac ? __("Installed") : __("Delivered") },
-						{ value: "returned", label: __("Coming back") },
-					], f.status)}</select></div>
+				${this.tab === "mt" ? "" : `<div class="dd-field" style="grid-column: span 2"><label>${__("Status")}</label>
+					<div class="dd-day-chips dd-status-chips">${[
+						["", __("All")], ["on_the_way", __("On the way")],
+						["delivered", ac ? __("Installed") : __("Delivered")], ["returned", __("Coming back")],
+					].map(([v, label]) => `<button type="button" class="dd-day-chip ${(f.status || "") === v ? "active" : ""}"
+						data-status="${v}">${D.esc(label)} <b data-status-count="${v || "all"}"></b></button>`).join("")}</div></div>`}
 				<div class="dd-field dd-search"><label>${__("Search")}</label>
 					<span class="dd-search-icon">${frappe.utils.icon("search", "sm")}</span>
 					<input class="form-control" data-f="search" placeholder="${__("DN number, customer, phone")}" value="${D.esc(f.search)}"></div>
@@ -135,10 +133,11 @@ class DeliverySchedulePage {
 			this.f[$(e.currentTarget).data("f")] = $(e.currentTarget).val();
 			reload();
 		});
-		$p.find("[data-today]").on("click", () => {
-			const t = frappe.datetime.get_today();
-			Object.assign(this.f, { start_date: t, end_date: t });
-			$p.find('[data-f="start_date"], [data-f="end_date"]').val(t);
+		D.markDayChips($p.find(".dd-day-group"));
+		$p.find("[data-status]").on("click", (e) => {
+			this.f.status = e.currentTarget.dataset.status;
+			$p.find("[data-status]").removeClass("active");
+			$(e.currentTarget).addClass("active");
 			this.pageNo = 0;
 			this.load();
 		});
@@ -173,11 +172,12 @@ class DeliverySchedulePage {
 		}
 		if (seq !== this.seq) return;
 		this.rows = res.rows;
-		this.$root.find(`[data-count="${this.tab}"]`).text(res.rows.length);
+		this.$root.find(`[data-count="${this.tab}"]`).text(res.counts ? res.counts.all : res.rows.length);
+		Object.entries(res.counts || {}).forEach(([k, n]) => this.$root.find(`[data-status-count="${k}"]`).text(n));
 		this.renderRows();
 		const other = this.tab === "tv" ? "ac" : "tv";
 		D.call("get_schedule", { order_type: DS_TYPES[other], ...this.f, driver: this.f.driver })
-			.then((r) => this.$root.find(`[data-count="${other}"]`).text(r.rows.length));
+			.then((r) => this.$root.find(`[data-count="${other}"]`).text(r.counts ? r.counts.all : r.rows.length));
 		if (this.canTrips) this.tripsCall().then((r) => this.$root.find('[data-count="mt"]').text(r.rows.length));
 	}
 
@@ -239,7 +239,7 @@ class DeliverySchedulePage {
 			});
 			return;
 		}
-		$tbody.html(slice.map((r) => `
+		$tbody.html(slice.map((r) => r.kind === "return" ? window.dm_returns.orderRow(r) : `
 			<tr data-name="${D.esc(r.name)}" tabindex="0">
 				<td data-label="${__("Delivery Note")}"><span class="dd-dn">${D.esc(r.name)}</span></td>
 				<td data-label="${__("Customer")}"><b>${D.esc(r.customer_name || r.customer)}</b>
@@ -253,6 +253,8 @@ class DeliverySchedulePage {
 		$tbody.find("tr[data-name]").on("click keydown", (e) => {
 			if (e.type === "keydown" && e.key !== "Enter") return;
 			if ($(e.target).closest("a").length) return;
+			const row = rows.find((x) => x.name === $(e.currentTarget).data("name"));
+			if (row && row.kind === "return") return window.dm_returns.openReturn(row.name, () => this.load(), "schedule");
 			this.openDetail($(e.currentTarget).data("name"));
 		});
 	}

@@ -70,6 +70,7 @@ class SalesStatsCase(OrdersTestCase):
 		ret.items = [i for i in ret.items if i.item_code == item_code]
 		ret.is_pos = 0
 		ret.set("payments", [])
+		ret.flags.dm_return = True  # as the app's returns make it
 		ret.insert()
 		ret.submit()
 		self.set_owner(ret.name, owner)
@@ -243,7 +244,9 @@ class TestSalesStatistics(SalesStatsCase):
 	def test_draft_and_cancelled_never_count(self):
 		draft = self.w.draft_invoice([(self.w.tv, 1, 100)])["name"]
 		cancelled = self.sell([(self.w.tv, 1, 100)])
-		frappe.get_doc("Sales Invoice", cancelled).cancel()
+		doc = frappe.get_doc("Sales Invoice", cancelled)
+		doc.flags.dm_force_cancel = True  # a branch sale is returned, never cancelled, in the shop
+		doc.cancel()
 		names = self.names(self.stats())
 		self.assertNotIn(draft, names)
 		self.assertNotIn(cancelled, names)

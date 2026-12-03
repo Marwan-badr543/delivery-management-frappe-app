@@ -225,12 +225,12 @@ def get_cash(search=None, driver=None):
 		conditions.append("c.driver = %(driver)s")
 		values["driver"] = driver
 	if search:
-		conditions.append("""(c.delivery_note like %(q)s or c.customer_name like %(q)s or c.driver_name like %(q)s
+		conditions.append("""(c.delivery_note like %(q)s or c.return_request like %(q)s or c.customer_name like %(q)s or c.driver_name like %(q)s
 			or c.sales_order like %(q)s or c.sales_invoice like %(q)s)""")
 		values["q"] = f"%{search.strip()}%"
 	rows = frappe.db.sql(
 		f"""select c.name, c.driver, c.driver_name, c.amount, c.currency, c.collected_at, c.delivery_note, c.sales_order,
-			c.sales_invoice, c.customer_name, c.mode_of_payment, c.payment_entry, dn.docstatus as note_docstatus,
+			c.sales_invoice, c.return_request, c.customer_name, c.mode_of_payment, c.payment_entry, dn.docstatus as note_docstatus,
 			dn.dm_delivery_status as note_status, dn.dm_delivery_type as delivery_type
 		from `tab{cash.CASH}` c left join `tabDelivery Note` dn on dn.name = c.delivery_note
 		where {" and ".join(conditions)} order by c.collected_at asc""",
@@ -238,7 +238,7 @@ def get_cash(search=None, driver=None):
 		as_dict=True,
 	)
 	for r in rows:
-		r.goods = ("Delivered" if r.note_docstatus == 1 else "With the driver" if r.note_status == "On the way"
+		r.goods = ("Refund paid" if r.return_request else "Delivered" if r.note_docstatus == 1 else "With the driver" if r.note_status == "On the way"
 			else "Coming back" if r.note_status == RETURNED else "Back in the store")
 	return rows
 

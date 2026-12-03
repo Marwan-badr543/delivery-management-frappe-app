@@ -16,7 +16,7 @@ import base64
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, getdate, strip_html
+from frappe.utils import add_days, cint, cstr, getdate, strip_html
 
 from delivery_management.customer_support import flow, spare_parts
 from delivery_management.customer_support import tickets as t
@@ -83,7 +83,17 @@ def _rows(conditions: list[str], values: dict, order: str = "creation desc", lim
 	rows = frappe.db.sql(f"select {FIELDS} from `tabIssue` where {' and '.join(conditions)} order by {order} "
 		f"limit {cint(limit)} offset {cint(offset)}", values, as_dict=True)
 	names = _names([u for r in rows for u in (r.sm_driver, r.sm_technician, r.sm_cs_user)])
-	return [_row(r, names) for r in rows]
+	out = [_row(r, names) for r in rows]
+	# Since when each item of this page is in the workshop: one grouped query on the indexed
+	# support_ticket column, for the page's tickets only (20 by default).
+	in_ws = [r["name"] for r in out if r["step"] in (t.STEP_REPAIR, t.STEP_READY)]
+	if in_ws:
+		since = dict(frappe.db.sql("""select support_ticket, max(`at`) from `tabOrder Log`
+			where support_ticket in %(names)s and event = 'Received in workshop' group by support_ticket""",
+			{"names": in_ws}))
+		for r in out:
+			r["workshop_since"] = since.get(r["name"])
+	return out
 
 
 def _search(conditions: list[str], values: dict, search) -> None:
@@ -104,7 +114,7 @@ VIEWS = {
 
 
 @frappe.whitelist()
-def get_tickets(view, search=None, tab="open", trip_date=None, limit=20, offset=0):
+def get_tickets(view, search=None, tab="open", trip_date=None, limit=20, offset=0, day=None, day_of="trip"):
 	"""The tickets of one page and tab, a page at a time (``limit`` / ``offset``)."""
 	if view not in VIEWS:
 		frappe.throw(_("Unknown view {0}").format(view))
@@ -126,9 +136,14 @@ def get_tickets(view, search=None, tab="open", trip_date=None, limit=20, offset=
 	if view == "maintenance" and tab != "closed":  # only what is (or is coming) in the workshop
 		conditions.append("(sm_step = %(to_ws)s or sm_warehouse = %(ws)s)")
 		values.update(to_ws=t.STEP_TO_WORKSHOP, ws=flow.get_settings().support_workshop_warehouse or "")
-	if trip_date:
+	if day and day_of == "created":
+		# A range on the indexed creation column (no function on it, so the index is used).
+		start = getdate(day)
+		conditions.append("creation >= %(day_start)s and creation < %(day_end)s")
+		values.update(day_start=start, day_end=add_days(start, 1))
+	elif day or trip_date:
 		conditions.append("sm_trip_date = %(trip_date)s")
-		values["trip_date"] = getdate(trip_date)
+		values["trip_date"] = getdate(day or trip_date)
 	_search(conditions, values, search)
 	counts = {}
 	for key, tab_steps in tabs.items():

@@ -288,6 +288,17 @@ class TestOrderFlow(OrdersTestCase):
 		self.assertEqual(si.grand_total, so.grand_total)
 		self.assertEqual(so.per_billed, 100)
 
+	def test_fixed_discount_is_shared_between_split_notes(self):
+		self.settings(auto_create_delivery_note=1, auto_delivery_note_company=None)
+		invoice = self.w.draft_invoice([(self.w.ac, 1, 300), (self.w.tv, 1, 100)])
+		invoice.update(additional_discount_percentage=0, discount_amount=40)
+		result = service.submit_pos_order(invoice, dict(DATA), self.delivery, unpaid=True)
+		notes = frappe.get_all("Delivery Note", filters={"docstatus": 0, "name": ["in", frappe.get_all(
+			"Delivery Note Item", filters={"against_sales_order": result["sales_order"]}, pluck="parent")]},
+			fields=["dm_delivery_type", "discount_amount", "net_total"])
+		shares = {n.dm_delivery_type: n.discount_amount for n in notes}
+		self.assertEqual(shares, {"AC": 30, "Non AC": 10})  # 300 : 100 of the 40
+
 	def test_cancel_releases_capacity_and_stock(self):
 		result = self.place([(self.w.ac, 1, 300), (self.w.tv, 1, 100)])
 		so_name = result["sales_order"]
@@ -439,6 +450,21 @@ class TestRetriedSubmit(OrdersTestCase):
 		self.assertEqual((again["name"], again["sales_order"]), (first["name"], first["sales_order"]))
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.w.customer, "docstatus": 1}), 1)
 		self.assertEqual(len(get_reservations("Sales Order", first["sales_order"])), 1)
+		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
+
+	def test_already_done_answer_drops_the_second_order(self):
+		"""Both requests passed our check at once; POS Awesome answers the second "already done"."""
+		from unittest.mock import patch
+
+		invoice = self.w.draft_invoice([(self.w.tv, 1, 100)])
+		invoice["posa_client_request_id"] = frappe.generate_hash()
+		first = service.submit_pos_order(dict(invoice), dict(DATA), self.delivery)
+		replay = {"name": first["name"], "docstatus": 1, "status": 1, "doctype": "Sales Invoice", "replayed": True}
+		with patch.object(service, "_submit_with_posawesome", return_value=replay):
+			again = service.submit_pos_order(dict(invoice), dict(DATA), self.delivery)
+
+		self.assertEqual((again["name"], again["sales_order"]), (first["name"], first["sales_order"]))
+		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.w.customer, "docstatus": 1}), 1)
 		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
 
 

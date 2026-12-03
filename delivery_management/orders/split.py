@@ -33,6 +33,7 @@ from frappe.utils import cint, flt, getdate
 from delivery_management.control import log
 from delivery_management.drivers import assignment as asg
 from delivery_management.drivers.delivery_note import sales_order_of
+from delivery_management.orders.delivery_note import share_discount
 from delivery_management.slots import engine, profile_cart
 from delivery_management.slots.timeutils import to_time_str
 
@@ -183,6 +184,7 @@ def _split(dn, plan, delivery_date, delivery_time, ac_date, address) -> str:
 			r.idx = i
 	# A fixed charge (an "Actual" tax) is charged once, on the first note.
 	part.set("taxes", [t for t in part.taxes if t.charge_type != "Actual"])
+	share_discount(flt(dn.discount_amount), [dn, part])  # a fixed discount: each note its own share
 
 	moved_ac = profile_cart(part.items).ac_units
 	booking = _booking_kwargs(part, delivery_date, delivery_time, ac_date)
@@ -237,6 +239,8 @@ def merge(delivery_note: str) -> str:
 				if k not in ("name", "parent", "parentfield", "parenttype", "idx", "doctype")})
 			_clear_serials(new_row)
 	dn.set("packed_items", [])
+	if not flt(dn.additional_discount_percentage):  # the part's share of a fixed discount comes back
+		dn.discount_amount = flt(dn.discount_amount) + flt(part.discount_amount)
 	back_ac = profile_cart(part.items).ac_units
 	if dn.dm_delivery_type == asg.TYPE_AC:
 		dn.dm_ac_units = profile_cart(dn.items).ac_units
@@ -244,7 +248,13 @@ def merge(delivery_note: str) -> str:
 	own = ac_booking_of(dn)
 	engine.lock_in_order(engine.get_reservations(DN, part.name) + ([own] if own else []))
 	engine.release(DN, part.name)
-	_change_ac_booking(dn, back_ac)
+	if own or not back_ac:
+		_change_ac_booking(dn, back_ac)
+	else:
+		# Every AC unit had moved away, so the first note's booking was freed: book them again.
+		so = sales_order_of(dn)
+		engine.reserve("Sales Order", so, ac_date=dn.dm_ac_installation_date, ac_units=back_ac,
+			customer=dn.customer, remarks=_("Merged back from {0}").format(part.name))
 	dn.flags.ignore_permissions = True
 	dn.save()
 	log.add("Delivery merged back", delivery_note=dn.name, reference=(DN, part.name),

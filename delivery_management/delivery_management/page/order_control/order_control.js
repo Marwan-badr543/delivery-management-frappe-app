@@ -35,6 +35,15 @@ const OC_EVENTS = {
 	"Cash handed over": ["money-coins-1", "green"],
 	"Delivery split": ["calendar", "blue"],
 	"Delivery merged back": ["calendar", "gray"],
+	// Return pickups
+	"Return requested": ["undo", "orange"],
+	"Return booked": ["calendar", "blue"],
+	"Return driver assigned": ["users", "blue"],
+	"Return collected": ["truck", "orange"],
+	"Return refused": ["close", "red"],
+	"Return not home": ["calendar", "orange"],
+	"Return cancelled": ["close", "gray"],
+	"Return received": ["package", "green"],
 	// Support tickets
 	"Ticket opened": ["support", "gray"],
 	"Visit booked": ["calendar", "blue"],

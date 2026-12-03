@@ -129,8 +129,8 @@ class DriverAssignmentPage {
 				<div class="dd-field"><label>${__("Area")}</label>
 					<select class="form-control" data-f="area">${D.select(
 						[{ value: "", label: __("All areas") }, ...areas.map((a) => ({ value: a, label: a }))], f.area)}</select></div>
-				<div class="dd-field"><label>${ac ? __("Installation date") : __("Delivery date")}</label>
-					<input type="date" class="form-control" data-f="delivery_date" value="${D.esc(f.delivery_date)}"></div>
+				<div class="dd-field dd-day-group"><label>${ac ? __("Installation date") : __("Delivery date")}</label>
+					<input type="date" class="form-control" data-f="delivery_date" value="${D.esc(f.delivery_date)}">${D.dayChips()}</div>
 			</div>
 			<div class="dd-filter-foot">
 				<span class="dd-hint">${ac
@@ -149,6 +149,7 @@ class DriverAssignmentPage {
 			</div>`);
 
 		const $p = this.$root.find(".dd-filter-panel");
+		D.markDayChips($p.find(".dd-day-group"));
 		const apply = frappe.utils.debounce(() => { this.offset = 0; this.load(); }, 300);
 		$p.find("[data-f]").on("input change", (e) => {
 			this.f[$(e.currentTarget).data("f")] = $(e.currentTarget).val();
@@ -203,12 +204,26 @@ class DriverAssignmentPage {
 		if (seq !== this.seq) return;
 		this.rows = res.rows;
 		this.total = res.total;
+		this.showLoads(res.loads || {});
 		this.renderRows();
 		this.renderUntyped(res.untyped);
 		this.renderPager();
 		this.$root.find(`[data-count="${this.tab}"]`).text(res.total);
 		this.loadOtherCount();
 		this.renderLoads();
+	}
+
+	// The driver list shows how many jobs each one already has on the chosen day.
+	showLoads(loads) {
+		this.loads = loads;
+		const day = !!this.f.delivery_date;
+		this.$root.find('[data-f="driver"] option').each((i, el) => {
+			if (!el.value) return;
+			if (!el.dataset.name) el.dataset.name = el.textContent;
+			const [n, left] = loads[el.value] || [0, 0];
+			el.textContent = day ? `${el.dataset.name} · ${n === 1 ? __("1 job") : __("{0} jobs", [n])} (${__("{0} left", [left])})`
+				: el.dataset.name;
+		});
 	}
 
 	async loadOtherCount() {
@@ -243,11 +258,12 @@ class DriverAssignmentPage {
 		const ac = this.tab === "ac";
 		const $tbody = this.$root.find(".dd-table tbody");
 		if (!this.rows.length) {
-			$tbody.html(D.emptyRow(7, __("No orders found"),
-				__("Nothing to deliver matches these filters.")));
+			$tbody.html(D.emptyRowDated(7, __("No orders found"),
+				__("Nothing to deliver matches these filters."), !!this.f.delivery_date));
 			return;
 		}
-		$tbody.html(this.rows.map((r) => r.kind === "ticket" ? this.ticketRow(r) : `
+		$tbody.html(this.rows.map((r) => r.kind === "ticket" ? this.ticketRow(r)
+			: r.kind === "return" ? window.dm_returns.orderRow(r, { assign: true }) : `
 			<tr data-name="${D.esc(r.name)}" tabindex="0">
 				<td data-label="${__("Delivery Note")}"><span class="dd-dn">${D.esc(r.name)}</span>
 					<span class="dd-sub">${D.date(r.posting_date)}</span></td>
@@ -271,11 +287,13 @@ class DriverAssignmentPage {
 			if ($(e.target).closest("[data-assign], a").length) return;
 			const row = this.rows.find((r) => r.name === $(e.currentTarget).data("name"));
 			if (row && row.kind === "ticket") return window.dm_support.openTicket(row.name, () => this.load());
+			if (row && row.kind === "return") return window.dm_returns.openReturn(row.name, () => this.load(), "office");
 			frappe.set_route("Form", "Delivery Note", $(e.currentTarget).data("name"));
 		});
 		$tbody.find("[data-assign]").on("click", (e) => {
 			e.stopPropagation();
 			const row = this.rows.find((r) => r.name === $(e.currentTarget).data("assign"));
+			if (row.kind === "return") return window.dm_returns.assignPicker(row, () => this.load());
 			row.kind === "ticket" ? this.openTicketPicker(row) : this.openPicker(row);
 		});
 	}
@@ -414,8 +432,14 @@ class DriverAssignmentPage {
 		const D = this.D;
 		const $p = this.$root.find(".dd-loads-panel");
 		const day = this.f.delivery_date;
-		if (this.tab !== "ac" || !day) return $p.hide();
+		if (!day) return $p.hide();
+		if (this.tab === "tv") return this.renderTvLoads($p, day);
 		const res = await D.call("get_ac_loads", { work_date: day });
+		// Jobs and jobs left come with the orders (this.loads): no extra call.
+		const jobs = (user) => {
+			const [n, left] = (this.loads || {})[user] || [0, 0];
+			return `<small>${n === 1 ? __("1 job") : __("{0} jobs", [n])} · <b>${__("{0} left", [left])}</b></small>`;
+		};
 		$p.show().html(`
 			<div class="dd-panel-head">
 				<h4>${frappe.utils.icon("users", "sm")} ${__("AC Tech load on {0}", [D.date(day)])}</h4>
@@ -426,14 +450,40 @@ class DriverAssignmentPage {
 			${res.loads.length ? `<div class="dd-loads">${res.loads.map((l) => `
 				<button class="dd-load ${l.is_day_off ? "off" : l.is_full ? "full" : ""}" data-user="${D.esc(l.user)}">
 					${D.esc(l.full_name)}
-					<small>${l.is_day_off ? __("Day off") : `${l.assigned_units}${l.max_units != null ? "/" + l.max_units : ""}`}
+					<small>${l.is_day_off ? __("Day off") : __("{0} AC units", [`${l.assigned_units}${l.max_units != null ? "/" + l.max_units : ""}`])}
 						${l.is_full && !l.is_day_off ? " · " + __("Full") : ""}${l.has_override && !l.is_day_off ? " · " + __("Custom") : ""}</small>
+					${jobs(l.user)}
 					${frappe.utils.icon("edit", "xs")}
 				</button>`).join("")}</div>`
 				: `<span class="dd-muted">${__("No user has the AC Tech role yet.")}</span>`}`);
 		$p.find(".dd-load").on("click", (e) => {
 			const load = res.loads.find((l) => l.user === $(e.currentTarget).data("user"));
 			this.editLimit(load, day, res.max_orders_per_day);
+		});
+	}
+
+	/** TV drivers' day: jobs and jobs left each (from this.loads, no extra call). Click = his orders. */
+	async renderTvLoads($p, day) {
+		const D = this.D;
+		const drivers = await this.driversFor(this.type);
+		$p.show().html(`
+			<div class="dd-panel-head">
+				<h4>${frappe.utils.icon("users", "sm")} ${__("TV Driver load on {0}", [D.date(day)])}</h4>
+				<span class="dd-muted small">${__("click a driver to see only his orders")}</span>
+			</div>
+			${drivers.length ? `<div class="dd-loads">${drivers.map((d) => {
+				const [n, left] = (this.loads || {})[d.user] || [0, 0];
+				return `<button class="dd-load ${this.f.driver === d.user ? "full" : ""}" data-user="${D.esc(d.user)}">
+					${D.esc(d.full_name)}
+					<small>${n === 1 ? __("1 job") : __("{0} jobs", [n])} · <b>${__("{0} left", [left])}</b></small>
+				</button>`;
+			}).join("")}</div>` : `<span class="dd-muted">${__("No user has the TV Driver role yet.")}</span>`}`);
+		$p.find(".dd-load").on("click", (e) => {
+			const user = $(e.currentTarget).data("user");
+			this.f.driver = this.f.driver === user ? "" : user;  // click again = all drivers
+			this.$root.find('[data-f="driver"]').val(this.f.driver);
+			this.offset = 0;
+			this.load();
 		});
 	}
 

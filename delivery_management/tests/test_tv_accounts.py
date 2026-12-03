@@ -108,6 +108,12 @@ class TestTVClassification(TVAccountsTestCase):
 			{"item_code": self.remote, "qty": 3}, {"item_code": self.w.ac, "qty": 1}]
 		self.assertEqual(tv_accounts.tv_units(lines), 2)
 
+	def test_tv_inside_a_bundle_counts(self):
+		from delivery_management.tests.test_orders import tv_bundle
+
+		bundle = tv_bundle(self.w)  # a TV + 2 pipes
+		self.assertEqual(tv_accounts.tv_units([{"item_code": bundle, "qty": 2, "conversion_factor": 1}]), 2)
+
 
 class TestTVAccountsOnPosSale(TVAccountsTestCase):
 	def test_invoice_gets_one_account_per_unit_in_its_notes(self):

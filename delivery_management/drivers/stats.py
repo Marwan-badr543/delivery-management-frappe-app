@@ -24,14 +24,16 @@ from __future__ import annotations
 import frappe
 from frappe.utils import flt
 
-from delivery_management.slots.cart import unit_counts
+from delivery_management.slots.cart import unit_counts_many
 
 WORK_DATE = "dn.dm_work_date"  # kept on the note (drivers.delivery_note.set_work_date), indexed
 
 
 def delivered_notes(start_date=None, end_date=None, technician: str | None = None, order_type: str | None = None,
-		names: list[str] | None = None) -> list[dict]:
-	"""Delivered notes with a driver: name, driver, order type and work date, oldest first."""
+		names: list[str] | None = None, unpaid_only: bool = False) -> list[dict]:
+	"""Delivered notes with a driver: name, driver, order type and work date, oldest first.
+	``unpaid_only``: leave out the notes already on a submitted AC Tech Payment (in the query,
+	so a long paid history is not read)."""
 	# Submitted notes still On the way (or that all came back) were not delivered (older notes
 	# have no Delivery Status).
 	conditions = ["dn.docstatus = 1",
@@ -48,6 +50,9 @@ def delivered_notes(start_date=None, end_date=None, technician: str | None = Non
 		conditions.append("dn.dm_delivery_type = %(type)s")
 	if names is not None:
 		conditions.append("dn.name in %(names)s")
+	if unpaid_only:
+		conditions.append("""not exists (select 1 from `tabAC Tech Payment Item` p
+			where p.delivery_note = dn.name and p.docstatus = 1)""")
 	return frappe.db.sql(
 		f"""select dn.name, dn.dm_driver as driver, dn.dm_delivery_type as order_type, {WORK_DATE} as work_date
 		from `tabDelivery Note` dn where {' and '.join(conditions)} order by work_date, dn.name""",
@@ -77,18 +82,21 @@ def units_by_note(names: list[str]) -> dict[str, tuple[int, float]]:
 		lines.setdefault(row.parent, []).append(row)  # negative quantities
 		returned.add(row.parent)
 	units = {}
-	for name in names:
-		ac_units, non_ac_units = unit_counts(lines.get(name, []))
+	# All the notes counted at once: the items are read once, not note by note.
+	for name, (ac_units, non_ac_units) in zip(names, unit_counts_many([lines.get(n, []) for n in names])):
 		if name in returned and ac_units <= 0 and non_ac_units <= 0:
 			continue
 		units[name] = (ac_units, non_ac_units)
 	return units
 
 
-def paid_notes(names: list[str]) -> set[str]:
-	"""Notes already paid on a submitted AC Tech Payment."""
+def paid_notes(names: list[str], lock: bool = False) -> set[str]:
+	"""Notes already paid on a submitted AC Tech Payment. ``lock``: read fresh (locking read)."""
 	if not names:
 		return set()
+	if lock:
+		return set(frappe.db.sql("""select delivery_note from `tabAC Tech Payment Item` where docstatus = 1
+			and delivery_note in %s lock in share mode""", (tuple(names),), pluck=True))
 	return set(frappe.get_all("AC Tech Payment Item", filters={"delivery_note": ["in", names], "docstatus": 1},
 		pluck="delivery_note"))
 

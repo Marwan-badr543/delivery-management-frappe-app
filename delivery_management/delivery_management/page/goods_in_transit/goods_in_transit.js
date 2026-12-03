@@ -19,6 +19,7 @@ const GIT_API = "delivery_management.api.stock_keeper.";
 // Where the order's goods are now → pill colour.
 const GIT_GOODS = {
 	Delivered: "green",
+	"Refund paid": "purple",
 	"With the driver": "blue",
 	"Coming back": "orange",
 	"Back in the store": "gray",
@@ -41,6 +42,7 @@ class GoodsInTransitPage {
 							<th>${__("Left the store")}</th><th>${__("Status")}</th><th>${__("Items")}</th></tr></thead>
 						<tbody></tbody></table></div>
 				</div>
+				<div class="git-returns"></div>
 				<div class="git-support"></div>
 			</div>
 			<div class="git-cash hidden"></div>
@@ -148,9 +150,42 @@ class GoodsInTransitPage {
 		$s.find("tr[data-ticket]").on("click", (e) => S.openTicket(e.currentTarget.dataset.ticket, () => this.load()));
 	}
 
+	/** Return pickups collected by the drivers: our goods in the Transit store until the stock
+	 * keeper scans them in. */
+	async loadReturns() {
+		const D = this.D;
+		const R = window.dm_returns;
+		const $s = this.$root.find(".git-returns");
+		let rows;
+		try {
+			rows = R ? await R.call("get_in_transit", { search: this.f.search, driver: this.f.driver }) : [];
+		} catch (e) {
+			return $s.empty();
+		}
+		if (!rows.length) return $s.empty();
+		$s.html(`<div class="dd-panel dd-table-panel"><div class="dd-panel-head"><h4>${frappe.utils.icon("undo", "sm")}
+				${__("Return pickups coming back")}</h4><span class="dd-muted small">${__("Collected from the customer: credited, in the Transit store until the stock keeper scans them in.")}</span></div>
+			<div class="dd-scroll"><table class="dd-table dd-cards"><thead><tr><th>${__("Return")}</th><th>${__("Customer")}</th>
+				<th>${__("Driver / AC Tech")}</th><th>${__("Collected")}</th><th>${__("Money back")}</th><th>${__("Items")}</th></tr></thead><tbody>${rows.map((r) => `
+				<tr data-return="${D.esc(r.name)}" tabindex="0" class="dd-return-row">
+					<td data-label="${__("Return")}"><span class="dd-dn">${D.esc(r.name)}</span> ${R.kindPill(r)}
+						<span class="dd-sub"><a href="/desk/sales-invoice/${encodeURIComponent(r.credit_note)}">${D.esc(r.credit_note)}</a></span></td>
+					<td data-label="${__("Customer")}" class="dd-long"><b>${D.esc(r.customer_name)}</b><span class="dd-sub">${D.phoneLink(r.phone)}</span>
+						<span class="dd-sub">${D.esc(r.full_address)}</span></td>
+					<td data-label="${__("Driver / AC Tech")}">${D.esc(r.driver_name || r.driver)}</td>
+					<td data-label="${__("Collected")}">${frappe.datetime.str_to_user(r.collected_on)}</td>
+					<td data-label="${__("Money back")}">${r.refund_entry ? `${D.money ? D.money(r.refund_amount) : r.refund_amount}<span class="dd-sub">${D.esc(r.refund_mode)}</span>`
+						: `<span class="dd-muted">${__("Credit")}</span>`}</td>
+					<td data-label="${__("Items")}" class="dd-long">${r.items.filter((i) => !i.refused).map((i) => `<div class="small"><b>${D.esc(i.item_name || i.item_code)}</b> × ${i.qty}
+						${i.serial_nos ? `<span class="dd-sub">${D.esc(i.serial_nos.split("\n").join(", "))}</span>` : ""}</div>`).join("")}</td>
+				</tr>`).join("")}</tbody></table></div></div>`);
+		$s.find("tr[data-return]").on("click", (e) => R.openReturn(e.currentTarget.dataset.return, () => this.load()));
+	}
+
 	async loadGoods() {
 		const D = this.D;
 		this.loadSupport();
+		this.loadReturns();
 		const $tbody = this.$root.find(".git-goods tbody").html(D.skeleton(6));
 		const rows = await frappe.xcall(GIT_API + "get_transit", this.f);
 		this.$root.find('[data-count="goods"]').text(rows.length);
@@ -255,8 +290,11 @@ class GoodsInTransitPage {
 				<thead><tr><th>${__("Order")}</th><th>${__("Customer")}</th><th>${__("Collected")}</th><th>${__("Goods now")}</th>
 					<th class="text-right">${__("Amount")}</th><th></th></tr></thead>
 				<tbody>${rows.map((r) => `<tr>
-					<td data-label="${__("Order")}"><a class="dd-dn" href="/desk/delivery-note/${encodeURIComponent(r.delivery_note)}">${D.esc(r.delivery_note)}</a>
-						${D.typePill(r.delivery_type)}
+					<td data-label="${__("Order")}">${r.return_request
+						? `<a class="dd-dn" href="/desk/return-request/${encodeURIComponent(r.return_request)}">${D.esc(r.return_request)}</a>
+							<span class="dd-pill dd-pill-purple">${__("Return refund")}</span>`
+						: `<a class="dd-dn" href="/desk/delivery-note/${encodeURIComponent(r.delivery_note)}">${D.esc(r.delivery_note)}</a>
+							${D.typePill(r.delivery_type)}`}
 						<span class="dd-sub"><a href="/desk/payment-entry/${encodeURIComponent(r.payment_entry)}">${D.esc(r.payment_entry)}</a></span></td>
 					<td data-label="${__("Customer")}" class="dd-long"><b>${D.esc(r.customer_name || "")}</b>
 						${r.sales_invoice ? `<span class="dd-sub">${D.esc(r.sales_invoice)}</span>` : ""}</td>
@@ -298,7 +336,7 @@ class GoodsInTransitPage {
 		dialog.fields_dict.body.$wrapper.html(`
 			<div class="git-confirm">
 				<div class="git-confirm-total"><span>${__("Count the money first")}</span><b>${this.money(sum)}</b></div>
-				<ul>${rows.map((r) => `<li><span>${D.esc(r.delivery_note)} · ${D.esc(r.customer_name || "")}</span><b>${this.money(r.amount)}</b></li>`).join("")}</ul>
+				<ul>${rows.map((r) => `<li><span>${D.esc(r.delivery_note || r.return_request)} · ${D.esc(r.customer_name || "")}</span><b>${this.money(r.amount)}</b></li>`).join("")}</ul>
 				<p class="dd-muted small">${__("The money moves from Cash With Drivers into the store's cash, the orders log it and these payments leave this list.")}</p>
 			</div>`);
 		dialog.show();

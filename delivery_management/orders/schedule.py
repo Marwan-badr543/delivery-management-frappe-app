@@ -5,11 +5,15 @@ import frappe
 from delivery_management.slots import get_reservations
 
 
-def stamp_schedule(reference_doctype: str, reference_name: str) -> None:
+def stamp_schedule(reference_doctype: str, reference_name: str, moved_from=None, moved_to: str | None = None) -> None:
 	"""After an admin moves a booking, copy the new slot onto the order and its invoices (or,
-	for a split part's own booking, onto that Delivery Note)."""
+	for a split part's own booking, onto that Delivery Note; for a ticket or a return pickup,
+	onto it when the moved trip is its current one)."""
 	if reference_doctype == "Delivery Note":
 		_stamp_note(reference_name)
+		return
+	if reference_doctype in ("Issue", "Return Request") and moved_from and moved_to:
+		_stamp_trip(reference_doctype, reference_name, moved_from, moved_to)
 		return
 	if reference_doctype != "Sales Order":
 		return
@@ -60,3 +64,21 @@ def _stamp_note(delivery_note: str) -> None:
 		frappe.db.set_value("Delivery Note", delivery_note, values)
 		refresh_work_date(delivery_note)
 		sync_assignment(frappe.get_doc("Delivery Note", delivery_note))
+
+
+def _stamp_trip(doctype: str, name: str, old, new_row: str) -> None:
+	"""A ticket's / return pickup's current trip is the one on its own fields: when the moved
+	booking was that trip, the fields follow it (driver checks use them)."""
+	new = frappe.db.get_value("Delivery Slot Reservation", new_row, ["slot_type", "area", "delivery_date",
+		"delivery_time", "qty"], as_dict=True)
+	if doctype == "Issue":
+		fields = ("sm_area", "sm_trip_date", "sm_trip_time")
+		current = frappe.db.get_value(doctype, name, list(fields), as_dict=True)
+		if str(current.sm_trip_date) == str(old.delivery_date) and str(current.sm_trip_time) == str(old.delivery_time):
+			frappe.db.set_value(doctype, name, dict(zip(fields, (new.area, new.delivery_date, new.delivery_time))))
+		return
+	if new.slot_type == "AC":
+		frappe.db.set_value(doctype, name, "ac_date", new.delivery_date)
+	else:
+		frappe.db.set_value(doctype, name, {"area": new.area, "delivery_date": new.delivery_date,
+			"delivery_time": new.delivery_time})
