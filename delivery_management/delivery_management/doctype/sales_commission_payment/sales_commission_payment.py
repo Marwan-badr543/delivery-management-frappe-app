@@ -70,6 +70,9 @@ class SalesCommissionPayment(Document):
 		result = self.calculate()
 		self.set("invoices", result["invoices"])
 		self.set("months", result["months"])
+		self.earned_amount = result.get("earned", result["total"])
+		self.returns_amount = result.get("deducted", 0)
+		self.waiting_amount = result.get("waiting", 0)
 		self.total_amount = result["total"]
 
 	def calculate(self, names=None) -> dict:

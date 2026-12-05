@@ -137,3 +137,13 @@
 .ss-branches { margin-top: 12px; }
 .ss-branches-title { font-size: var(--text-md, 14px); font-weight: 600; margin: 0 0 8px; }
 .ss-branch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+
+/* Calculation steps dropped under a salesman row */
+.ss-click-row { cursor: pointer; }
+.ss-calc-row > td { background: var(--subtle-fg, var(--control-bg)); padding: 12px 16px !important; }
+.ss-calc { display: flex; flex-direction: column; gap: 10px; white-space: normal; text-align: left; }
+.ss-calc-intro { margin: 0; color: var(--text-muted); font-size: 12px; }
+.ss-calc-month { margin: 6px 0 2px; font-size: 13px; font-weight: 700; }
+
+.ss-ded-list { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.ss-ded-list li b { margin-left: 6px; }

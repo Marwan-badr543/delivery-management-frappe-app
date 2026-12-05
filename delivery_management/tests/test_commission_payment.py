@@ -22,6 +22,14 @@ class TestSalesCommissionPayment(SalesStatsCase):
 		self.rule(SECOND, self.m1, small_items_target=4, min_percent=1, max_percent=3)
 		self.cash = frappe.db.get_value("Account", {"company": self.company, "account_type": "Cash", "is_group": 0})
 
+	def stock_up(self, tvs=4, pipes=20):
+		"""More goods in the branch for the longer cases (the shop starts with 2 TVs, 5 pipes)."""
+		from delivery_management.tests.fixtures import receive
+
+		tag = frappe.generate_hash(length=6)
+		receive(self.w.tv, self.w.branch, tvs, [f"_DMTV-CP-{tag}-{i}" for i in range(tvs)])
+		receive(self.w.pipe, self.w.branch, pipes)
+
 	def sale(self, lines, month, paid=True):
 		name = self.sell(lines, owner=SECOND, paid=paid)
 		self.set_created(name, f"{month} 10:00:00")
@@ -96,15 +104,92 @@ class TestSalesCommissionPayment(SalesStatsCase):
 
 	def test_return_after_the_commission_was_paid_is_not_subtracted(self):
 		sold = self.sale([(self.w.tv, 1, 100)], self.m1)
-		self.pay(self.m1)
+		self.pay(self.m1)  # 100 × 1% × 75% = 0.75 paid
 		ret = self.credit_note(sold, self.w.tv, owner=SECOND)
 		self.set_created(ret, f"{self.m2} 10:00:00")
-		self.assertEqual(self.unpaid(self.m2)["invoices"], [])
-		# The page still shows the return in the sales, but it takes nothing off the commission.
-		page = sales.compute(self.m2, sales.month_end(self.m2), self.company, SECOND)
-		self.assertIn(ret, self.names(page))
-		self.assertEqual(self.row(page, SECOND)["total"], -100)
-		self.assertEqual(self.row(page, SECOND)["months"][0]["commission"]["total"]["amount"], 0)
+		self.assertEqual(self.unpaid(self.m2)["invoices"], [])  # nothing earned: the take-back waits
+		# The page: the return is not in month 2 at all (no sales, no small items); its
+		# take-back waits for a payment that has commission to take it from.
+		row = self.row(sales.compute(self.m2, sales.month_end(self.m2), self.company, SECOND), SECOND)
+		self.assertEqual((row["total"], row["months"][0]["total"]), (0, 0))
+		c = row["commission"]["total"]
+		self.assertEqual((c["earned"], c["returns"], c["waiting"], c["amount"]), (0, 0, -0.75, 0))
+
+	def test_past_return_never_touches_its_month(self):
+		"""Only the commission of the returned sale is taken back: the month of the return keeps
+		its own sales, small items and %."""
+		self.stock_up()
+		sold = self.sale([(self.w.tv, 1, 100), (self.w.pipe, 2, 25)], self.m1)  # 150, 2 small: 2%
+		first = self.pay(self.m1)
+		self.assertEqual(flt(first.total_amount), 2.25)  # 150 × 2% × 75%
+		self.sale([(self.w.pipe, 4, 25)], self.m2)  # 100, 4 of 4 small items: 3%
+		ret = self.credit_note(sold, self.w.tv, owner=SECOND)  # returns the TV: 100 of the 150
+		self.set_created(ret, f"{self.m2} 10:00:00")
+
+		row = self.row(sales.compute(self.m2, sales.month_end(self.m2), self.company, SECOND), SECOND)
+		[month] = row["months"]
+		self.assertEqual((month["total"], month["small_units"], month["percent"]), (100, 4, 3))
+		c = row["commission"]["total"]
+		# 2.25 earned; 2.25 paid on the sale × (100 ÷ 150) = 1.5 taken back.
+		self.assertEqual((c["earned"], c["returns"], c["waiting"], c["amount"]), (2.25, -1.5, 0, 0.75))
+		[d] = row["deductions"]
+		self.assertEqual((d["sales_invoice"], d["return_against"], d["sale_month"], d["sale_paid_by"]),
+			(ret, sold, str(self.m1), first.name))
+		self.assertEqual((d["sale_amount"]["total"], d["sale_commission"]["total"]), (150, 2.25))
+
+		doc = self.pay(self.m2)
+		[m] = doc.months
+		self.assertEqual((flt(m.percent), flt(m.month_small_units), flt(m.unpaid_sales)), (3, 4, 100))
+		self.assertEqual((flt(doc.earned_amount), flt(doc.returns_amount), flt(doc.waiting_amount),
+			flt(doc.total_amount)), (2.25, -1.5, 0, 0.75))
+		ded = next(r for r in doc.invoices if r.deduction)
+		self.assertEqual((ded.sales_invoice, str(ded.sale_month), flt(ded.sale_amount), flt(ded.sale_commission),
+			flt(ded.commission)), (ret, str(self.m1), 150, 2.25, -1.5))
+		self.assertEqual(flt(doc.total_amount), c["amount"])  # the page said what is paid
+
+	def test_past_return_of_a_sale_not_paid_yet(self):
+		"""The sale's commission is not paid yet: taken back at the sale's own month's rate, and
+		both are paid together, so the net is right."""
+		self.stock_up()
+		sold = self.sale([(self.w.tv, 1, 100)], self.m1)  # month 1: 1% (no small items)
+		self.sale([(self.w.pipe, 4, 25)], self.m2)  # month 2: 100 at 3%
+		ret = self.credit_note(sold, self.w.tv, owner=SECOND)
+		self.set_created(ret, f"{self.m2} 10:00:00")
+
+		doc = self.pay(self.m2)
+		self.assertEqual([(str(m.month), flt(m.percent), flt(m.commission)) for m in doc.months],
+			[(str(self.m1), 1, 0.75), (str(self.m2), 3, 2.25)])
+		ded = next(r for r in doc.invoices if r.deduction)
+		self.assertEqual((ded.sales_invoice, flt(ded.sale_commission), flt(ded.commission)), (ret, 0.75, -0.75))
+		self.assertEqual((flt(doc.earned_amount), flt(doc.returns_amount), flt(doc.total_amount)), (3, -0.75, 2.25))
+		self.assertEqual(frappe.db.get_value("Sales Invoice", ret, "dm_commission_payment"), doc.name)
+
+	def test_page_shows_what_the_payment_pays(self):
+		"""Over the months a payment covers, the page's 'commission to pay' is the payment's total."""
+		self.stock_up()
+		sold = self.sale([(self.w.tv, 2, 100)], self.m1)
+		self.sale([(self.w.pipe, 2, 25)], self.m1)
+		self.sale([(self.w.tv, 1, 100), (self.w.pipe, 4, 25)], self.m2)
+		ret = self.credit_note(sold, self.w.tv, owner=SECOND)
+		self.set_created(ret, f"{self.m2} 10:00:00")
+		page = self.row(sales.compute(self.m1, sales.month_end(self.m2), self.company, SECOND), SECOND)
+		doc = self.pay(self.m2)
+		c = page["commission"]["total"]
+		self.assertEqual((c["earned"], c["returns"], c["amount"]),
+			(flt(doc.earned_amount), flt(doc.returns_amount), flt(doc.total_amount)))
+
+	def test_print_shows_the_steps_and_the_take_back(self):
+		self.stock_up()
+		sold = self.sale([(self.w.tv, 1, 100), (self.w.pipe, 2, 25)], self.m1)
+		self.pay(self.m1)
+		self.sale([(self.w.pipe, 4, 25)], self.m2)
+		ret = self.credit_note(sold, self.w.tv, owner=SECOND)
+		self.set_created(ret, f"{self.m2} 10:00:00")
+		doc = self.pay(self.m2)
+		html = frappe.get_print("Sales Commission Payment", doc.name, "Sales Commission Payment Details")
+		for text in ("Commission % = ", "Sales part", "Evaluation part", "Returns of sales from earlier months",
+				ret, sold, "Commission to pay"):
+			self.assertIn(text, html)
 
 	def test_return_of_a_paid_sale_takes_back_what_was_paid(self):
 		sold = self.sale([(self.w.tv, 1, 100)], self.m1)

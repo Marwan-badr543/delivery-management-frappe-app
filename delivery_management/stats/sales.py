@@ -95,11 +95,11 @@ def set_salesman(doc, method=None):
 	doc.dm_salesman = salesman_of(doc)
 
 
-# A return whose original sale's commission was already paid (on another payment) is not
-# subtracted: the salesman already took that money.
-RETURN_OF_PAID = """(si.is_return = 1 and exists (select 1 from `tabSales Invoice` comm
-	where comm.name = si.return_against and comm.dm_commission_payment is not null
-	and (si.dm_commission_payment is null or si.dm_commission_payment != comm.dm_commission_payment)))"""
+# A return of a sale made in an EARLIER month: it never touches the month it is made in (not
+# its sales, small items or %). It only takes back the commission of that sale, for the share
+# returned (``past_returns``). A return in the sale's own month stays in that month.
+PAST_RETURN = """(si.is_return = 1 and exists (select 1 from `tabSales Invoice` past
+	where past.name = si.return_against and past.creation < date_format(si.creation, '%%Y-%%m-01')))"""
 
 
 def service_groups() -> tuple[str, ...]:
@@ -145,12 +145,10 @@ def _invoice_query(params: dict) -> str:
 		or si.return_against like %(q)s)""" if params["q"] else ""
 	# The payment reads its rows through the commission index and skips returns it must not subtract.
 	unpaid = f"""and si.dm_salesman = %(unpaid_of)s and si.dm_commission_payment is null
-		and not {RETURN_OF_PAID}""" if params.get("unpaid_of") else ""
-	# A payment counts a return in the month of the sale it returns: unpaid together, they cancel out.
-	month = "date_format(if(si.is_return = 1 and orig.name is not null, orig.creation, si.creation), '%%Y-%%m-01')" \
-		if params.get("unpaid_of") else "date_format(si.creation, '%%Y-%%m-01')"
+		and not {PAST_RETURN}""" if params.get("unpaid_of") else ""
+	month = "date_format(si.creation, '%%Y-%%m-01')"
 	return f"""select si.name, {_salesman()} as user, si.creation, {month} as month,
-			si.posting_date, si.customer, si.customer_name, not {RETURN_OF_PAID} as commissionable,
+			si.posting_date, si.customer, si.customer_name, not {PAST_RETURN} as commissionable,
 			si.is_return, si.return_against, ifnull(si.dm_order_type, '') as order_type, si.status,
 			{TOTAL_COLUMN} - %(exclude)s * {SERVICE_TOTAL} as total,
 			si.base_net_total - %(exclude)s * {SERVICE_NET} as net_total, {SERVICE_TOTAL} as services,
@@ -158,7 +156,6 @@ def _invoice_query(params: dict) -> str:
 			coalesce(sum(sii.dm_small_units), 0) as small_units
 		from `tabSales Invoice` si {"force index (dm_commission_index)" if params.get("unpaid_of") else ""}
 		left join `tabSales Invoice Item` sii on sii.parent = si.name and sii.parenttype = 'Sales Invoice'
-		{"left join `tabSales Invoice` orig on orig.name = si.return_against" if params.get("unpaid_of") else ""}
 		where si.company = %(company)s and si.docstatus = 1
 			{"" if params.get("unpaid_of") else "and si.creation >= %(start)s"} and si.creation < %(end)s
 			{unpaid}
@@ -321,6 +318,7 @@ def compute(from_date, to_date, company: str, user: str | None = None, exclude_s
 	evaluations = evaluations_of(users)
 	parts = month_parts(params["from_date"], params["to_date"])
 	zero = frappe._dict({k: 0 for k in SUM_KEYS})
+	deductions = period_deductions(users, company, params["from_date"], params["to_date"], params["exclude"])
 
 	rows = []
 	for name in users:
@@ -335,15 +333,18 @@ def compute(from_date, to_date, company: str, user: str | None = None, exclude_s
 			# Returns of sales whose commission was paid count in the sales, not in the commission.
 			result = month_commission({b: r.get(f"commission_{b}", r[b]) for b in BASES},
 				r.get("commission_small_units", r.small_units), rule, evaluation)
+			# Shown as counted for the commission: a return of an earlier month's sale is not in
+			# this month (it takes back that sale's commission instead, ``row["deductions"]``).
+			shown = {k: flt(r.get(f"commission_{k}", r[k])) for k in ("total", "net_total", "small_units")}
 			for k in SUM_KEYS:
-				row[k] += flt(r[k])
+				row[k] += shown.get(k, flt(r[k]))
 			row["sales_target"] += rule["sales_target"] if rule else 0
 			row["small_items_target"] += rule["small_items_target"] if rule else 0
 			for b in BASES:
 				for part in ("items", "evaluation", "amount"):
 					row["commission"][b][part] = _money(row["commission"][b][part] + result["commission"][b][part])
 			row["months"].append({"month": str(month), "from_date": str(part_from), "to_date": str(part_to),
-				**{k: _money(r[k]) for k in MONEY_KEYS}, "small_units": _clean_qty(r.small_units),
+				**{k: _money(shown.get(k, r[k])) for k in MONEY_KEYS}, "small_units": _clean_qty(shown["small_units"]),
 				"rule": rule, "evaluation": evaluation, **result})
 		row.update({k: cint(row[k]) for k in COUNT_KEYS})
 		row.update({k: _money(row[k]) for k in MONEY_KEYS + ("sales_target",)})
@@ -353,6 +354,20 @@ def compute(from_date, to_date, company: str, user: str | None = None, exclude_s
 		row["commission_percent"] = row["months"][0]["percent"] if len(row["months"]) == 1 else \
 			flt(sum(m["percent"] * max(m["total"], 0) for m in row["months"]) / sales, 4) if sales else 0
 		row["evaluation"] = evaluation_for(evaluations.get(name), params["from_date"], params["to_date"])
+		# Returns of sales whose commission was already paid: taken back, as the payment does.
+		row["deductions"] = deductions.get(name, [])
+		for b in BASES:
+			c = row["commission"][b]
+			c["earned"] = c["amount"]
+			done = [d for d in row["deductions"] if d["taken"]]
+			due = [d for d in row["deductions"] if not d["taken"]]
+			after_done = _money(c["earned"] + sum(d["commission"][b] for d in done))
+			net, n = apply_deductions(after_done, [d["commission"][b] for d in due])
+			c["returns"] = _money(net - c["earned"])
+			c["waiting"] = _money(sum(d["commission"][b] for d in due[n:]))
+			c["amount"] = net
+			for i, d in enumerate(due):
+				d.setdefault("waits", {})[b] = i >= n
 		rows.append(row)
 	rows.sort(key=lambda r: (-r["total"], r["full_name"]))
 
@@ -360,7 +375,7 @@ def compute(from_date, to_date, company: str, user: str | None = None, exclude_s
 	totals.update({k: _money(totals[k]) for k in MONEY_KEYS + ("sales_target",)})
 	totals.update({k: _clean_qty(totals[k]) for k in UNIT_KEYS})
 	totals["commission"] = {basis: {part: _money(sum(r["commission"][basis][part] for r in rows))
-		for part in ("items", "evaluation", "amount")} for basis in BASES}
+		for part in ("items", "evaluation", "earned", "returns", "waiting", "amount")} for basis in BASES}
 	return {
 		"rows": rows,
 		"totals": totals,
@@ -481,48 +496,126 @@ def unpaid_commission(salesman: str, company: str, to_month, exclude_services: b
 			})
 	earned = _money(sum(m["commission"] for m in months))
 	deductions = paid_returns(salesman, company, end, basis, exclude_services, names)
-	total, kept = earned, []
-	for d in deductions:  # oldest first; what does not fit waits for the next payment
-		if total + d["commission"] < -0.0005:
-			break
-		total += d["commission"]
-		kept.append(d)
+	total, kept = apply_deductions(earned, [d["commission"] for d in deductions])
+	kept = deductions[:kept]
 	return {"months": months, "invoices": invoices + kept, "total": _money(total), "earned": earned,
 		"deducted": _money(sum(d["commission"] for d in kept)),
 		"waiting": _money(sum(d["commission"] for d in deductions[len(kept):]))}
 
 
-def paid_returns(salesman: str, company: str, end, basis: str = "net_total", exclude_services: bool = True,
-		names: list[str] | None = None) -> list[dict]:
-	"""Returns of the salesman's sales whose commission was already paid and that were not taken
-	back yet: each takes back the commission paid for its sale, in the share it returns
-	(e.g. 400 of a 1000 sale paid 20 takes back 8), whatever the % now."""
-	params = _params(end, end, company, exclude_services=exclude_services)
-	params["salesman"] = salesman
-	rows = frappe.db.sql(f"""select si.name, si.creation, si.customer, si.customer_name, si.return_against,
+def apply_deductions(earned: float, amounts: list[float]) -> tuple[float, int]:
+	"""The one rule of the page and the payment: deductions (negative, oldest first) are taken
+	while the commission stays at 0 or above; the first that does not fit and all after it wait
+	for the next payment. Returns ``(net, how many were taken)``."""
+	total = flt(earned)
+	for i, amount in enumerate(amounts):
+		if total + flt(amount) < -0.0005:
+			return _money(total), i
+		total += flt(amount)
+	return _money(total), len(amounts)
+
+
+def past_returns(salesmen: list[str], company: str, end, exclude_services: bool = True, start=None,
+		unpaid_only: bool = False) -> dict[str, list[dict]]:
+	"""Returns of sales made in an earlier month (``PAST_RETURN``), per salesman, oldest first.
+	Each takes back the commission of its sale, in the share it returns:
+
+	    taken back = commission of the sale × (returned amount ÷ sale amount), at most all of it
+
+	* the sale's commission was paid: what that payment paid on it (and on its amount);
+	* not paid yet: what the sale earns at its own month's % (they are paid together);
+	* the return was already taken back by a payment (``taken``): what that payment took.
+
+	``unpaid_only`` (the payment): only returns not taken back yet. Else (the page): returns made
+	from ``start`` and older ones still not taken back. A few queries whatever the number of rows."""
+	if not salesmen:
+		return {}
+	params = _params(start or end, end, company, exclude_services=exclude_services)
+	params["salesmen"] = tuple(salesmen)
+	which = "si.dm_commission_payment is null" if unpaid_only \
+		else "(si.dm_commission_payment is null or si.creation >= %(start)s)"
+	rows = frappe.db.sql(f"""select si.name, si.dm_salesman as salesman, si.creation, si.customer, si.customer_name,
+			si.return_against, si.dm_commission_payment as payment,
 			{TOTAL_COLUMN} - %(exclude)s * {SERVICE_TOTAL} as total,
-			si.base_net_total - %(exclude)s * {SERVICE_NET} as net_total,
-			coalesce(sum(sii.dm_small_units), 0) as small_units
+			si.base_net_total - %(exclude)s * {SERVICE_NET} as net_total
 		from `tabSales Invoice` si
 		left join `tabSales Invoice Item` sii on sii.parent = si.name and sii.parenttype = 'Sales Invoice'
-		where si.company = %(company)s and si.docstatus = 1 and si.is_return = 1 and si.dm_salesman = %(salesman)s
-			and si.dm_commission_payment is null and si.creation < %(end)s and {RETURN_OF_PAID}
+		where si.company = %(company)s and si.docstatus = 1 and si.is_return = 1 and si.dm_salesman in %(salesmen)s
+			and si.creation < %(end)s and {which} and {PAST_RETURN}
 		group by si.name order by si.creation""", params, as_dict=True)
-	if names is not None:
-		rows = [r for r in rows if r.name in set(names)]
 	if not rows:
-		return []
-	paid = {r.sales_invoice: r for r in frappe.db.sql("""select i.sales_invoice, i.amount, i.commission
-		from `tabSales Commission Payment Invoice` i join `tabSales Commission Payment` p on p.name = i.parent
-		where p.docstatus = 1 and i.deduction = 0 and i.sales_invoice in %s""",
-		(tuple(r.return_against for r in rows),), as_dict=True)}
-	out = []
+		return {}
+	sale_names = tuple({r.return_against for r in rows})
+	sales = {r.name: r for r in frappe.db.sql(f"""select si.name, si.creation, si.dm_commission_payment as payment,
+			{TOTAL_COLUMN} - %(exclude)s * {SERVICE_TOTAL} as total,
+			si.base_net_total - %(exclude)s * {SERVICE_NET} as net_total
+		from `tabSales Invoice` si
+		left join `tabSales Invoice Item` sii on sii.parent = si.name and sii.parenttype = 'Sales Invoice'
+		where si.name in %(names)s group by si.name""", {**params, "names": sale_names}, as_dict=True)}
+	paid = {}
+	for r in frappe.db.sql("""select i.sales_invoice, i.deduction, i.amount, i.commission
+			from `tabSales Commission Payment Invoice` i join `tabSales Commission Payment` p on p.name = i.parent
+			where p.docstatus = 1 and i.sales_invoice in %s""", (sale_names + tuple(r.name for r in rows),), as_dict=True):
+		paid[(r.sales_invoice, cint(r.deduction))] = r
+
+	# Unpaid sales: their own month's rate (% and evaluation), once per salesman and month.
+	rates, rules, evaluations = {}, {}, {}
 	for r in rows:
-		sale = paid.get(r.return_against)
-		share = min(abs(flt(r[basis])) / abs(flt(sale.amount)), 1) if sale and flt(sale.amount) else 0
-		taken = _money(-flt(sale.commission) * share) if sale else 0
-		out.append({"sales_invoice": r.name, "deduction": 1, "month": str(month_start(r.creation)), "late": 0,
-			"created": str(r.creation)[:19], "customer_name": r.customer_name or r.customer, "is_return": 1,
-			"return_against": r.return_against, "amount": _money(r[basis]), "small_units": _clean_qty(r.small_units),
-			"percent": 0, "commission": taken})
+		sale = sales.get(r.return_against)
+		if not sale or paid.get((sale.name, 0)):
+			continue
+		month = month_start(sale.creation)
+		key = (r.salesman, str(month))
+		if key in rates:
+			continue
+		if r.salesman not in rules:
+			rules[r.salesman] = rules_of([r.salesman]).get(r.salesman)
+			evaluations[r.salesman] = evaluations_of([r.salesman]).get(r.salesman)
+		whole = sold_by_month(_params(month, month_end(month), company, user=r.salesman,
+			exclude_services=exclude_services)).get(key) or frappe._dict()
+		result = month_commission({}, whole.get("commission_small_units", 0), rule_for(rules[r.salesman], month),
+			evaluation_for(evaluations[r.salesman], month, month_end(month)))
+		rates[key] = flt(result["percent"]) / 100 * (ITEMS_SHARE + (1 - ITEMS_SHARE) * flt(result["score"]) / 100)
+
+	out = {}
+	for r in rows:
+		sale = sales.get(r.return_against) or frappe._dict()
+		sale_row = paid.get((sale.get("name"), 0))
+		taken = paid.get((r.name, 1)) if r.payment else None
+		line = {"sales_invoice": r.name, "return_against": r.return_against, "created": str(r.creation)[:19],
+			"customer_name": r.customer_name or r.customer,
+			"sale_month": str(month_start(sale.creation)) if sale.get("creation") else None,
+			"sale_paid_by": sale.get("payment") if sale_row else None, "taken": 1 if taken else 0,
+			"payment": r.payment if taken else None, "total": _money(r.total), "net_total": _money(r.net_total),
+			"sale_amount": {}, "sale_commission": {}, "commission": {}}
+		for b in BASES:
+			if sale_row:  # what was really paid on the sale
+				amount, earned = flt(sale_row.amount), flt(sale_row.commission)
+			else:
+				amount = flt(sale.get(b))
+				earned = amount * rates.get((r.salesman, line["sale_month"]), 0)
+			share = min(abs(flt(r[b])) / abs(amount), 1) if amount else 0
+			line["sale_amount"][b] = _money(amount)
+			line["sale_commission"][b] = _money(earned)
+			line["commission"][b] = _money(taken.commission) if taken else _money(-earned * share)
+		out.setdefault(r.salesman, []).append(line)
 	return out
+
+
+def period_deductions(salesmen: list[str], company: str, from_date, to_date,
+		exclude_services: bool = True) -> dict[str, list[dict]]:
+	"""The page: past-month returns made in the period, and older ones not taken back yet."""
+	return past_returns(salesmen, company, to_date, exclude_services, start=from_date)
+
+
+def paid_returns(salesman: str, company: str, end, basis: str = "net_total", exclude_services: bool = True,
+		names: list[str] | None = None) -> list[dict]:
+	"""The payment: past-month returns of the salesman not taken back yet, as deduction rows."""
+	rows = past_returns([salesman], company, end, exclude_services, unpaid_only=True).get(salesman, [])
+	if names is not None:
+		rows = [r for r in rows if r["sales_invoice"] in set(names)]
+	return [{"sales_invoice": r["sales_invoice"], "deduction": 1, "month": str(month_start(r["created"])), "late": 0,
+		"created": r["created"], "customer_name": r["customer_name"], "is_return": 1,
+		"return_against": r["return_against"], "amount": r[basis], "small_units": 0, "percent": 0,
+		"sale_month": r["sale_month"], "sale_amount": r["sale_amount"][basis],
+		"sale_commission": r["sale_commission"][basis], "commission": r["commission"][basis]} for r in rows]

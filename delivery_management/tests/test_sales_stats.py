@@ -419,7 +419,8 @@ class TestSalesTargetsAndCommission(SalesStatsCase):
 		self.assertAlmostEqual(row["commission_percent"], 1.8)  # 1 + 0.4 × (3 − 1)
 		self.assertEqual(row["evaluation"]["score"], 90.0)
 		# 200 × 1.8% = 3.6: 75% = 2.7, 25% × 90% = 0.81
-		self.assertEqual(row["commission"]["total"], {"items": 2.7, "evaluation": 0.81, "amount": 3.51})
+		self.assertEqual(row["commission"]["total"], {"items": 2.7, "evaluation": 0.81, "amount": 3.51,
+			"earned": 3.51, "returns": 0.0, "waiting": 0.0})
 
 	def test_returned_small_items_are_taken_off(self):
 		sold = self.sell([(self.w.pipe, 4, 25)], owner=SECOND)
@@ -432,7 +433,8 @@ class TestSalesTargetsAndCommission(SalesStatsCase):
 		self.sell([(self.w.pipe, 4, 25)], owner=SECOND)  # 100, target reached: Max 3%
 		row = self.row(self.stats(), SECOND)
 		self.assertIsNone(row["evaluation"])
-		self.assertEqual(row["commission"]["total"], {"items": 2.25, "evaluation": 0.0, "amount": 2.25})
+		self.assertEqual(row["commission"]["total"], {"items": 2.25, "evaluation": 0.0, "amount": 2.25,
+			"earned": 2.25, "returns": 0.0, "waiting": 0.0})
 
 	def test_latest_evaluation_overlapping_the_period(self):
 		self.sell([(self.w.pipe, 1, 10)], owner=SECOND)

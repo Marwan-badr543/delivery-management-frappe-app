@@ -84,6 +84,9 @@ frappe.ui.form.on("Sales Commission Payment", {
 			frm.clear_table("invoices");
 			r.months.forEach((row) => frm.add_child("months", row));
 			r.invoices.forEach((row) => frm.add_child("invoices", row));
+			frm.set_value("earned_amount", r.earned);
+			frm.set_value("returns_amount", r.deducted);
+			frm.set_value("waiting_amount", r.waiting);
 			frm.set_value("total_amount", r.total);
 			frm.refresh_fields();
 			if (!r.invoices.length) frappe.show_alert({ message: __("No unpaid commission for this salesman."), indicator: "orange" });

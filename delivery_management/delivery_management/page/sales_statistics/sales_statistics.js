@@ -334,8 +334,10 @@ class SalesStatisticsPage {
 				`${__("Net {0}", [this.money(t.net_total)])} · ${of_target(t[basis], t.sales_target, (v) => this.money(v))}`
 				+ (flt(t.services) ? ` · ${this.result.filters.exclude_services
 					? __("{0} services left out", [this.money(t.services)]) : __("incl. {0} services", [this.money(t.services)])}` : "")) +
-				card(__("Commission"), this.money(t.commission[basis].amount), "star", "ss-card-green",
-					__("on {0}", [this.basis_labels[basis]])) +
+				card(__("Commission to pay"), this.money(t.commission[basis].amount), "star", "ss-card-green",
+					flt(t.commission[basis].returns)
+						? __("{0} earned · {1} taken back for returns", [this.money(t.commission[basis].earned), this.money(t.commission[basis].returns)])
+						: __("on {0}", [this.basis_labels[basis]])) +
 				card(__("Small items"), t.small_units, "tag", "ss-card-orange",
 					of_target(t.small_units, t.small_items_target, (v) => v)) +
 				card(__("Invoices"), t.invoices, "file", "", t.returns ? __("{0} returns", [t.returns]) : "") +
@@ -373,7 +375,9 @@ class SalesStatisticsPage {
 			const c = r.commission[basis];
 			const extra = [r.orders ? __("{0} orders", [r.orders]) : "", r.returns ? __("{0} returns", [r.returns]) : ""]
 				.filter(Boolean).join(" · ");
-			$(`<tr class="${this.invoice_user === r.user ? "ss-row-active" : ""}">
+			const open = (this.expanded || (this.expanded = new Set())).has(r.user);
+			$(`<tr class="ss-click-row ${this.invoice_user === r.user || open ? "ss-row-active" : ""}"
+				title="${__("Click to see how this commission was calculated")}">
 				<td>
 					<button class="ss-user" type="button" title="${__("Show how the commission was calculated and the invoices")}">
 						${frappe.avatar(r.user, "avatar-small")}
@@ -388,9 +392,17 @@ class SalesStatisticsPage {
 				<td class="text-right"><b>${this.pct(r.commission_percent)}</b></td>
 				<td class="text-right">${this.evaluation_cell(r)}</td>
 				<td class="text-right"><div class="ss-commission">${this.money(c.amount)}</div>
-					<small class="ss-sub" title="${__("Sales part (75%) + evaluation part (25%)")}">${this.money(c.items)} + ${this.money(c.evaluation)}</small></td>
+					${flt(c.returns) ? `<small class="ss-sub ss-warn" title="${__("Commission already paid on sales the customers returned")}">${__("{0} earned − {1} returns", [this.money(c.earned), this.money(-c.returns)])}</small>`
+						: `<small class="ss-sub" title="${__("Sales part (75%) + evaluation part (25%)")}">${this.money(c.items)} + ${this.money(c.evaluation)}</small>`}
+					${flt(c.waiting) ? `<small class="ss-sub">${__("{0} more next payment", [this.money(-c.waiting)])}</small>` : ""}</td>
 			</tr>`)
 				.appendTo($table.find("tbody"))
+				// Any click on the row (not on its buttons / links) drops the calculation under it.
+				.on("click", (e) => {
+					if ($(e.target).closest("button, a").length) return;
+					this.expanded[open ? "delete" : "add"](r.user);
+					this.render();
+				})
 				.on("click", ".ss-user", () => {
 					this.invoice_user = r.user;
 					this.invoice_page = 0;
@@ -399,6 +411,8 @@ class SalesStatisticsPage {
 					this.$body.find(".ss-breakdown-panel")[0].scrollIntoView({ behavior: "smooth", block: "start" });
 				})
 				.on("click", ".ss-evaluate", () => this.evaluate(r));
+			if (open) $(`<tr class="ss-calc-row"><td colspan="${head.length}">${this.calc_steps(r, basis)}</td></tr>`)
+				.appendTo($table.find("tbody"));
 		});
 		$table.find("tfoot").html(`<tr>
 			<th>${__("Total")}</th>
@@ -410,6 +424,70 @@ class SalesStatisticsPage {
 			<th></th><th></th>
 			<th class="text-right">${this.money(t.commission[basis].amount)}</th>
 		</tr>`);
+	}
+
+	/** The commission of one salesman, step by step with his own numbers, month by month. */
+	calc_steps(r, basis) {
+		const esc = frappe.utils.escape_html;
+		const step = (n, title, formula, result, cls = "") => `<li class="ss-step ${cls}"><span class="ss-step-n">${n}</span>
+			<div class="ss-step-text"><b>${title}</b><span class="ss-formula">${formula}</span></div>
+			<span class="ss-step-result">${result}</span></li>`;
+		const months = r.months.map((m) => {
+			const rule = m.rule;
+			const mc = m.commission[basis];
+			const sales = flt(m[basis]);
+			const head = `<h5 class="ss-calc-month">${moment(m.month).format("MMMM YYYY")}</h5>`;
+			if (!rule) return head + `<ol class="ss-steps">${step("!", __("No commission rule for this month"),
+				__("Set Commission Rules on the salesman's User. Without a rule the commission is 0."), this.money(0), "ss-step-missing")}</ol>`;
+			const target = flt(rule.small_items_target);
+			const small = Math.max(flt(m.small_units), 0);
+			const reached = target ? Math.min(small / target, 1) : 1;
+			const score = flt(m.score);
+			return head + `<ol class="ss-steps">
+				${step(1, __("Sales of the month"), __("{0} of the sales made this month, less their returns", [this.basis_labels[basis]]), this.money(sales))}
+				${step(2, __("Small items target reached"), target
+					? __("{0} small items ÷ target {1} (at most 100%)", [m.small_units, target])
+					: __("No small items target: counted as reached"), this.pct(reached * 100))}
+				${step(3, __("Commission %"), __("Min {0} + reached {1} × (Max {2} − Min {0})",
+					[this.pct(rule.min_percent), this.pct(reached * 100), this.pct(rule.max_percent)])
+					+ (rule.exact ? "" : ` · ${__("closest rule: {0}", [moment(rule.month).format("MMM YYYY")])}`), this.pct(m.percent))}
+				${step(4, __("Sales part (75%)"), __("{0} × {1} × 75%", [this.money(sales), this.pct(m.percent)]), this.money(mc.items))}
+				${step(5, __("Evaluation part (25%)"), m.evaluation
+					? __("{0} × {1} × 25% × evaluation {2}", [this.money(sales), this.pct(m.percent), this.pct(score)])
+					: __("No Sales Evaluation for this month, so this part is 0"), this.money(mc.evaluation), m.evaluation ? "" : "ss-step-missing")}
+				${step("=", __("Commission of {0}", [moment(m.month).format("MMM YYYY")]), __("Sales part + evaluation part"),
+					this.money(mc.amount), "ss-step-total")}
+			</ol>`;
+		}).join("");
+		const c = r.commission[basis];
+		const earned = r.months.length > 1 ? `<ol class="ss-steps">${step("Σ", __("Commission earned"),
+			r.months.map((m) => this.money(m.commission[basis].amount)).join(" + "), this.money(c.earned), "ss-step-total")}</ol>` : "";
+		// Last step: commission already paid on sales the customers then returned is taken back.
+		const deds = r.deductions || [];
+		const ded_line = (d) => {
+			const waits = d.waits && d.waits[basis];
+			const sale_c = d.sale_commission[basis], sale_a = d.sale_amount[basis];
+			const paid_note = d.sale_paid_by ? __("paid to you in {0}", [esc(d.sale_paid_by)]) : __("not paid yet, paid together");
+			const formula = d.taken
+				? __("already taken back in {0}", [esc(d.payment)])
+				: __("{0} × ({1} ÷ {2})", [this.money(sale_c), this.money(Math.abs(d[basis])), this.money(sale_a)]);
+			return `<li><b>${esc(d.sales_invoice)}</b> · ${esc(d.customer_name)} · ${frappe.datetime.str_to_user(d.created.slice(0, 10))}
+				<small class="ss-sub">${__("returned {0} of sale {1} ({2}). Commission on that sale: {3}, {4}.",
+					[this.money(Math.abs(d[basis])), esc(d.return_against), d.sale_month ? moment(d.sale_month).format("MMM YYYY") : "",
+					this.money(sale_c), paid_note])}</small>
+				<small class="ss-sub">${__("Taken back")} = ${formula} = <b class="${waits ? "ss-muted" : "ss-warn"}">${this.money(d.commission[basis])}</b>
+					${waits ? " · " + __("taken from the next payment") : ""}</small></li>`;
+		};
+		const returns = deds.length ? `<ol class="ss-steps">
+			${step("−", __("Returns of sales from earlier months"),
+				__("A customer returned goods from a sale you made in an earlier month. This does not change this month's sales, small items or %. Only the commission of that sale is taken back, in the share returned: commission of the sale × (returned amount ÷ sale amount).")
+				+ `<ul class="ss-ded-list">${deds.map(ded_line).join("")}</ul>`
+				+ (flt(c.waiting) ? `<small class="ss-sub">${__("{0} does not fit in this commission (it never goes below 0): it is taken from the next payment.", [this.money(-c.waiting)])}</small>` : ""),
+				this.money(c.returns), "ss-step-missing")}
+			${step("=", __("Commission you will be paid"), __("Earned {0} − returns {1}", [this.money(c.earned), this.money(-c.returns)]),
+				this.money(c.amount), "ss-step-total")}</ol>` : "";
+		const total = earned + returns;
+		return `<div class="ss-calc"><p class="ss-calc-intro">${__("How {0}'s commission is calculated. Each month is worked out on its own with that month's rule, then the months are added.", [esc(r.full_name)])}</p>${months}${total}</div>`;
 	}
 
 	// How the clicked salesman's commission was calculated, step by step with their own numbers.
@@ -461,7 +539,10 @@ class SalesStatisticsPage {
 					<th class="text-right">${__("Commission (75% + 25%)")}</th></tr></thead>
 				<tbody>${month_rows}</tbody>
 				<tfoot><tr><th>${__("Total")}</th><th class="text-right">${this.money(r[basis])}</th><th class="text-right">${r.small_units}</th>
-					<th></th><th></th><th></th><th class="text-right">${this.money(c.amount)}</th></tr></tfoot>
+					<th></th><th></th><th></th><th class="text-right">${this.money(c.earned)}</th></tr>
+					${flt(c.returns) ? `<tr><th colspan="6">${__("Returns of sales from earlier months (taken back)")}</th>
+						<th class="text-right ss-warn">${this.money(c.returns)}</th></tr>
+					<tr><th colspan="6">${__("Commission to pay")}</th><th class="text-right">${this.money(c.amount)}</th></tr>` : ""}</tfoot>
 			</table></div>
 			<ol class="ss-steps">
 				<li class="ss-step ${ev ? "" : "ss-step-missing"}"><span class="ss-step-n">i</span>
@@ -596,12 +677,13 @@ class SalesStatisticsPage {
 		const rows = [[__("Salesman"), __("User"), __("Invoices"), __("Delivery Orders"), __("Returns"), __("Total"),
 			__("Net Total"), services, __("Sales Target"), __("AC Units"), __("Non-AC Units"), __("Small Items"), __("Small Items Target"),
 			__("Commission %"), __("Evaluation"), __("Evaluation Score %"), __("Commission On"), __("Sales Part (75%)"),
-			__("Evaluation Part (25%)"), __("Commission")]];
+			__("Evaluation Part (25%)"), __("Commission Earned"), __("Returns Taken Back"), __("Waiting For Next Payment"),
+			__("Commission To Pay")]];
 		this.result.rows.forEach((r) => {
 			const c = r.commission[basis];
 			rows.push([r.full_name, r.user, r.invoices, r.orders, r.returns, r.total, r.net_total, r.services, r.sales_target, r.ac_units,
 				r.non_ac_units, r.small_units, r.small_items_target, r.commission_percent, r.evaluation ? r.evaluation.name : "",
-				r.evaluation ? r.evaluation.score : "", this.basis_labels[basis], c.items, c.evaluation, c.amount]);
+				r.evaluation ? r.evaluation.score : "", this.basis_labels[basis], c.items, c.evaluation, c.earned, c.returns, c.waiting, c.amount]);
 		});
 		rows.push([]);
 		rows.push([__("Invoice No."), __("Created"), __("Posting Date"), __("User"), __("Customer"), __("Type"),

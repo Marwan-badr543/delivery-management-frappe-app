@@ -23,6 +23,9 @@
   "cost_center",
   "months_section",
   "months",
+  "earned_amount",
+  "returns_amount",
+  "waiting_amount",
   "total_amount",
   "invoices_section",
   "invoices",
@@ -151,9 +154,33 @@
    "read_only": 1
   },
   {
+   "fieldname": "earned_amount",
+   "fieldtype": "Currency",
+   "label": "Commission Earned",
+   "options": "currency",
+   "read_only": 1,
+   "description": "The commission of the months paid here (sales part + evaluation part)."
+  },
+  {
+   "fieldname": "returns_amount",
+   "fieldtype": "Currency",
+   "label": "Returns Taken Back",
+   "options": "currency",
+   "read_only": 1,
+   "description": "Commission already paid on sales the customers returned, taken back (the deduction rows below)."
+  },
+  {
+   "fieldname": "waiting_amount",
+   "fieldtype": "Currency",
+   "label": "Waiting For Next Payment",
+   "options": "currency",
+   "read_only": 1,
+   "description": "Returns that do not fit (the commission never goes below 0): taken from the next payment."
+  },
+  {
    "fieldname": "total_amount",
    "fieldtype": "Currency",
-   "label": "Total Commission",
+   "label": "Commission To Pay",
    "options": "currency",
    "read_only": 1,
    "bold": 1,
@@ -206,7 +233,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-02 15:00:00.000000",
+ "modified": "2026-12-05 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Sales Commission Payment",
@@ -244,5 +271,6 @@
  "sort_order": "DESC",
  "states": [],
  "title_field": "salesman_name",
- "track_changes": 1
+ "track_changes": 1,
+ "default_print_format": "Sales Commission Payment Details"
 }
