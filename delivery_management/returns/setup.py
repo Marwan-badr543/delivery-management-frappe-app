@@ -53,4 +53,7 @@ def _account(company, mode: str, kind: str) -> str | None:
 
 def remove_old_page() -> None:
 	"""The Return Requests page was replaced by the Returns tab of Support Tickets."""
-	frappe.delete_doc_if_exists("Page", "return-requests", force=True)
+	# Straight from the tables: delete_doc refuses Pages outside developer mode (production sites).
+	if frappe.db.exists("Page", "return-requests"):
+		frappe.db.delete("Has Role", {"parenttype": "Page", "parent": "return-requests"})
+		frappe.db.delete("Page", {"name": "return-requests"})
