@@ -85,6 +85,9 @@ def salesman_of(doc) -> str:
 def set_salesman(doc, method=None):
 	"""Sales Invoice ``before_submit``: freeze who made the sale (indexed, for the commission payment).
 	A credit note belongs to the salesman of the sale it returns, whoever makes the return."""
+	if doc.get("dm_support_ticket"):
+		doc.dm_salesman = None  # a repair bill: nobody's sale, no commission
+		return
 	if doc.is_return and doc.return_against:
 		original = frappe.db.get_value("Sales Invoice", doc.return_against, ["dm_salesman", "posa_cashier", "owner"],
 			as_dict=True) if frappe.db.has_column("Sales Invoice", "posa_cashier") else \
@@ -156,7 +159,7 @@ def _invoice_query(params: dict) -> str:
 			coalesce(sum(sii.dm_small_units), 0) as small_units
 		from `tabSales Invoice` si {"force index (dm_commission_index)" if params.get("unpaid_of") else ""}
 		left join `tabSales Invoice Item` sii on sii.parent = si.name and sii.parenttype = 'Sales Invoice'
-		where si.company = %(company)s and si.docstatus = 1
+		where si.company = %(company)s and si.docstatus = 1 and ifnull(si.dm_support_ticket, '') = ''
 			{"" if params.get("unpaid_of") else "and si.creation >= %(start)s"} and si.creation < %(end)s
 			{unpaid}
 			{f"and {_salesman()} = %(user)s" if params["user"] else ""}

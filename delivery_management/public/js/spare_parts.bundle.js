@@ -78,6 +78,10 @@
 				${repair}
 				<div class="dm-cost-cell dm-cost-total"><span>${__("Total")}</span><strong>${money(p.total_cost)}</strong></div>
 			</div>
+			${t.repair_bill ? `<div class="small" style="margin:6px 0">${__("Customer pays")}: <b>${money(t.repair_bill.total)}</b>
+				(<a href="/desk/sales-invoice/${encodeURIComponent(t.repair_bill.invoice)}">${frappe.utils.escape_html(t.repair_bill.invoice)}</a>)
+				· ${t.repair_bill.outstanding > 0 ? `${__("Not paid yet")}: <b>${money(t.repair_bill.outstanding)}</b>` : __("Paid")}</div>`
+				: ""}
 			${p.requests.length ? p.requests.map(requestCard).join("")
 				: `<div class="dd-muted small">${__("No spare parts asked for this repair.")}</div>`}
 		</div>`;

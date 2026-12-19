@@ -11,7 +11,7 @@ TEMPLATE = "Sales Taxes and Charges Template"
 
 def apply_default(doc, method=None):
 	"""before_validate on Sales Order / Sales Invoice / Delivery Note (drafts only)."""
-	if doc.docstatus != 0 or doc.get("is_return"):
+	if doc.docstatus != 0 or doc.get("is_return") or doc.flags.get("dm_no_tax"):
 		return
 	if doc.get("taxes_and_charges") or doc.get("taxes"):
 		return  # chosen by hand or copied from the source document

@@ -273,6 +273,8 @@ doctype_list_js = {"Delivery Note": "public/js/delivery_note_list.js"}
 
 fixtures = [
 	{"dt": "Role", "filters": [["role_name", "in", ["AC Tech", "TV Driver", "Technician", "Maintenance Technician"]]]},
+	# Paid TV repairs post here (customer_support/repair_bill.py).
+	{"dt": "Account", "filters": [["name", "=", "4120 - Repair Income - SHD"]]},
 ]
 
 permission_query_conditions = {

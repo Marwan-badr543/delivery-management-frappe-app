@@ -80,7 +80,7 @@ def on_payment_cancel(doc, method=None):
 
 def _what(row) -> str:
 	"""The order of a cash row, or the return pickup whose refund the driver paid."""
-	return row.delivery_note or row.get("return_request") or row.sales_invoice or row.name
+	return row.delivery_note or row.get("return_request") or row.get("support_ticket") or row.sales_invoice or row.name
 
 
 def receive(names: list[str]) -> list[str]:

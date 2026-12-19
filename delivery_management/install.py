@@ -144,6 +144,9 @@ def _issue_fields() -> list[dict]:
 			**ro, "description": "Set by the workshop technician."},
 		{"fieldname": "sm_total_cost", "fieldtype": "Currency", "label": "Total Repair Cost", "insert_after": "sm_repair_cost",
 			**ro, "bold": 1},
+		{"fieldname": "sm_repair_invoice", "fieldtype": "Link", "options": "Sales Invoice", "label": "Repair Invoice",
+			"insert_after": "sm_total_cost", **ro, "no_copy": 1,
+			"description": "TV out of warranty, repaired: the customer pays the repair cost (the driver takes it on the return)."},
 		{"fieldname": "sm_resolved_by", "fieldtype": "Link", "options": "User", "label": "Resolved By",
 			"insert_after": "sm_maint_report_by", **ro},
 		{"fieldname": "sm_last_note", "fieldtype": "Small Text", "label": "Last Note",
@@ -233,6 +236,8 @@ def get_custom_fields() -> dict:
 			# Sales commission (stats/sales.py): who made the sale, and the payment that paid its commission.
 			{"fieldname": "dm_salesman", "fieldtype": "Link", "label": "Salesman", "options": "User",
 				"insert_after": "dm_ac_tech", "hidden": 1, "read_only": 1, "no_copy": 1, "allow_on_submit": 1},
+			{"fieldname": "dm_support_ticket", "fieldtype": "Link", "label": "Support Ticket", "options": "Issue",
+				"insert_after": "dm_commission_payment", "read_only": 1, "no_copy": 1, "search_index": 1},
 			{"fieldname": "dm_commission_payment", "fieldtype": "Link", "label": "Commission Payment",
 				"options": "Sales Commission Payment", "insert_after": "dm_salesman", "hidden": 1, "read_only": 1,
 				"no_copy": 1, "allow_on_submit": 1},
@@ -389,6 +394,12 @@ def ensure_drivers_cash_account():
 	ensure_accounts()
 
 
+def ensure_repair_billing():
+	from delivery_management.customer_support.repair_bill import ensure_setup
+
+	ensure_setup()
+
+
 def remove_old_commission_fields():
 	"""Targets and the commission range moved to the User's Commission Rules."""
 	for field in ("dm_sales_target", "dm_small_items_target"):
@@ -409,6 +420,7 @@ def after_migrate():
 	ensure_tickets_not_auto_closed()
 	ensure_ac_installation_account()
 	ensure_drivers_cash_account()
+	ensure_repair_billing()
 	remove_old_commission_fields()
 	remove_old_support_fields()
 	ensure_delivery_note_print_format()

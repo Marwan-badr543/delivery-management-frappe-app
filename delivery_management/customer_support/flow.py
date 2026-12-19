@@ -451,10 +451,28 @@ def finish_repair(name: str, result: str, report: str) -> None:
 	ticket.sm_repair_result = result
 	ticket.sm_maint_report = report
 	ticket.sm_maint_report_by = frappe.session.user
+	from delivery_management.customer_support import repair_bill
+
+	invoice = repair_bill.make_invoice(ticket)  # a TV out of warranty: the customer pays the cost
 	_set_step(ticket, t.STEP_READY)
 	t._save(ticket)
-	log.add(result, support_ticket=ticket.name, note=report)
+	log.add(result, support_ticket=ticket.name, note=report, reference=("Sales Invoice", invoice) if invoice else None)
 	t.add_note(ticket, _("Workshop: {0}").format(_(result)), report)
+	if invoice:
+		t.add_note(ticket, _("The customer pays {0} for the repair ({1}): the driver takes it on the return.").format(
+			frappe.utils.fmt_money(ticket.sm_total_cost), invoice))
+
+
+def collect_repair(name: str, amount, mode_of_payment: str) -> dict:
+	"""The driver takes the repair money at the door, on the return trip."""
+	from delivery_management.customer_support import repair_bill
+
+	ticket = _lock(name)
+	t.require_step(ticket, t.STEP_OUT)
+	_require_driver(ticket)
+	result = repair_bill.collect(ticket, amount, mode_of_payment)
+	t._save(ticket)
+	return result
 
 
 def send_out(name: str, serial: str | None = None) -> str:

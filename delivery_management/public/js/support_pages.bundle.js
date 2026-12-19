@@ -280,6 +280,16 @@
 				<p class="small dd-muted">${__("Scan the serial of the item you hand to the driver. It moves to Goods in Transit.")}</p>
 				${t.has_serial ? `<div class="dd-field"><label>${__("Scan serial number")} *</label><input class="form-control" data-k="store_serial"></div>` : ""}
 				<div><button class="btn btn-primary btn-sm" data-act="store-send">${frappe.utils.icon("arrow-up-right", "xs")} ${__("Hand to driver")}</button></div></div>`;
+		const bill = t.repair_bill;
+		if (can.collect_repair && bill && bill.outstanding > 0)
+			actions += `<div class="dd-box"><h5>${__("Collect the repair money")}</h5>
+				<p class="small dd-muted">${__("Repair of a TV out of warranty ({0}). If the customer does not pay, hand the item over anyway: it stays as his debt.", [esc(bill.invoice)])}</p>
+				<div class="dd-field"><label>${__("Amount")} *</label><input type="number" step="0.001" min="0" class="form-control" data-k="repair_amount" value="${bill.outstanding}"></div>
+				<div class="dd-field"><label>${__("Mode of payment")} *</label><select class="form-control" data-k="repair_mop">
+					${(bill.modes_of_payment || []).map((m) => `<option ${m === "Cash" ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
+				<div><button class="btn btn-primary btn-sm" data-act="collect-repair">${frappe.utils.icon("money-coins-1", "xs")} ${__("Collect {0}", [format_currency(bill.outstanding)])}</button></div></div>`;
+		else if (can.collect_repair && bill)
+			actions += `<div class="dd-box"><h5>${__("Repair money")}</h5><p class="small">${__("Paid in full ({0}).", [esc(bill.invoice)])}</p></div>`;
 		if (can.complete)
 			actions += `<div class="dd-box"><h5>${__("Hand-over to the customer")}</h5>
 				<div class="dd-btn-row"><input type="file" class="hidden" data-file="customer" accept="image/*,video/*" capture="environment">
@@ -363,6 +373,12 @@
 				return frappe.msgprint(__("Upload a photo or video and save the customer's signature first."));
 			if (!(await sure(__("The customer has the item back? The ticket closes.")))) return;
 			post("complete_return", { note: val("note") }, __("Returned to the customer: ticket closed"), false);
+		});
+		act("collect-repair", async () => {
+			const amount = parseFloat(val("repair_amount")) || 0, mop = val("repair_mop");
+			if (amount <= 0 || !mop) return frappe.msgprint(__("Enter the amount and how the customer pays."));
+			if (!(await sure(__("The customer paid {0} by {1}?", [format_currency(amount), esc(mop)])))) return;
+			post("collect_repair", { amount, mode_of_payment: mop }, __("Repair money taken"));
 		});
 		act("not-home", async () => {
 			if (needNote(__("Write your visit note first."))) return;

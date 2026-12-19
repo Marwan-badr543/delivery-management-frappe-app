@@ -14,6 +14,7 @@
   "column_break_a",
   "delivery_note",
   "return_request",
+  "support_ticket",
   "sales_order",
   "sales_invoice",
   "customer",
@@ -87,6 +88,14 @@
    "description": "A refund the driver paid at the door (negative amount)."
   },
   {
+   "fieldname": "support_ticket",
+   "fieldtype": "Link",
+   "label": "Support Ticket",
+   "options": "Issue",
+   "read_only": 1,
+   "description": "Repair money the driver took on the return of a support ticket."
+  },
+  {
    "fieldname": "sales_order",
    "fieldtype": "Link",
    "label": "Sales Order",
@@ -148,7 +157,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-30 22:00:00.000000",
+ "modified": "2026-12-19 15:38:15.115738",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Driver Cash",

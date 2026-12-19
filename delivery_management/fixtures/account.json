@@ -1,0 +1,19 @@
+[
+ {
+  "account_currency": "BHD",
+  "account_name": "Repair Income",
+  "account_number": "4120",
+  "account_type": "Income Account",
+  "company": "showsatellite",
+  "disabled": 0,
+  "docstatus": 0,
+  "doctype": "Account",
+  "freeze_account": "No",
+  "is_group": 0,
+  "modified": "2026-12-19 12:00:00.000000",
+  "name": "4120 - Repair Income - SHD",
+  "parent_account": "Direct Income - SHD",
+  "report_type": "Profit and Loss",
+  "root_type": "Income"
+ }
+]

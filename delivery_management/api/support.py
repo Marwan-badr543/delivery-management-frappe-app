@@ -18,7 +18,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, cstr, getdate, strip_html
 
-from delivery_management.customer_support import flow, spare_parts
+from delivery_management.customer_support import flow, repair_bill, spare_parts
 from delivery_management.customer_support import tickets as t
 
 FIELDS = """name, subject, customer, customer_name, sm_customer_phone, priority, issue_type, status, sm_stage, sm_step,
@@ -213,6 +213,7 @@ def get_ticket_detail(name, view=None):
 			"repair": workshop and step == t.STEP_REPAIR,
 			"send_out": workshop and step == t.STEP_RETURN and bool(ticket.sm_driver) and flow.in_workshop(ticket),
 			"complete": on_return and step == t.STEP_OUT,
+			"collect_repair": on_return and step == t.STEP_OUT and bool(ticket.get("sm_repair_invoice")),
 			"receive_back": store and step == t.STEP_BACK,
 			"store_send": store and step == t.STEP_RETURN and bool(ticket.sm_driver)
 				and ticket.sm_warehouse == frappe.db.get_single_value("Delivery Settings", "support_store_warehouse"),
@@ -223,6 +224,7 @@ def get_ticket_detail(name, view=None):
 		"resolve_needs_serial": step in flow.IN_STORE_STEPS and bool(ticket.sm_warehouse) and not ticket.sm_serial_no
 			and bool(ticket.sm_item_code) and flow.has_serial(ticket.sm_item_code),
 		"parts": spare_parts.ticket_parts(ticket, view),
+		"repair_bill": repair_bill.summary(ticket),
 		"notes": [{"content": c.content, "creation": c.creation} for c in frappe.get_all("Comment",
 			filters={"reference_doctype": t.ISSUE, "reference_name": ticket.name, "comment_type": "Comment"},
 			fields=["content", "creation"], order_by="creation asc")],
@@ -402,6 +404,11 @@ def customer_not_home(name, note=None):
 @frappe.whitelist(methods=["POST"])
 def complete_return(name, note=None):
 	return {"stock_entry": flow.complete_return(name, note)}
+
+
+@frappe.whitelist(methods=["POST"])
+def collect_repair(name, amount, mode_of_payment):
+	return flow.collect_repair(name, amount, mode_of_payment)
 
 
 @frappe.whitelist(methods=["POST"])

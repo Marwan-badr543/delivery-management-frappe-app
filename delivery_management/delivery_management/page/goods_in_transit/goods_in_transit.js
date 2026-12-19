@@ -290,7 +290,10 @@ class GoodsInTransitPage {
 				<thead><tr><th>${__("Order")}</th><th>${__("Customer")}</th><th>${__("Collected")}</th><th>${__("Goods now")}</th>
 					<th class="text-right">${__("Amount")}</th><th></th></tr></thead>
 				<tbody>${rows.map((r) => `<tr>
-					<td data-label="${__("Order")}">${r.return_request
+					<td data-label="${__("Order")}">${r.support_ticket
+						? `<a class="dd-dn" href="/desk/issue/${encodeURIComponent(r.support_ticket)}">${D.esc(r.support_ticket)}</a>
+							<span class="dd-pill dd-pill-purple">${__("Repair paid")}</span>`
+						: r.return_request
 						? `<a class="dd-dn" href="/desk/return-request/${encodeURIComponent(r.return_request)}">${D.esc(r.return_request)}</a>
 							<span class="dd-pill dd-pill-purple">${__("Return refund")}</span>`
 						: `<a class="dd-dn" href="/desk/delivery-note/${encodeURIComponent(r.delivery_note)}">${D.esc(r.delivery_note)}</a>
@@ -336,7 +339,7 @@ class GoodsInTransitPage {
 		dialog.fields_dict.body.$wrapper.html(`
 			<div class="git-confirm">
 				<div class="git-confirm-total"><span>${__("Count the money first")}</span><b>${this.money(sum)}</b></div>
-				<ul>${rows.map((r) => `<li><span>${D.esc(r.delivery_note || r.return_request)} · ${D.esc(r.customer_name || "")}</span><b>${this.money(r.amount)}</b></li>`).join("")}</ul>
+				<ul>${rows.map((r) => `<li><span>${D.esc(r.delivery_note || r.return_request || r.support_ticket)} · ${D.esc(r.customer_name || "")}</span><b>${this.money(r.amount)}</b></li>`).join("")}</ul>
 				<p class="dd-muted small">${__("The money moves from Cash With Drivers into the store's cash, the orders log it and these payments leave this list.")}</p>
 			</div>`);
 		dialog.show();
