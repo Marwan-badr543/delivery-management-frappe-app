@@ -19,12 +19,16 @@ def ensure_test_company():
 		return
 	from delivery_management import install
 
-	home = frappe.get_cached_doc("Company", frappe.get_all("Company", pluck="name", limit=1)[0])
+	# Like the real company: the site's default currency (BHD), never a leftover one.
+	currency = frappe.db.get_default("currency")
+	home = frappe.get_cached_doc("Company", frappe.db.get_value("Company", {"default_currency": currency}, "name")
+		or frappe.get_all("Company", pluck="name", limit=1)[0])
 	frappe.get_doc({"doctype": "Company", "company_name": TEST_COMPANY, "abbr": TEST_ABBR,
 		"default_currency": home.default_currency, "country": home.country,
 		"chart_of_accounts": "Standard"}).insert(ignore_permissions=True)
 	install.ensure_ac_installation_account()
 	install.ensure_drivers_cash_account()
+	install.ensure_repair_billing()
 	bank = frappe.db.get_value("Account", {"company": TEST_COMPANY, "account_type": "Bank", "is_group": 0}) or \
 		frappe.get_doc({"doctype": "Account", "account_name": "_DM Bank", "company": TEST_COMPANY, "account_type": "Bank",
 			"parent_account": frappe.db.get_value("Account", {"company": TEST_COMPANY, "account_type": "Bank",

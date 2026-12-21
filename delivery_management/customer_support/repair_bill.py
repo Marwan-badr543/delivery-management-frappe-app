@@ -53,9 +53,22 @@ def make_invoice(ticket) -> str | None:
 	return name
 
 
+def _price_list(currency: str) -> str | None:
+	"""An enabled selling price list in the company's currency (never a foreign one)."""
+	default = frappe.db.get_single_value("Selling Settings", "selling_price_list")
+	if default and frappe.db.get_value("Price List", default, ["currency", "enabled"]) == (currency, 1):
+		return default
+	return frappe.db.get_value("Price List", {"selling": 1, "enabled": 1, "currency": currency}, "name")
+
+
 def _invoice(ticket, company: str) -> str:
+	# Always the company's own currency at rate 1: the cost is in that currency, and the
+	# customer's debt and the driver's collection are too (a foreign price list made it 7 EGP = 0.05 BHD).
+	currency = frappe.get_cached_value("Company", company, "default_currency")
 	si = frappe.get_doc({
 		"doctype": "Sales Invoice", "customer": ticket.customer, "company": company,
+		"currency": currency, "conversion_rate": 1, "selling_price_list": _price_list(currency),
+		"price_list_currency": currency, "plc_conversion_rate": 1, "ignore_pricing_rule": 1,
 		"posting_date": frappe.utils.nowdate(), "due_date": frappe.utils.nowdate(),
 		"dm_support_ticket": ticket.name, "update_stock": 0,
 		"remarks": _("Repair of {0} (support ticket {1})").format(ticket.sm_item_code or "", ticket.name),
@@ -68,6 +81,9 @@ def _invoice(ticket, company: str) -> str:
 	si.flags.dm_no_tax = True  # no VAT on repairs for now
 	si.flags.ignore_permissions = True
 	si.insert()
+	if si.currency != currency or flt(si.conversion_rate) != 1 or flt(si.grand_total) != flt(ticket.sm_total_cost):
+		frappe.throw(_("The repair invoice must be {0} {1}, it came out {2} {3}.").format(
+			flt(ticket.sm_total_cost), currency, flt(si.grand_total), si.currency))
 	si.submit()
 	return si.name
 

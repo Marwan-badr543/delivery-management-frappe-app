@@ -38,6 +38,9 @@ class TestRepairBill(SupportTestCase):
 		si = frappe.get_doc("Sales Invoice", invoice)
 		self.assertEqual((si.docstatus, si.customer, si.dm_support_ticket), (1, self.w.customer, name))
 		self.assertEqual(flt(si.grand_total), 25)  # parts 5 + repair 20, no VAT
+		# The company's own currency at rate 1, whatever the default price list is in.
+		currency = frappe.db.get_value("Company", si.company, "default_currency")
+		self.assertEqual((si.currency, flt(si.conversion_rate), flt(si.base_grand_total)), (currency, 1, 25))
 		self.assertFalse(si.taxes)
 		self.assertEqual(si.items[0].item_code, repair_bill.ITEM)
 		self.assertEqual(frappe.db.get_value("Account", si.items[0].income_account, "account_name"), "Repair Income")
