@@ -1,7 +1,7 @@
 // Support ticket (Issue with a Support Stage): the stage is moved on the Support pages.
 const DM_SUPPORT_PAGES = {
 	"Customer Service": "support-tickets",
-	"Technician": "technician-issues",
+	"Technician": "delivery-schedule", // the visits are made from the Delivery Schedule
 	"Maintenance Technician": "maintenance-issues",
 };
 

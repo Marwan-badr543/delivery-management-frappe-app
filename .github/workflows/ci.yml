@@ -1,0 +1,96 @@
+# Tests on every push to master and every pull request.
+#
+#   unit         the car-route maths, no database: seconds
+#   integration  the whole app on a fresh site (MariaDB + Redis in Docker), split over 4 machines
+#
+# Secret needed (Settings > Secrets and variables > Actions):
+#   POSAWESOME_TOKEN  a GitHub token that can read Marwan-badr543/custom-pos-awsome-frappe
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit (no database)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m unittest -v delivery_management.tests.test_planner
+
+  integration:
+    name: Integration ${{ matrix.container }}/4
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        container: [1, 2, 3, 4]
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=2s --health-retries=30
+      redis-cache:
+        image: redis:7-alpine
+        ports: ["13000:6379"]
+      redis-queue:
+        image: redis:7-alpine
+        ports: ["11000:6379"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: app
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: app/pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mariadb-client libmariadb-dev
+      - name: Bench
+        run: |
+          pip install frappe-bench
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch version-16 --python "$(which python)" ~/bench
+          cd ~/bench
+          bench set-config -g redis_cache redis://127.0.0.1:13000
+          bench set-config -g redis_queue redis://127.0.0.1:11000
+          bench set-config -g redis_socketio redis://127.0.0.1:13000
+          bench get-app --skip-assets --branch version-16 erpnext
+          bench get-app --skip-assets --branch develop posawesome \
+            "https://x-access-token:${{ secrets.POSAWESOME_TOKEN }}@github.com/Marwan-badr543/custom-pos-awsome-frappe.git"
+          bench get-app --skip-assets delivery_management "$GITHUB_WORKSPACE/app"
+      - name: Test site
+        working-directory: /home/runner/bench
+        run: |
+          bench new-site test_site --db-host 127.0.0.1 --db-root-password root --admin-password admin \
+            --mariadb-user-host-login-scope='%'
+          bench --site test_site install-app erpnext posawesome delivery_management
+          bench --site test_site set-config allow_tests true
+      - name: First-run setup
+        working-directory: /home/runner/bench
+        # The setup wizard like the real company (Bahrain, BHD); the tests below skip before_tests.
+        run: bench --site test_site execute delivery_management.tests.ci_setup.before_tests
+      - name: Tests
+        working-directory: /home/runner/bench
+        # Modules dealt over the 4 machines biggest first (balanced by size, not by file count).
+        run: python apps/delivery_management/delivery_management/dev/run_tests_parallel.py --sites test_site --shard ${{ matrix.container }}/4

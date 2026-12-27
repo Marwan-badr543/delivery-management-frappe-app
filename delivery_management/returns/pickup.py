@@ -34,8 +34,12 @@ from delivery_management.control import log
 from delivery_management.drivers import assignment as asg
 from delivery_management.orders import tv_accounts
 from delivery_management.returns import service
-from delivery_management.slots import engine
-from delivery_management.slots.cart import profile_cart, profile_lines
+from delivery_management.routes import cars as car_utils
+from delivery_management.routes import engine as route_engine
+from delivery_management.routes import trips
+from delivery_management.slots import engine  # AC days
+from delivery_management.slots.cart import car_units, profile_cart, profile_lines
+from delivery_management.slots.settings import get_settings
 
 RR = "Return Request"
 SI = "Sales Invoice"
@@ -115,6 +119,7 @@ def create_all(data: dict) -> list[str]:
 	data = frappe._dict(data)
 	if not (data.reason or "").strip():
 		frappe.throw(_("Write the reason."))
+	data.route = _prepare_goods(data)  # the car's drive times, before any lock
 	frappe.db.sql("select name from `tabSales Invoice` where name = %s for update", data.sales_invoice)
 	sale = service.get_sale(data.sales_invoice, lock=True)
 	plan = service._plan(sale, [{"si_detail": r.get("si_detail"), "returned_qty": flt(r.get("qty")),
@@ -151,6 +156,32 @@ def _create_one(sale, plan, kind, data) -> str:
 	return req.name
 
 
+def goods_need(lines, lat, lng) -> route_engine.Need | None:
+	"""The car stop of a new return's goods (``lines``: ``[{si_detail, qty}]``). None when nothing
+	but AC units comes back."""
+	codes = dict(frappe.get_all("Sales Invoice Item", filters={"name": ["in", [r.get("si_detail") for r in
+		lines or []] or [""]]}, fields=["name", "item_code"], as_list=True))
+	rows = [{"item_code": codes.get(r.get("si_detail")), "qty": flt(r.get("qty"))} for r in lines or []
+		if flt(r.get("qty")) > 0 and codes.get(r.get("si_detail"))]
+	goods = [l for l, u in zip(rows, profile_lines([[l] for l in rows])) if not u.ac_units]
+	if not goods:
+		return None
+	return route_engine.Need(kind=route_engine.PICKUP, lat=lat, lng=lng, minutes=get_settings().goods_return_minutes,
+		units=car_units(goods), stop_type=route_engine.TYPE_PICKUP)
+
+
+def _prepare_goods(data):
+	"""The goods of a new return ride a car (a Pickup stop): ask OSRM now, before the locks."""
+	need = goods_need(data.lines, data.get("latitude"), data.get("longitude"))
+	if not need:
+		return None
+	if not (data.get("car") and data.get("delivery_date") and data.get("delivery_time")):
+		frappe.throw(_("Choose one of the suggested pickup times."))
+	if not (flt(need.lat) and flt(need.lng)):
+		frappe.throw(_("Put the customer's location on the map first."))
+	return route_engine.prepare(data.car, data.delivery_date, data.delivery_time, need)
+
+
 def _set_contact(req, data) -> None:
 	"""The phone and the address: filled from the customer, Customer Service may change them."""
 	phone = (data.get("phone") or "").strip()
@@ -161,6 +192,8 @@ def _set_contact(req, data) -> None:
 	req.phone = phone
 	for f in ADDRESS:
 		req.set(f, (data.get(f) or "").strip() or None)
+	if flt(data.get("latitude")) and flt(data.get("longitude")):
+		req.latitude, req.longitude = flt(data.get("latitude")), flt(data.get("longitude"))
 
 
 # ---------------------------------------------------------------------------
@@ -173,6 +206,10 @@ def book(name: str, data: dict) -> None:
 	the address too."""
 	require_office()
 	data = frappe._dict(data)
+	if frappe.db.get_value(RR, name, "kind") == GOODS and not route_engine.planned_stop(RR, name):
+		# A new time: the car's drive times before any lock (a moved one: in _book, once freed).
+		data.route = trips.prepare_return(name, data.get("car"), data.get("delivery_date"), data.get("delivery_time"),
+			data.get("latitude"), data.get("longitude"))
 	req = _lock(name)
 	_require_status(req, *OPEN)
 	if any(data.get(f) for f in ("phone", *ADDRESS)):
@@ -180,9 +217,22 @@ def book(name: str, data: dict) -> None:
 	_book(req, data)
 
 
+def book_stop(name: str, car, day, arrive, lat=None, lng=None) -> str:
+	"""A manager gives a goods return a time on the Car Routes page ("Needs a time")."""
+	if not asg.can_manage():
+		frappe.throw(_("Only a System Manager or Delivery Manager can do this."), frappe.PermissionError)
+	data = frappe._dict(car=car, delivery_date=day, delivery_time=arrive, latitude=lat, longitude=lng)
+	if not route_engine.planned_stop(RR, name):
+		data.route = trips.prepare_return(name, car, day, arrive, lat, lng)
+	req = _lock(name)
+	_require_status(req, *OPEN)
+	_book(req, data)
+	return req.stop
+
+
 def _book(req, data) -> None:
-	"""Hold the time, freeing the old one: a delivery slot of the area for goods, AC units on
-	a day for an AC. The driver is chosen again in Driver Assignment."""
+	"""Hold the time, freeing the old one: a stop of a car for goods (its main driver collects),
+	AC units on a day for an AC (the AC Tech is chosen in Driver Assignment)."""
 	common = dict(customer=req.customer, contact_phone=req.phone, add_to_existing=True,
 		remarks=_("Return pickup {0}").format(req.name))
 	if req.kind == AC:
@@ -192,26 +242,35 @@ def _book(req, data) -> None:
 		engine.release(RR, req.name)
 		engine.reserve(RR, req.name, ac_date=data.ac_date, ac_units=cint(req.ac_units) or 1, **common)
 		req.ac_date, req.delivery_date, req.delivery_time = data.ac_date, data.ac_date, None
+		req.driver = req.driver_name = None
+		req.status = BOOKED
 	else:
-		if not (req.area and data.get("delivery_date") and data.get("delivery_time")):
-			frappe.throw(_("Choose the day and the time."))
-		slot = (req.area, data.delivery_date, data.delivery_time)
-		engine.lock_in_order(engine.get_reservations(RR, req.name), slots=[slot])
-		engine.release(RR, req.name)
-		engine.reserve(RR, req.name, area=req.area, delivery_date=data.delivery_date,
-			delivery_time=data.delivery_time, **common)
-		req.ac_date, req.delivery_date, req.delivery_time = None, data.delivery_date, data.delivery_time
-	req.driver = req.driver_name = None
-	req.status = BOOKED
+		old_cars = route_engine.cars_of_stops(RR, req.name)
+		if old_cars:
+			# Moved: lock the old and the new car in order, free the old time, then measure the
+			# new one (a time next to the old stop is then possible too).
+			route_engine.lock_cars([data.get("car"), *old_cars])
+			trips.release(RR, req.name)
+			data.route = None
+		if not data.get("route"):
+			if not (data.get("car") and data.get("delivery_date") and data.get("delivery_time")):
+				frappe.throw(_("Choose one of the suggested pickup times."))
+			data.route = trips.prepare_return(req.name, data.car, data.delivery_date, data.delivery_time,
+				data.get("latitude"), data.get("longitude"))
+		trips.attach_return(req, data.route)
+		req.ac_date = None
+		req.status = ASSIGNED  # the car's main driver collects it
 	req.save(ignore_permissions=True)
-	_log("Return booked", req, note=f"{req.delivery_date} {req.delivery_time or ''}".strip())
+	_log("Return booked", req, driver=req.driver,
+		note=" ".join(str(v) for v in (req.get("car"), req.delivery_date, req.delivery_time) if v))
 
 
 def driver_options(name: str) -> list[dict]:
 	req = frappe.get_doc(RR, name)
-	kind = asg.TYPE_AC if req.kind == AC else asg.TYPE_NON_AC
+	if req.kind != AC:
+		return []  # a goods return goes with the car booked for it
 	out = []
-	for d in asg.drivers_for(kind):
+	for d in asg.drivers_for(asg.TYPE_AC):
 		try:
 			_check_driver(req, d.user, fresh=False)
 			out.append({**d, "available": True, "label": ""})
@@ -222,32 +281,29 @@ def driver_options(name: str) -> list[dict]:
 
 
 def _check_driver(req, driver: str, fresh: bool = True) -> None:
-	kind = asg.TYPE_AC if req.kind == AC else asg.TYPE_NON_AC
-	role = asg.ROLE_FOR_TYPE[kind]
+	"""An AC return: the AC Tech must be free for its units that day."""
+	role = asg.ROLE_FOR_TYPE[asg.TYPE_AC]
 	if role not in frappe.get_roles(driver):
 		frappe.throw(_("{0} is not a {1}.").format(driver, role))
-	if req.kind == AC:
-		override = frappe.db.get_value(asg.DAY_LIMIT, {**asg._DAY_LIMIT_PARENT, "driver": driver,
-			"work_date": req.ac_date}, "max_orders")
-		limit = asg.effective_max_orders(override, asg.global_ac_max())
-		if limit is None:
-			return
-		mine = cint(asg.assigned_ac_units(req.ac_date, driver=driver).get(driver))
-		if req.driver == driver and req.status == ASSIGNED:
-			mine -= cint(req.ac_units)
-		if mine + cint(req.ac_units) > limit:
-			frappe.throw(_("{0}/{1} AC units on that day").format(mine, limit))
+	override = frappe.db.get_value(asg.DAY_LIMIT, {**asg._DAY_LIMIT_PARENT, "driver": driver,
+		"work_date": req.ac_date}, "max_orders")
+	limit = asg.effective_max_orders(override, asg.global_ac_max())
+	if limit is None:
 		return
-	busy = asg.busy_tv_drivers(req.delivery_date, req.delivery_time, asg.conflict_window_hours(), fresh=fresh,
-		exclude_return=req.name)
-	if driver in busy:
-		frappe.throw(_("busy at that time"))
+	mine = cint(asg.assigned_ac_units(req.ac_date, driver=driver).get(driver))
+	if req.driver == driver and req.status == ASSIGNED:
+		mine -= cint(req.ac_units)
+	if mine + cint(req.ac_units) > limit:
+		frappe.throw(_("{0}/{1} AC units on that day").format(mine, limit))
 
 
 def assign(name: str, driver: str) -> None:
+	"""AC returns: the delivery office gives the AC Tech (goods go with the booked car)."""
 	if not asg.can_manage():  # Customer Service makes the return; the delivery office assigns
 		frappe.throw(_("Only the delivery office can assign drivers."), frappe.PermissionError)
 	req = _lock(name)
+	if req.kind != AC:
+		frappe.throw(_("A goods return goes with the car booked for it: move its time to change the car."))
 	_require_status(req, BOOKED, ASSIGNED)
 	asg._lock_driver(driver)
 	_check_driver(req, driver)
@@ -262,9 +318,25 @@ def assign(name: str, driver: str) -> None:
 
 
 def _require_driver_or_office(req):
-	if asg.can_manage() or (req.driver and req.driver == frappe.session.user):
+	"""Goods: the staff of the booked car. AC: the AC Tech. Managers: both."""
+	if asg.can_manage():
 		return
-	frappe.throw(_("This pickup is not assigned to you."), frappe.PermissionError)
+	if req.kind == GOODS and req.get("car") and car_utils.can_act(req.car):
+		return
+	if req.kind == AC and req.driver and req.driver == frappe.session.user:
+		return
+	frappe.throw(_("This pickup is not yours."), frappe.PermissionError)
+
+
+def _free_time(req, went: bool) -> None:
+	"""Goods: the car's stop is Missed (it went) or freed. AC: the AC day is freed."""
+	if req.kind == AC:
+		engine.release(RR, req.name)
+	elif went:
+		trips.missed(RR, req.name)
+	else:
+		trips.release(RR, req.name)
+	req.update({"car": None, "stop": None})
 
 
 def not_home(name: str, note: str | None = None) -> None:
@@ -274,7 +346,7 @@ def not_home(name: str, note: str | None = None) -> None:
 	if not (note or "").strip():
 		frappe.throw(_("Write a note: what happened at the door."))
 	driver = req.driver
-	engine.release(RR, req.name)
+	_free_time(req, went=True)
 	req.update({"status": NEW, "driver": None, "driver_name": None, "delivery_date": None, "delivery_time": None,
 		"ac_date": None, "not_home_count": cint(req.not_home_count) + 1})
 	req.save(ignore_permissions=True)
@@ -287,7 +359,7 @@ def cancel(name: str, reason: str | None = None) -> None:
 		frappe.throw(_("Write why the return is cancelled."))
 	req = _lock(name)
 	_require_status(req, *OPEN)
-	engine.release(RR, req.name)
+	_free_time(req, went=False)
 	req.status = CANCELLED
 	req.cancel_reason = reason.strip()
 	req.save(ignore_permissions=True)
@@ -339,7 +411,7 @@ def collect(name: str, lines: list, took_money=0, refund_mode: str | None = None
 
 	if not plan_lines:
 		driver = req.driver
-		engine.release(RR, req.name)
+		_free_time(req, went=True)
 		req.update({"status": NEW, "driver": None, "driver_name": None, "delivery_date": None, "delivery_time": None,
 			"ac_date": None})
 		req.save(ignore_permissions=True)
@@ -348,6 +420,8 @@ def collect(name: str, lines: list, took_money=0, refund_mode: str | None = None
 
 	with _with_full_rights():
 		result = _collect_goods(req, plan_lines, refund_mode if took_money else None)
+	if req.kind == GOODS:
+		_finish_stop(req)
 	req.update({"status": COLLECTED, "collected_on": now_datetime(), "customer_took_money": took_money, **result})
 	if took_money:
 		# The customer's signature stays on the ticket, the Credit Note and the return notes.
@@ -361,6 +435,16 @@ def collect(name: str, lines: list, took_money=0, refund_mode: str | None = None
 		note="; ".join(f"{r.item_code} left: {r.refuse_reason}" for r in left) or None)
 	return {"status": COLLECTED, "refund": flt(req.refund_amount), "refund_mode": req.refund_mode,
 		"credit": flt(result.get("open_credit")), "credit_note": req.credit_note}
+
+
+def _finish_stop(req) -> None:
+	"""The car carries what was taken (items left at the customer give their room back)."""
+	stop = route_engine.planned_stop(RR, req.name)
+	if not stop:
+		return
+	taken = car_units([{"item_code": r.item_code, "qty": r.collected_qty} for r in req.items if flt(r.collected_qty)])
+	route_engine.change_units(stop, taken)
+	route_engine.mark_done(stop)
 
 
 def _collect_goods(req, plan_lines, refund_mode: str | None) -> dict:
@@ -509,7 +593,8 @@ def receive(name: str, scans: dict | None = None) -> str:
 # ---------------------------------------------------------------------------
 
 LIST_FIELDS = ["name", "status", "kind", "customer", "customer_name", "phone", "sales_invoice", "sales_order",
-	"area", "block_no", "road_no", "building_no", "address", "delivery_date", "delivery_time", "ac_date", "ac_units",
+	"area", "block_no", "road_no", "building_no", "address", "latitude", "longitude", "car", "delivery_date",
+	"delivery_time", "ac_date", "ac_units",
 	"driver", "driver_name", "return_value", "max_refund", "reason", "notes", "not_home_count", "credit_note",
 	"return_notes", "refund_entry", "refund_mode", "refund_amount", "customer_took_money", "collected_on",
 	"received_on", "receive_entries", "cancel_reason", "creation", "modified"]

@@ -4,10 +4,11 @@ live in ``customer_support.tickets`` (the ticket) and ``customer_support.flow`` 
 Pages and who opens them (System Manager = the old admin, sees and does everything):
 * Support Tickets (customer service): Support Team. The tickets they opened, in tabs:
   open, ready for return, closed.
-* Technician Issues: TV Driver. His pickup visits (report, then Fetch Item or Resolve).
+* Delivery Schedule (the old Technician Issues page): TV Driver. The pickup visits (report, then Fetch Item or Resolve); the
+  staff of the trip's car press the buttons.
 * Maintenance Issues: Maintenance Technician. Every ticket whose item is with the workshop.
-* Driver Assignment (office): the trips next to the TV orders. Delivery Schedule
-  (Maintenance tab): the return trips. Goods in Transit: the customer items in transit.
+* Car Routes / Delivery Schedule: the trips as stops of the cars. Goods in Transit: the
+  customer items in transit.
 """
 
 from __future__ import annotations
@@ -20,11 +21,12 @@ from frappe.utils import add_days, cint, cstr, getdate, strip_html
 
 from delivery_management.customer_support import flow, repair_bill, spare_parts
 from delivery_management.customer_support import tickets as t
+from delivery_management.routes import cars as car_utils
 
 FIELDS = """name, subject, customer, customer_name, sm_customer_phone, priority, issue_type, status, sm_stage, sm_step,
 	creation, sm_area, sm_block_no, sm_road_no, sm_building_no, sm_address, sm_trip_date, sm_trip_time, sm_driver,
 	sm_item_code, sm_serial_no, sm_sales_invoice, sm_technician, sm_maint_report, sm_cs_user, sm_warranty_expiry,
-	sm_warehouse, sm_repair_result, sm_last_note, sm_not_home_count"""
+	sm_warehouse, sm_repair_result, sm_last_note, sm_not_home_count, sm_car, sm_latitude, sm_longitude"""
 
 
 def _require_role(*roles):
@@ -69,6 +71,7 @@ def _row(r, names) -> dict:
 		"cs_user_name": names.get(r.sm_cs_user), "warranty_expiry": r.sm_warranty_expiry,
 		"under_warranty": t.under_warranty(r), "warehouse": r.sm_warehouse, "take_from": _take_from(r),
 		"last_note": r.sm_last_note, "not_home_count": cint(r.sm_not_home_count),
+		"car": r.sm_car, "latitude": r.sm_latitude, "longitude": r.sm_longitude,
 	}
 
 
@@ -114,8 +117,9 @@ VIEWS = {
 
 
 @frappe.whitelist()
-def get_tickets(view, search=None, tab="open", trip_date=None, limit=20, offset=0, day=None, day_of="trip"):
-	"""The tickets of one page and tab, a page at a time (``limit`` / ``offset``)."""
+def get_tickets(view, search=None, tab="open", trip_date=None, limit=20, offset=0, day=None, day_of="trip", mine=0):
+	"""The tickets of one page and tab, a page at a time (``limit`` / ``offset``). Drivers see every
+	pickup visit; ``mine``: only those of their cars."""
 	if view not in VIEWS:
 		frappe.throw(_("Unknown view {0}").format(view))
 	role, tabs = VIEWS[view]
@@ -128,11 +132,14 @@ def get_tickets(view, search=None, tab="open", trip_date=None, limit=20, offset=
 		if view == "cs":
 			conditions.append("sm_cs_user = %(me)s")
 		elif view == "technician":
-			# Open: his pickup visits. Done: the visits he made.
-			conditions.append("sm_driver = %(me)s" if tab == "open" else "sm_technician = %(me)s")
+			if tab != "open":  # the visits he made
+				conditions.append("sm_technician = %(me)s")
 		elif tab == "closed":
 			conditions.append("sm_maint_report_by is not null")
 		values["me"] = me
+	if view == "technician" and tab == "open" and cint(mine):
+		conditions.append("sm_car in %(my_cars)s")
+		values["my_cars"] = tuple(car_utils.cars_of()) or ("",)
 	if view == "maintenance" and tab != "closed":  # only what is (or is coming) in the workshop
 		conditions.append("(sm_step = %(to_ws)s or sm_warehouse = %(ws)s)")
 		values.update(to_ws=t.STEP_TO_WORKSHOP, ws=flow.get_settings().support_workshop_warehouse or "")
@@ -177,8 +184,9 @@ def get_ticket_detail(name, view=None):
 	step = row["step"]
 	is_cs = view == "cs" and (t.is_admin() or t.has_role(t.ROLE_CS))
 	workshop = view == "maintenance" and (t.is_admin() or t.has_role(t.ROLE_MAINT))
-	driver = bool(ticket.sm_driver) and (ticket.sm_driver == user or t.is_admin())
-	on_visit = view == "technician" and driver
+	driver = bool(ticket.get("sm_car")) and car_utils.can_act(ticket.sm_car, user)
+	# The pickup visit is made from the Delivery Schedule (car staff); "technician" is the old page.
+	on_visit = view in ("technician", "schedule") and driver
 	on_return = view == "schedule" and driver
 	store = view == "store" and flow.is_stock_keeper()
 	row.update({
@@ -195,7 +203,7 @@ def get_ticket_detail(name, view=None):
 			"name": v.name, "visit_on": v.visit_on, "technician": v.technician,
 			"technician_name": names.get(v.technician), "completion_status": v.completion_status,
 			"report": v.report, "maintenance_visit": v.maintenance_visit,
-			"can_edit": view == "technician" and (t.is_admin() or v.technician == user),
+			"can_edit": view in ("technician", "schedule") and (t.is_admin() or v.technician == user),
 		} for v in ticket.sm_tech_visits],
 		"files": frappe.get_all("File", filters={"attached_to_doctype": t.ISSUE, "attached_to_name": ticket.name},
 			fields=["file_name", "file_url", "creation"], order_by="creation desc"),
@@ -205,22 +213,23 @@ def get_ticket_detail(name, view=None):
 			"update_cs_report": False,  # the notes are written with each step
 			"book_pickup": is_cs and step == t.STEP_CS,
 			"book_return": is_cs and step == t.STEP_READY,
+			"move_trip": is_cs and step in (t.STEP_PICKUP, t.STEP_RETURN) and not row["resolved"],
 			"log_visit": on_visit and step == t.STEP_PICKUP,
 			"fetch_item": on_visit and step == t.STEP_PICKUP,
 			"not_home": (on_visit and step == t.STEP_PICKUP) or (on_return and step == t.STEP_OUT),
 			"resolve_note": view in ("cs", "maintenance") and flow.can_resolve(ticket, view),
 			"receive": workshop and step == t.STEP_TO_WORKSHOP,
 			"repair": workshop and step == t.STEP_REPAIR,
-			"send_out": workshop and step == t.STEP_RETURN and bool(ticket.sm_driver) and flow.in_workshop(ticket),
+			"send_out": workshop and step == t.STEP_RETURN and bool(ticket.get("sm_car")) and flow.in_workshop(ticket),
 			"complete": on_return and step == t.STEP_OUT,
 			"collect_repair": on_return and step == t.STEP_OUT and bool(ticket.get("sm_repair_invoice")),
 			"receive_back": store and step == t.STEP_BACK,
-			"store_send": store and step == t.STEP_RETURN and bool(ticket.sm_driver)
+			"store_send": store and step == t.STEP_RETURN and bool(ticket.get("sm_car"))
 				and ticket.sm_warehouse == frappe.db.get_single_value("Delivery Settings", "support_store_warehouse"),
 			"resolve": bool(view) and flow.can_resolve(ticket, view),
 		},
 		"waiting_driver": view in ("technician", "maintenance", "cs") and step in (t.STEP_PICKUP, t.STEP_RETURN)
-			and not ticket.sm_driver,
+			and not ticket.get("sm_car"),
 		"resolve_needs_serial": step in flow.IN_STORE_STEPS and bool(ticket.sm_warehouse) and not ticket.sm_serial_no
 			and bool(ticket.sm_item_code) and flow.has_serial(ticket.sm_item_code),
 		"parts": spare_parts.ticket_parts(ticket, view),
@@ -357,16 +366,10 @@ def update_cs_report(name, report):
 	t.update_cs_report(_ticket(name), report)
 
 
-@frappe.whitelist()
-def get_slot_options(area=None, date=None):
-	"""Delivery slots of one area and day (the same capacity as the POS orders)."""
-	_require_role(t.ROLE_CS)
-	return {"slots": flow.slot_options(area, date) if area and date else []}
-
-
 @frappe.whitelist(methods=["POST"])
-def book_trip(name, area, delivery_date, delivery_time, note=None):
-	flow.book_trip(name, area, delivery_date, delivery_time, note)
+def book_trip(name, car, delivery_date, delivery_time, note=None, latitude=None, longitude=None):
+	"""A suggested time of a car (``api.routes.suggest_for``) for the pickup or the return."""
+	return {"stop": flow.book_trip(name, car, delivery_date, delivery_time, note, latitude, longitude)}
 
 
 # ---------------------------------------------------------------------------
@@ -420,16 +423,16 @@ def upload_file(name, kind, filename, filedata):
 
 
 @frappe.whitelist()
-def get_return_trips(search=None, start_date=None, end_date=None):
-	"""Delivery Schedule, Maintenance tab: the return trips (booked or out). A driver
-	gets only his own."""
+def get_return_trips(search=None, start_date=None, end_date=None, mine=0):
+	"""Delivery Schedule, Maintenance tab: the trips of the cars (pickups, returns booked or out).
+	Everyone sees all; ``mine``: only those of the user's cars."""
 	if not (t.is_office() or t.has_role(t.ROLE_TECH)):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	conditions = ["sm_step in %(steps)s", "sm_driver is not null"]
-	values = {"steps": (t.STEP_RETURN, t.STEP_OUT)}
-	if not t.is_office():
-		conditions.append("sm_driver = %(me)s")
-		values["me"] = frappe.session.user
+	conditions = ["sm_step in %(steps)s", "sm_car is not null"]
+	values = {"steps": (t.STEP_PICKUP, t.STEP_RETURN, t.STEP_OUT)}
+	if cint(mine):
+		conditions.append("sm_car in %(my_cars)s")
+		values["my_cars"] = tuple(car_utils.cars_of()) or ("",)
 	if start_date:
 		conditions.append("sm_trip_date >= %(start)s")
 		values["start"] = getdate(start_date)
@@ -438,6 +441,49 @@ def get_return_trips(search=None, start_date=None, end_date=None):
 		values["end"] = getdate(end_date)
 	_search(conditions, values, search)
 	return {"rows": _rows(conditions, values, "sm_trip_date, sm_trip_time, name")}
+
+
+def schedule_trips(start, end, search=None, cars=None, area=None) -> list[dict]:
+	"""The maintenance visits among the TV / Non AC orders of the Delivery Schedule: the ticket
+	pickups and returns booked on a car, or out. Only for those who may see the trips."""
+	if not (t.is_office() or t.has_role(t.ROLE_TECH)):
+		return []
+	conditions = ["sm_step in %(steps)s", "ifnull(sm_car, '') != ''", "sm_trip_date between %(start)s and %(end)s"]
+	values = {"steps": (t.STEP_PICKUP, t.STEP_RETURN, t.STEP_OUT), "start": getdate(start), "end": getdate(end)}
+	if cars is not None:
+		conditions.append("sm_car in %(cars)s")
+		values["cars"] = tuple(cars) or ("",)
+	_search(conditions, values, search)
+	rows = _rows(conditions, values, "sm_trip_date, sm_trip_time, name")
+	for r in rows:
+		r.update({"kind": "maintenance", "work_date": r.get("trip_date"), "delivery_time": r.get("trip_time"),
+			"visit": "pickup" if r.get("step") == t.STEP_PICKUP else "return",
+			"status": "On the way" if r.get("step") == t.STEP_OUT else None})
+	rows += _done_visits(start, end, search, cars, {r["name"] for r in rows})
+	return [r for r in rows if not area or r.get("area") == area]
+
+
+def _done_visits(start, end, search, cars, skip: set) -> list[dict]:
+	"""Visits already made on these days (their car stop is Done): they stay on the day, as Done
+	(the drivers' history, as the old Technician Issues page had)."""
+	stops = frappe.db.sql("""select reference_name, stop_type, stop_date, start_time, car from `tabCar Stop`
+		where reference_doctype = 'Issue' and state = 'Done' and ifnull(serves_stop, '') = ''
+		and stop_date between %(start)s and %(end)s""", {"start": getdate(start), "end": getdate(end)}, as_dict=True)
+	stops = [s for s in stops if s.reference_name not in skip and (cars is None or s.car in cars)]
+	if not stops:
+		return []
+	conditions, values = ["name in %(names)s"], {"names": tuple({s.reference_name for s in stops})}
+	_search(conditions, values, search)
+	by_name = {r["name"]: r for r in _rows(conditions, values, "name")}
+	out = []
+	for s in stops:
+		r = by_name.get(s.reference_name)
+		if not r:
+			continue
+		hhmm = str(s.start_time)[:5] if len(str(s.start_time).split(":")[0]) == 2 else "0" + str(s.start_time)[:4]
+		out.append({**r, "kind": "maintenance", "work_date": s.stop_date, "delivery_time": hhmm, "car": s.car,
+			"visit": "pickup" if s.stop_type == "Pickup" else "return", "status": "Done"})
+	return out
 
 
 # ---------------------------------------------------------------------------
@@ -461,20 +507,8 @@ def send_out(name, serial_no=None):
 
 
 # ---------------------------------------------------------------------------
-# Delivery office: Driver Assignment and Goods in Transit
+# Delivery office: Goods in Transit
 # ---------------------------------------------------------------------------
-
-
-@frappe.whitelist()
-def get_driver_options(name):
-	if not t.is_office():
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-	return flow.driver_options(name)
-
-
-@frappe.whitelist(methods=["POST"])
-def assign_driver(name, driver=None):
-	flow.assign_driver(name, driver or None)
 
 
 @frappe.whitelist()
@@ -498,10 +532,10 @@ def _require_stock_keeper():
 @frappe.whitelist()
 def get_store_items(search=None):
 	"""Stock Keeper page, Support tab: ``back`` = items the driver brings back to scan into the
-	main store; ``send`` = items in the main store whose return driver is assigned."""
+	main store; ``send`` = items in the main store whose return trip is booked."""
 	_require_stock_keeper()
 	back, bv = ["sm_step = %(back)s"], {"back": t.STEP_BACK}
-	send, sv = ["sm_step = %(ret)s", "sm_driver is not null", "sm_warehouse = %(main)s"], \
+	send, sv = ["sm_step = %(ret)s", "sm_car is not null", "sm_warehouse = %(main)s"], \
 {"ret": t.STEP_RETURN, "main": frappe.db.get_single_value("Delivery Settings", "support_store_warehouse") or ""}
 	_search(back, bv, search)
 	_search(send, sv, search)

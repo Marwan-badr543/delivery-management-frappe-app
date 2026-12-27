@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import frappe
+from frappe import _
 from frappe.utils import cint, flt
 
 from delivery_management.slots.settings import get_settings
@@ -91,6 +92,26 @@ def classify_items(item_codes) -> dict[str, str]:
 		)
 		kinds[r.name] = KIND_ACCESSORY if excluded else KIND_AC
 	return kinds
+
+
+def get_tv_item_codes(item_codes) -> set[str]:
+	"""The subset of ``item_codes`` that are TVs: a TV Item, or an item in a TV Item Group (sub-groups
+	included) that is not an Excluded Item (Delivery Settings, next to the AC Item Groups)."""
+	settings = get_settings()
+	codes = {c for c in item_codes if c}
+	listed = codes & set(settings.tv_items)
+	rest = codes - listed - set(settings.tv_excluded_items)
+	roots = [r for r in (_group_range(g) for g in settings.tv_item_groups) if r]
+	if not rest or not roots:
+		return listed
+	rows = frappe.db.sql(
+		"""select i.name, g.lft, g.rgt
+		from `tabItem` i join `tabItem Group` g on g.name = i.item_group
+		where i.name in %(codes)s""",
+		{"codes": tuple(rest)},
+		as_dict=True,
+	)
+	return listed | {r.name for r in rows if any(r.lft >= lft and r.rgt <= rgt for lft, rgt in roots)}
 
 
 def get_ac_item_codes(item_codes) -> set[str]:
@@ -235,3 +256,74 @@ def unit_counts_many(groups: list) -> list[tuple[int, float]]:
 		ac_units = cint(round(ac))
 		out.append((ac_units, flt(other + (0 if ac_units else accessories))))
 	return out
+
+
+# ---------------------------------------------------------------------------
+# Car routes: space in the car and minutes at the customer
+# ---------------------------------------------------------------------------
+
+
+def car_units(items) -> int:
+	"""Units the lines take in a car: AC units + TVs (Delivery Settings lists). Nothing else
+	takes space. Bundles count by their components."""
+	return car_units_many([items])[0]
+
+
+def car_units_many(groups: list) -> list[int]:
+	groups = [[(it.get("item_code"), stock_qty(it)) for it in g if it.get("item_code")] for g in groups]
+	components = bundle_components([code for g in groups for code, _qty in g])
+	groups = [_expand(g, components) for g in groups]
+	per_item = item_car_units(list({code for g in groups for code, _qty in g}))
+	return [cint(round(sum(qty * per_item.get(code, 0) for code, qty in g))) for g in groups]
+
+
+def item_car_units(item_codes) -> dict[str, int]:
+	"""Units one of each item takes in a car: its Item Group's Car Capacity, or (empty there) the
+	nearest parent group's. No number on the way up = 0."""
+	codes = tuple({c for c in item_codes if c})
+	if not codes:
+		return {}
+	rows = frappe.db.sql(
+		"""select i.name, (
+			select p.dm_car_units from `tabItem Group` p
+			where p.lft <= g.lft and p.rgt >= g.rgt and ifnull(p.dm_car_units, '') != ''
+			order by p.lft desc limit 1) as units
+		from `tabItem` i join `tabItem Group` g on g.name = i.item_group
+		where i.name in %(codes)s""",
+		{"codes": codes},
+		as_dict=True,
+	)
+	return {r.name: max(cint(r.units), 0) for r in rows}
+
+
+def validate_item_group(doc, method=None):
+	"""Car Capacity: empty (as the parent group) or a whole number, 0 or more."""
+	value = (doc.get("dm_car_units") or "").strip()
+	if value and not (value.isdigit()):
+		frappe.throw(_("Car Capacity must be a whole number (0 or more), or empty to use the parent group's."))
+	doc.dm_car_units = value
+
+
+def install_minutes(items) -> int:
+	"""Minutes at the customer for these lines (as the old website): each stock item's Table
+	Install Minutes, but Wall Install Minutes for as many TVs as the lines have Wall Installation
+	Items (Delivery Settings). 0 = no item has minutes (the caller uses the default)."""
+	settings = get_settings()
+	lines = expand_bundles([(it.get("item_code"), stock_qty(it)) for it in items if it.get("item_code")])
+	codes = list({code for code, _qty in lines})
+	if not codes:
+		return 0
+	wall_items = set(settings.wall_installation_items)
+	walls = sum(qty for code, qty in lines if code in wall_items)
+	tvs = get_tv_item_codes(codes)
+	times = {r.name: r for r in frappe.get_all("Item", filters={"name": ["in", codes], "is_stock_item": 1},
+		fields=["name", "dm_table_minutes", "dm_wall_minutes"])}
+	total = 0.0
+	for code, qty in lines:
+		row = times.get(code)
+		if not row:
+			continue
+		wall = min(walls, qty) if code in tvs else 0
+		walls -= wall
+		total += wall * cint(row.dm_wall_minutes) + (qty - wall) * cint(row.dm_table_minutes)
+	return cint(round(total))

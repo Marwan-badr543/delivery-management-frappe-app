@@ -1,5 +1,12 @@
 # Delivery Management: what was built and how it works
 
+> **Update (car routes):** TV / non-AC orders, every support ticket trip and goods returns
+> no longer use time slots. They are stops on a car's route for the day, suggested from
+> the customer's pin on the map (`delivery_management/routes/`, page **Car Routes**). The
+> Delivery Slot Counter, Delivery Disabled Slot and Delivery Work Hour doctypes are gone;
+> the slot engine below now books **AC days only** (page **AC Days**). The sections about
+> delivery slots are kept as history.
+
 App: `apps/delivery_management` (**Frappe v16 / ERPNext v16**, bench `~/frappe/frappe-bench-16`, site `erp16.localhost`), plus changes to `apps/posawesome` ([POS-Awesome-V15](https://github.com/defendicon/POS-Awesome-V15), branch `develop`).
 
 > **Ported from v14 (2026-10-08).** The business logic is the same as the v14 build; section *0.1 What changed for v16* lists every difference.

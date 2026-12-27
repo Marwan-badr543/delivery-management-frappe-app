@@ -77,6 +77,7 @@ class TVAccountsTestCase(DeliveryTestCase):
 	def setUp(self):
 		super().setUp()
 		self.w = PosWorld()
+		self.use_cars(self.w.main, self.w.branch)  # an order's TV goes by car
 		item_group("_DM TV Group", is_group=1)
 		item_group("_DM Smart TV", parent="_DM TV Group")
 		self.smart_tv = item("_DM Smart TV 55", "_DM Smart TV")
@@ -87,10 +88,15 @@ class TVAccountsTestCase(DeliveryTestCase):
 		settings.set("tv_excluded_items", [{"item_code": self.remote}])
 		settings.update({"tv_account_host": "accounts.invalid", "tv_account_member_id": 1410})
 		settings.save()
-		self.accounts = FakeAccountsDB([(1410, "ERP-9198", "x"), (999, "ERP-50000", "x")])
-		patcher = patch.object(tv_accounts.AccountsDB, "connect", lambda _db: self.accounts.connect())
+		# The fake lives on this base class: every class sharing the world sees the same one.
+		patcher = patch.object(tv_accounts.AccountsDB, "connect", lambda _db: TVAccountsTestCase.accounts_db.connect())
 		patcher.start()
 		self.addCleanup(patcher.stop)
+
+	def each_test(self):
+		super().each_test()
+		# The accounts database is outside ours: a fresh one for every test.
+		self.accounts = TVAccountsTestCase.accounts_db = FakeAccountsDB([(1410, "ERP-9198", "x"), (999, "ERP-50000", "x")])
 
 	def sale(self, lines, mobile="36001122"):
 		invoice = self.w.draft_invoice(lines)
@@ -129,7 +135,7 @@ class TestTVAccountsOnPosSale(TVAccountsTestCase):
 		invoice = self.sale([(self.w.tv, 1, 100)])
 		invoice["posa_notes"] = "Call before coming"
 		result = service.submit_pos_order(invoice, DATA, {"block_no": "1", "road_no": "2", "building_no": "3",
-			"area": self.make_area(), "delivery_date": "2031-03-04", "delivery_time": "10:00"})
+			"area": self.make_area(), **self.car_time("2031-03-04")})
 
 		expected = "Call before coming\nUsername (1): ERP-9199\nPassword (1): 36001122"
 		self.assertEqual(frappe.db.get_value("Sales Order", result["sales_order"], "posa_notes"), expected)
@@ -195,7 +201,7 @@ class TestTVAccountsOnReturn(TVAccountsTestCase):
 		invoice = self.sale([(self.w.tv, 1, 100)])
 		invoice["posa_notes"] = "Call before coming"
 		result = service.submit_pos_order(invoice, DATA, {"block_no": "1", "road_no": "2", "building_no": "3",
-			"area": self.make_area(), "delivery_date": "2031-03-04", "delivery_time": "10:00"})
+			"area": self.make_area(), **self.car_time("2031-03-04")})
 		self.give_back(result["name"], cancelled=1)
 		frappe.db.after_commit.run()
 		self.assertNotIn("ERP-9199", [r[1] for r in self.accounts.rows])

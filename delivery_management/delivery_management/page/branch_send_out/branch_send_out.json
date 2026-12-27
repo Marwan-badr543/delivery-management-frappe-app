@@ -1,0 +1,39 @@
+{
+ "content": null,
+ "creation": "2026-12-26 15:20:48.737029",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "arrow-up-right",
+ "idx": 0,
+ "modified": "2026-12-26 15:20:48.737029",
+ "modified_by": "Administrator",
+ "module": "Delivery Management",
+ "name": "branch-send-out",
+ "owner": "Administrator",
+ "page_name": "branch-send-out",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Delivery Manager"
+  },
+  {
+   "role": "Sales User"
+  },
+  {
+   "role": "Sales Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Stock User"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Branch Send Out"
+}

@@ -1,15 +1,14 @@
 """Cart classification, stock/serial allocation and the full POS Invoice/Order flows."""
 
-import datetime
-
 import frappe
-from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos
 from frappe.utils import add_days, flt, getdate, nowdate
 
 from delivery_management.orders import address as address_utils
 from delivery_management.orders import service
 from delivery_management.orders.stock import get_sellable_qty
+from delivery_management.routes import engine as route_engine
+from delivery_management.routes import orders as route_orders
 from delivery_management.slots import SlotUnavailableError, get_reservations, profile_cart
 from delivery_management.slots import engine
 from delivery_management.tests.fixtures import PosWorld, deliver_note
@@ -40,15 +39,27 @@ def reserved_serials(sales_order, item_code):
 
 
 class OrdersTestCase(DeliveryTestCase):
+	CARS = 1  # cars of the test (RouteWorld)
+
 	def setUp(self):
 		super().setUp()
 		self.w = PosWorld()
 		# Far ahead, so bookings already on the dev site never share a day with the tests.
 		self.slot_date = getdate(add_days(nowdate(), 200))
-		self.area = self.make_area("_DM Area", cars=2, hours=("10:00", "16:00"))
+		self.area = self.make_area("_DM Area")
+		# TV goods go by car: the stop is held by the order's Non AC Delivery Note.
+		self.settings(auto_create_delivery_note=1, auto_delivery_note_company=None)
+		self.use_cars(self.w.main, self.w.branch, cars=self.CARS)
 		self.delivery = {"area": self.area, "block_no": "305", "road_no": "512", "building_no": "1102",
-			"delivery_date": str(self.slot_date), "delivery_time": "10:00",
-			"ac_date": str(add_days(self.slot_date, 1))}
+			**self.car_time(self.slot_date, "10:00"), "ac_date": str(add_days(self.slot_date, 1))}
+
+	def stop_of(self, sales_order):
+		"""The planned car stop of the order's Non AC note (None: no stop)."""
+		note = route_orders.non_ac_note(sales_order)
+		return route_engine.planned_stop("Delivery Note", note) if note else None
+
+	def planned_stops(self):
+		return frappe.db.count("Car Stop", {"car": self.routes.car, "stop_date": self.slot_date, "state": "Planned", "stop_type": ["!=", "Depot"]})
 
 
 class TestCartProfile(OrdersTestCase):
@@ -174,18 +185,21 @@ class TestOrderFlow(OrdersTestCase):
 			self.assertEqual((row.sales_order, row.warehouse), (so.name, self.w.main))
 		self.assertEqual(frappe.db.get_value("Sales Order", so.name, "per_billed"), 100)
 
-		# Capacity: one delivery slot and 2 AC units, both owned by the Sales Order.
+		# Capacity: 2 AC units on the order's AC day; the TV is a stop of the car on its note.
 		booked = {r.slot_type: r for r in get_reservations("Sales Order", so.name)}
-		self.assertEqual(booked["AC"].qty, 2)
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
+		self.assertEqual((set(booked), booked["AC"].qty), ({"AC"}, 2))
 		self.assertEqual(self.ac_reserved(add_days(self.slot_date, 1)), 2)
+		stop = frappe.db.get_value("Car Stop", self.stop_of(so.name), ["car", "stop_date", "units", "state"], as_dict=True)
+		self.assertEqual((stop.car, str(stop.stop_date), stop.units, stop.state),
+			(self.routes.car, str(self.slot_date), 1, "Planned"))
+		note = frappe.db.get_value("Delivery Note", route_orders.non_ac_note(so.name), ["dm_car", "dm_driver"], as_dict=True)
+		self.assertEqual((note.dm_car, note.dm_driver), (self.routes.car, self.routes.driver))
 
 		# Address saved on the customer.
 		self.assertEqual(frappe.db.get_value("Address", so.customer_address, "dm_road_no"), "512")
 
 
 	def test_mixed_order_gets_one_delivery_note_per_type(self):
-		self.settings(auto_create_delivery_note=1, auto_delivery_note_company=None)
 		result = self.place([(self.w.ac, 2, 300), (self.w.tv, 1, 100), (self.w.pipe, 3, 2)])
 		names = frappe.get_all("Delivery Note Item", filters={"against_sales_order": result["sales_order"]},
 			pluck="parent", distinct=True)
@@ -205,50 +219,50 @@ class TestOrderFlow(OrdersTestCase):
 		so = frappe.get_doc("Sales Order", result["sales_order"])
 		self.assertEqual(sorted(i.so_detail for n in notes.values() for i in n.items), sorted(i.name for i in so.items))
 
-	def test_delivery_note_moves_its_own_booking(self):
+	def test_moving_the_tv_time_keeps_the_ac_day(self):
 		from delivery_management.api import admin
-		from delivery_management.slots.timeutils import to_time_str
 
-		self.settings(auto_create_delivery_note=1, auto_delivery_note_company=None)
 		result = self.place([(self.w.ac, 2, 300), (self.w.tv, 1, 100), (self.w.pipe, 3, 2)])
 		names = frappe.get_all("Delivery Note Item", filters={"against_sales_order": result["sales_order"]},
 			pluck="parent", distinct=True)
 		notes = {frappe.db.get_value("Delivery Note", n, "dm_delivery_type"): n for n in names}
 		ac = admin.get_delivery_note_booking(notes["AC"])
-		booking = admin.get_delivery_note_booking(notes["Non AC"])
 		self.assertEqual((ac["slot_type"], ac["date"]), ("AC", str(add_days(self.slot_date, 1))))
-		self.assertEqual((booking["slot_type"], booking["area"], booking["date"], booking["time"]),
-			("Delivery", self.area, str(self.slot_date), "10:00"))
-		self.assertIn(self.area, admin.get_areas())
+		self.assertRaises(frappe.ValidationError, admin.get_delivery_note_booking, notes["Non AC"])
 
-		new_time = next(s["time"] for s in engine.get_delivery_slots(self.area, self.slot_date)
-			if s["available"] and s["time"] != "10:00")
-		admin.move_reservation(booking["reservation"], area=self.area, date=self.slot_date, time=new_time)
-		self.assertEqual(to_time_str(frappe.db.get_value("Delivery Note", notes["Non AC"], "dm_delivery_time"))[:5],
-			new_time)
-		# A delivered note keeps the schedule it was delivered on.
-		frappe.db.set_value("Delivery Note", notes["Non AC"], "dm_delivery_status", "Delivered")
-		moved = admin.get_delivery_note_booking(notes["Non AC"])
-		admin.move_reservation(moved["reservation"], area=self.area, date=self.slot_date, time="10:00")
-		self.assertEqual(to_time_str(frappe.db.get_value("Delivery Note", notes["Non AC"], "dm_delivery_time"))[:5],
-			new_time)
+		old = self.stop_of(result["sales_order"])
+		route_orders.book_note(notes["Non AC"], self.routes.car, self.slot_date, "15:00")
+		new = self.stop_of(result["sales_order"])
+		self.assertNotEqual(new, old)
+		self.assertFalse(frappe.db.exists("Car Stop", old))  # a released stop goes (no history)
+		self.assertEqual(str(frappe.db.get_value("Delivery Note", notes["Non AC"], "dm_delivery_time"))[:5], "15:00")
+		# Moving the AC day leaves the TV note's car time alone.
+		admin.move_reservation(ac["reservation"], ac_date=str(add_days(self.slot_date, 2)))
+		tv = frappe.db.get_value("Delivery Note", notes["Non AC"], ["dm_delivery_date", "dm_delivery_time", "dm_stop"],
+			as_dict=True)
+		self.assertEqual((str(tv.dm_delivery_date), str(tv.dm_delivery_time)[:5], tv.dm_stop), (str(self.slot_date), "15:00", new))
+		self.assertEqual(str(frappe.db.get_value("Delivery Note", notes["AC"], "dm_ac_installation_date")),
+			str(add_days(self.slot_date, 2)))
 
 	def test_ac_only_order_needs_no_delivery_slot(self):
 		result = self.place([(self.w.ac, 1, 300), (self.w.pipe, 2, 2)], {**self.delivery, "delivery_date": None,
 			"delivery_time": None})
 		booked = get_reservations("Sales Order", result["sales_order"])
 		self.assertEqual([r.slot_type for r in booked], ["AC"])
+		self.assertIsNone(self.stop_of(result["sales_order"]))
 
 	def test_non_ac_only_order_needs_no_ac_day(self):
 		result = self.place([(self.w.tv, 1, 100)], {**self.delivery, "ac_date": None})
-		booked = get_reservations("Sales Order", result["sales_order"])
-		self.assertEqual([r.slot_type for r in booked], ["Delivery"])
+		self.assertEqual(get_reservations("Sales Order", result["sales_order"]), [])
+		self.assertTrue(self.stop_of(result["sales_order"]))
 
 	def test_missing_schedule_rejected(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.place([(self.w.ac, 1, 300)], {**self.delivery, "ac_date": None})
 		with self.assertRaises(frappe.ValidationError):
 			self.place([(self.w.tv, 1, 100)], {**self.delivery, "delivery_time": None})
+		with self.assertRaises(frappe.ValidationError):  # no pin on the map
+			self.place([(self.w.tv, 1, 100)], {**self.delivery, "latitude": None})
 
 	def test_missing_address_rejected(self):
 		with self.assertRaises(frappe.ValidationError):
@@ -266,20 +280,21 @@ class TestOrderFlow(OrdersTestCase):
 
 	def test_orders_reserve_their_own_quantity(self):
 		first = self.place([(self.w.ac, 1, 300)])
-		second = self.place([(self.w.ac, 1, 300)], {**self.delivery, "delivery_time": "16:00"})
+		second = self.place([(self.w.ac, 1, 300)], {**self.delivery, "ac_date": str(add_days(self.slot_date, 2))})
 		self.assertEqual((reserved_qty(first["sales_order"], self.w.ac), reserved_qty(second["sales_order"], self.w.ac)),
 			(1, 1))
 		# Main store has 4 ACs; 2 are reserved now.
 		self.assertEqual(get_sellable_qty([self.w.ac], self.w.main)[self.w.ac], 2)
 
-	def test_full_slot_leaves_nothing_behind(self):
-		self.make_area("_DM Area", cars=0, hours=("10:00",))
+	def test_taken_time_leaves_nothing_behind(self):
+		first = self.place([(self.w.tv, 1, 100)], {**self.delivery, "ac_date": None})
 		frappe.db.savepoint("before_order")
-		with self.assertRaises(SlotUnavailableError):
-			self.place([(self.w.tv, 1, 100)])
+		with self.assertRaises(route_engine.TimeUnavailable):  # the same car at the same time
+			self.place([(self.w.tv, 1, 100)], {**self.delivery, "ac_date": None})
 		frappe.db.rollback(save_point="before_order")
-		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.w.customer, "docstatus": 1}), 0)
-		self.assertEqual(frappe.db.count(engine.LEDGER, {"customer": self.w.customer}), 0)
+		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.w.customer, "docstatus": 1}), 1)
+		self.assertEqual(self.planned_stops(), 1)
+		self.assertTrue(self.stop_of(first["sales_order"]))
 
 	def test_discount_and_tax_do_not_break_billing(self):
 		result = self.place([(self.w.tv, 2, 100)], discount=10)
@@ -289,7 +304,6 @@ class TestOrderFlow(OrdersTestCase):
 		self.assertEqual(so.per_billed, 100)
 
 	def test_fixed_discount_is_shared_between_split_notes(self):
-		self.settings(auto_create_delivery_note=1, auto_delivery_note_company=None)
 		invoice = self.w.draft_invoice([(self.w.ac, 1, 300), (self.w.tv, 1, 100)])
 		invoice.update(additional_discount_percentage=0, discount_amount=40)
 		result = service.submit_pos_order(invoice, dict(DATA), self.delivery, unpaid=True)
@@ -309,7 +323,7 @@ class TestOrderFlow(OrdersTestCase):
 		frappe.get_doc("Sales Order", so_name).cancel()
 
 		self.assertEqual(get_reservations("Sales Order", so_name), [])
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 0)
+		self.assertEqual(self.planned_stops(), 0)
 		self.assertEqual(self.ac_reserved(add_days(self.slot_date, 1)), 0)
 		self.assertEqual(reserved_qty(so_name, self.w.ac), 0)
 
@@ -330,7 +344,7 @@ class TestOrderFlow(OrdersTestCase):
 
 		self.assertEqual(frappe.db.get_value("Sales Order", so_name, "docstatus"), 2)
 		self.assertEqual(get_reservations("Sales Order", so_name), [])
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 0)
+		self.assertEqual(self.planned_stops(), 0)
 		self.assertEqual(self.ac_reserved(add_days(self.slot_date, 1)), 0)
 
 	def test_background_submission_profile_still_submits_now(self):
@@ -378,21 +392,6 @@ class TestOrderFlow(OrdersTestCase):
 		self.assertRaises(frappe.ValidationError, service.submit_pos_order, invoice, DATA, self.delivery)
 
 
-class TestWorkHourGuard(OrdersTestCase):
-	def test_cannot_remove_slot_with_future_bookings(self):
-		result = self.place_tv()
-		wh = frappe.get_doc("Delivery Work Hour", {"area": self.area, "hour": "10:00:00"})
-		weekday = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")[self.slot_date.weekday()]
-		wh.set(weekday, 0)
-		self.assertRaises(frappe.ValidationError, wh.save)
-		self.assertRaises(frappe.ValidationError, frappe.delete_doc, "Delivery Work Hour", wh.name)
-		self.assertTrue(result)
-
-	def place_tv(self):
-		invoice = self.w.draft_invoice([(self.w.tv, 1, 100)])
-		return service.submit_pos_order(invoice, DATA, {**self.delivery, "ac_date": None})
-
-
 class TestUnpaidOrder(OrdersTestCase):
 	"""POS "Save/New" on an Order: the order is placed and its invoice submitted unpaid."""
 
@@ -407,7 +406,8 @@ class TestUnpaidOrder(OrdersTestCase):
 			(1, 0, 0, None, []))
 		self.assertEqual((si.status, si.outstanding_amount), ("Unpaid", si.rounded_total or si.grand_total))
 		self.assertEqual({r.sales_order for r in si.items}, {so.name})
-		self.assertEqual({r.slot_type for r in get_reservations("Sales Order", so.name)}, {"AC", "Delivery"})
+		self.assertEqual({r.slot_type for r in get_reservations("Sales Order", so.name)}, {"AC"})
+		self.assertTrue(self.stop_of(so.name))
 		# The customer owes it: receivable debited, no stock moved by the invoice.
 		owed = frappe.db.sql("""select sum(debit - credit) from `tabGL Entry` where voucher_no = %s
 			and party = %s and is_cancelled = 0""", (si.name, si.customer))[0][0]
@@ -428,6 +428,8 @@ class TestQuietOrderMessages(OrdersTestCase):
 
 	def test_order_submit_leaves_no_popup(self):
 		frappe.local.message_log = []
+		# Frappe caches the script list outside the database: forget it once the script is rolled back.
+		self.addCleanup(frappe.client_cache.delete_value, "server_script_map")
 		frappe.get_doc({"doctype": "Server Script", "name": "_dm_test_popup", "script_type": "DocType Event",
 			"reference_doctype": "Sales Order", "doctype_event": "After Submit",
 			"script": "frappe.msgprint('Delivery Note has been created')"}).insert()
@@ -449,8 +451,7 @@ class TestRetriedSubmit(OrdersTestCase):
 
 		self.assertEqual((again["name"], again["sales_order"]), (first["name"], first["sales_order"]))
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.w.customer, "docstatus": 1}), 1)
-		self.assertEqual(len(get_reservations("Sales Order", first["sales_order"])), 1)
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
+		self.assertEqual(self.planned_stops(), 1)
 
 	def test_already_done_answer_drops_the_second_order(self):
 		"""Both requests passed our check at once; POS Awesome answers the second "already done"."""
@@ -458,14 +459,17 @@ class TestRetriedSubmit(OrdersTestCase):
 
 		invoice = self.w.draft_invoice([(self.w.tv, 1, 100)])
 		invoice["posa_client_request_id"] = frappe.generate_hash()
+		# At once: the second request measured the car before the first one booked it.
+		early = route_orders.prepare_pos(invoice["items"], self.delivery)
 		first = service.submit_pos_order(dict(invoice), dict(DATA), self.delivery)
 		replay = {"name": first["name"], "docstatus": 1, "status": 1, "doctype": "Sales Invoice", "replayed": True}
-		with patch.object(service, "_submit_with_posawesome", return_value=replay):
+		with patch.object(service, "_submit_with_posawesome", return_value=replay), \
+				patch.object(route_orders, "prepare_pos", return_value=early):
 			again = service.submit_pos_order(dict(invoice), dict(DATA), self.delivery)
 
 		self.assertEqual((again["name"], again["sales_order"]), (first["name"], first["sales_order"]))
 		self.assertEqual(frappe.db.count("Sales Order", {"customer": self.w.customer, "docstatus": 1}), 1)
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
+		self.assertEqual(self.planned_stops(), 1)
 
 
 class TestSalesOrderSchedule(OrdersTestCase):
@@ -481,39 +485,17 @@ class TestSalesOrderSchedule(OrdersTestCase):
 		})
 		return so.insert()
 
-	def slot(self, time="10:00"):
-		return {"dm_delivery_area": self.area, "dm_delivery_date": self.slot_date, "dm_delivery_time": time}
-
 	def test_no_schedule_books_nothing(self):
 		so = self.make_so()
 		so.submit()
 		self.assertEqual(get_reservations("Sales Order", so.name), [])
 
-	def test_submit_books_slot_and_cancel_releases(self):
-		so = self.make_so(**self.slot())
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), None)  # nothing held while draft
+	def test_tv_order_from_the_desk_needs_a_time(self):
+		"""A TV order made in the Desk books no car time: its note shows in Car Routes > Needs a time."""
+		so = self.make_so(dm_delivery_area=self.area, dm_delivery_date=self.slot_date)
 		so.submit()
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
-		so.cancel()
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 0)
-
-	def test_taken_slot_cannot_be_chosen(self):
-		self.make_area("_DM Area", cars=1, hours=("10:00", "16:00"))
-		self.make_so(**self.slot()).submit()
-		with self.assertRaises(SlotUnavailableError):
-			self.make_so(**self.slot())
-		self.make_so(**self.slot("16:00"))  # a free slot is fine
-
-	def test_not_a_working_hour_is_refused(self):
-		with self.assertRaises(SlotUnavailableError):
-			self.make_so(**self.slot("13:00"))
-
-	def test_half_filled_schedule_is_refused(self):
-		with self.assertRaises(frappe.ValidationError):
-			self.make_so(dm_delivery_date=self.slot_date)
-		with self.assertRaises(frappe.ValidationError):
-			self.make_so(dm_delivery_date=self.slot_date, dm_delivery_time="10:00")
-		self.make_so(dm_delivery_area=self.area)  # the area alone is just the address
+		self.assertEqual(get_reservations("Sales Order", so.name), [])
+		self.assertEqual(self.planned_stops(), 0)
 
 	def test_ac_day_booked_with_units_from_items(self):
 		ac_date = add_days(self.slot_date, 1)
@@ -531,27 +513,17 @@ class TestSalesOrderSchedule(OrdersTestCase):
 		with self.assertRaises(SlotUnavailableError):
 			self.make_so(item=self.w.ac, qty=2, dm_ac_installation_date=add_days(self.slot_date, 1))
 
-	def test_slot_taken_between_save_and_submit(self):
-		self.make_area("_DM Area", cars=1, hours=("10:00",))
-		first, second = self.make_so(**self.slot()), self.make_so(**self.slot())
-		first.submit()
-		with self.assertRaises(SlotUnavailableError):
-			second.submit()
-
 	def test_block_road_building_digits_only(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.make_so(dm_block_no="12a")
 		so = self.make_so(dm_block_no="12", dm_road_no="٥", dm_building_no="٩٠٠")  # Arabic digits
 		self.assertEqual((so.dm_block_no, so.dm_road_no, so.dm_building_no), ("12", "5", "900"))
 
-	def test_schedule_options_list_only_free_slots(self):
+	def test_schedule_options_list_free_ac_days(self):
 		from delivery_management.orders.sales_order import get_schedule_options
 
-		self.make_area("_DM Area", cars=1, hours=("10:00", "16:00"))
-		self.make_so(**self.slot()).submit()
 		options = get_schedule_options(self.area, str(self.slot_date), [{"item_code": self.w.ac, "qty": 1}])
-		self.assertEqual([s["time"] for s in options["slots"]], ["16:00"])
-		self.assertEqual(options["ac_units"], 1)
+		self.assertEqual((options["slots"], options["ac_units"]), ([], 1))
 		self.assertTrue(all(d["available"] for d in options["ac_days"]))
 
 
@@ -644,11 +616,9 @@ class TestProductBundle(OrdersTestCase):
 
 	def test_bundle_order_is_delivered_by_its_components(self):
 		so = self.bundle_order()
-		# The components need a delivery car.
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
-
-		dn = make_delivery_note(so)
-		dn.insert()
+		# The components need a delivery car: the order's note holds the stop.
+		self.assertTrue(self.stop_of(so))
+		dn = frappe.get_doc("Delivery Note", route_orders.non_ac_note(so))
 		self.assertEqual(dn.dm_delivery_type, "Non AC")
 		deliver_note(dn.name, {self.w.tv: ["_DMTV-M-3"]})
 		self.assertEqual(frappe.db.get_value("Serial No", "_DMTV-M-3", "warehouse"), None)
@@ -667,8 +637,7 @@ class TestProductBundle(OrdersTestCase):
 
 	def test_delivery_note_delivers_the_scanned_serial(self):
 		so = self.bundle_order()
-		dn = make_delivery_note(so)
-		dn.insert()
+		dn = frappe.get_doc("Delivery Note", route_orders.non_ac_note(so))
 		reserved = frappe.db.get_value("Bin", {"item_code": self.w.tv, "warehouse": self.w.main}, "reserved_stock")
 		deliver_note(dn.name, {self.w.tv: ["_DMTV-M-2"]})
 		self.assertEqual(frappe.db.get_value("Serial No", "_DMTV-M-2", "warehouse"), None)
@@ -757,9 +726,7 @@ class TestScannedOnDelivery(OrdersTestCase):
 		return service.submit_pos_order(invoice, DATA, {**self.delivery, "ac_date": None})["sales_order"]
 
 	def note(self, so):
-		dn = make_delivery_note(so)
-		dn.insert()
-		return dn
+		return frappe.get_doc("Delivery Note", route_orders.non_ac_note(so))
 
 	def test_order_reserves_no_serial_even_when_sent(self):
 		so = self.order([(self.w.tv, 1, 100)], serials={0: ["_DMTV-M-3"]})
@@ -790,17 +757,12 @@ class TestScannedOnDelivery(OrdersTestCase):
 class TestDriverPayment(OrdersTestCase):
 	def test_driver_collects_payment_on_delivery(self):
 		from delivery_management.api import drivers as api
-		from delivery_management.drivers import assignment as asg
 
 		invoice = self.w.draft_invoice([(self.w.tv, 1, 100)])
 		result = service.submit_pos_order(invoice, dict(DATA), {**self.delivery, "ac_date": None}, unpaid=True)
-		dn = make_delivery_note(result["sales_order"])
-		dn.insert()
-		driver = "_dm.pay.driver@example.com"
-		if not frappe.db.exists("User", driver):
-			frappe.get_doc({"doctype": "User", "email": driver, "first_name": "Pay", "send_welcome_email": 0}).insert()
-		frappe.get_doc("User", driver).add_roles(asg.ROLE_TV)
-		asg.assign(dn.name, driver)
+		dn = frappe.get_doc("Delivery Note", route_orders.non_ac_note(result["sales_order"]))
+		driver = self.routes.driver  # the car's main driver holds the money
+		self.assertEqual(dn.dm_driver, driver)
 		mop = api.modes_of_payment(dn.company)[0]
 
 		frappe.set_user(driver)

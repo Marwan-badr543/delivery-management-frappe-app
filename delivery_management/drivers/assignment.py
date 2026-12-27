@@ -66,12 +66,6 @@ def is_driver(user: str | None = None) -> bool:
 	return bool(set(DRIVER_ROLES) & set(frappe.get_roles(user or frappe.session.user)))
 
 
-def conflict_window_hours(user: str | None = None) -> float:
-	"""Delivery Settings: TV Driver Gap (System Manager / everyone else)."""
-	settings = get_settings()
-	return settings.tv_driver_gap_hours_manager if is_admin(user) else settings.tv_driver_gap_hours
-
-
 def drivers_for(order_type: str) -> list[dict]:
 	"""Enabled users with the role that serves ``order_type``, by full name."""
 	role = ROLE_FOR_TYPE.get(order_type)
@@ -115,38 +109,9 @@ def schedule_of(dn) -> tuple[datetime.date | None, datetime.time | None, str | N
 	return (getdate(day) if day else None), (get_time(time) if time else None), dn.get("dm_delivery_area")
 
 
-def _minutes(t: datetime.time) -> int:
-	return t.hour * 60 + t.minute
-
-
-def schedules_conflict(scheduled, target, window_hours: float) -> bool:
-	"""True when two TV orders cannot share one driver. A missing time always conflicts."""
-	if not scheduled or not target:
-		return True
-	scheduled, target = get_time(scheduled), get_time(target)
-	return abs(_minutes(scheduled) - _minutes(target)) <= int(window_hours * 60)
-
-
 # ---------------------------------------------------------------------------
 # Availability
 # ---------------------------------------------------------------------------
-
-
-def busy_tv_drivers(day, time, window_hours: float, exclude_delivery_note: str | None = None,
-		exclude_ticket: str | None = None, fresh: bool = False, exclude_return: str | None = None) -> set[str]:
-	"""TV Drivers with a TV order, or a support ticket trip, too close to ``time`` that day.
-	``fresh``: read with a locking read (after the driver lock), never an older view."""
-	from delivery_management.customer_support import tickets as t
-
-	lock = " lock in share mode" if fresh else ""
-	rows = frappe.db.sql(f"""select driver, delivery_time from `tab{ASSIGNMENT}` where order_type = %s
-		and delivery_date = %s and delivery_note != %s{lock}""", (TYPE_NON_AC, day, exclude_delivery_note or ""),
-		as_dict=True)
-	rows += frappe.db.sql(f"""select sm_driver as driver, sm_trip_time as delivery_time from `tabIssue`
-		where sm_trip_date = %s and sm_step in %s and ifnull(sm_driver, '') != '' and name != %s{lock}""",
-		(day, tuple(t.TRIP_STEPS), exclude_ticket or ""), as_dict=True)
-	rows += _return_trips(day, fresh, exclude_return)
-	return {r.driver for r in rows if schedules_conflict(r.delivery_time, time, window_hours)}
 
 
 def effective_max_orders(override: int | None, global_max: int | None) -> int | None:
@@ -183,16 +148,6 @@ def assigned_ac_units(work_date, exclude_delivery_note: str | None = None, drive
 	for r in _return_ac_jobs(work_date, driver, bool(driver)):
 		totals[r.driver] = totals.get(r.driver, 0) + cint(r.units)
 	return totals
-
-
-def _return_trips(day, fresh: bool = False, exclude: str | None = None) -> list:
-	"""TV return pickups (Return Request) of ``day`` with a driver: they keep him busy too."""
-	if not frappe.db.table_exists("Return Request"):
-		return []
-	lock = " lock in share mode" if fresh else ""
-	return frappe.db.sql(f"""select driver, delivery_time from `tabReturn Request` where kind = 'Goods'
-		and delivery_date = %s and ifnull(driver, '') != '' and status in ('Assigned') and name != %s{lock}""",
-		(day, exclude or ""), as_dict=True)
 
 
 def _return_ac_jobs(day, driver: str | None = None, fresh: bool = False) -> list:
@@ -242,7 +197,6 @@ def availability(delivery_note: str, user: str | None = None) -> dict:
 		"order_type": order_type,
 		"delivery_date": day,
 		"delivery_time": time and str(time),
-		"window_hours": conflict_window_hours(user),
 		"max_orders_per_day": None,
 		"current_driver": dn.get("dm_driver"),
 		"drivers": [],
@@ -251,29 +205,25 @@ def availability(delivery_note: str, user: str | None = None) -> dict:
 	if not order_type:
 		result["message"] = _("Choose the Order Type (AC / Non AC) on the Delivery Note first.")
 		return result
+	if order_type != TYPE_AC:
+		result["message"] = _("A TV order goes with the main driver of its car: change its time on the map (Car Routes).")
+		return result
 	if not day:
 		result["message"] = _("The Delivery Note has no delivery date.")
 		return result
 
-	if order_type == TYPE_AC:
-		units = ac_units_of([dn.name])[dn.name]
-		result["ac_units"] = units
-		loads, result["max_orders_per_day"] = ac_loads(day, exclude_delivery_note=dn.name, units=units)
-		for load in loads:
-			available = not load["is_full"]
-			if load["is_day_off"]:
-				label = _("day off")
-			elif load["max_units"] is not None:
-				label = _("{0}/{1} units").format(load["assigned_units"], load["max_units"]) + (f" {_('full')}" if load["is_full"] else "")
-			else:
-				label = _("{0} units").format(load["assigned_units"])
-			result["drivers"].append({**load, "available": available, "label": label})
-		return result
-
-	busy = busy_tv_drivers(day, time, result["window_hours"], exclude_delivery_note=dn.name)
-	for d in drivers_for(TYPE_NON_AC):
-		available = d.user not in busy
-		result["drivers"].append({**d, "available": available, "label": "" if available else _("unavailable")})
+	units = ac_units_of([dn.name])[dn.name]
+	result["ac_units"] = units
+	loads, result["max_orders_per_day"] = ac_loads(day, exclude_delivery_note=dn.name, units=units)
+	for load in loads:
+		available = not load["is_full"]
+		if load["is_day_off"]:
+			label = _("day off")
+		elif load["max_units"] is not None:
+			label = _("{0}/{1} units").format(load["assigned_units"], load["max_units"]) + (f" {_('full')}" if load["is_full"] else "")
+		else:
+			label = _("{0} units").format(load["assigned_units"])
+		result["drivers"].append({**load, "available": available, "label": label})
 	return result
 
 
@@ -282,6 +232,8 @@ def check_assignable(dn, driver: str, user: str | None = None) -> None:
 	order_type = dn.get("dm_delivery_type")
 	if not order_type:
 		frappe.throw(_("Choose the Order Type (AC / Non AC) of {0} first.").format(dn.name))
+	if order_type != TYPE_AC:
+		frappe.throw(_("{0} goes with the main driver of its car: change its time on the map (Car Routes).").format(dn.name))
 	if not frappe.db.get_value("User", driver, "enabled"):
 		frappe.throw(_("User {0} is not enabled.").format(driver))
 	role = ROLE_FOR_TYPE[order_type]
@@ -292,22 +244,17 @@ def check_assignable(dn, driver: str, user: str | None = None) -> None:
 	if not day:
 		frappe.throw(_("Delivery Note {0} has no delivery date; it is needed before assigning a driver.").format(dn.name))
 
-	if order_type == TYPE_AC:
-		override = frappe.db.get_value(DAY_LIMIT, {**_DAY_LIMIT_PARENT, "driver": driver, "work_date": day}, "max_orders")
-		max_units = effective_max_orders(override, global_ac_max())
-		if max_units is None:
-			return
-		if max_units == 0:
-			frappe.throw(_("This AC Tech is marked unavailable (day off) on {0}.").format(frappe.format(day, "Date")))
-		assigned = cint(assigned_ac_units(day, dn.name, driver).get(driver))
-		units = ac_units_of([dn.name])[dn.name]
-		if assigned + units > max_units:
-			frappe.throw(_("This AC Tech has {0} of {1} AC units on {2}; this order has {3} more.").format(
-				assigned, max_units, frappe.format(day, "Date"), units))
+	override = frappe.db.get_value(DAY_LIMIT, {**_DAY_LIMIT_PARENT, "driver": driver, "work_date": day}, "max_orders")
+	max_units = effective_max_orders(override, global_ac_max())
+	if max_units is None:
 		return
-
-	if driver in busy_tv_drivers(day, time, conflict_window_hours(user), exclude_delivery_note=dn.name, fresh=True):
-		frappe.throw(_("This driver already has another order too close to this delivery time."))
+	if max_units == 0:
+		frappe.throw(_("This AC Tech is marked unavailable (day off) on {0}.").format(frappe.format(day, "Date")))
+	assigned = cint(assigned_ac_units(day, dn.name, driver).get(driver))
+	units = ac_units_of([dn.name])[dn.name]
+	if assigned + units > max_units:
+		frappe.throw(_("This AC Tech has {0} of {1} AC units on {2}; this order has {3} more.").format(
+			assigned, max_units, frappe.format(day, "Date"), units))
 
 
 # ---------------------------------------------------------------------------
@@ -344,6 +291,8 @@ def assign(delivery_note: str, driver: str, user: str | None = None) -> dict:
 
 
 def unassign(delivery_note: str) -> dict:
+	if frappe.db.get_value(DN, delivery_note, "dm_delivery_type") != TYPE_AC:
+		frappe.throw(_("{0} goes with the main driver of its car: change its time on the map (Car Routes).").format(delivery_note))
 	if frappe.db.get_value(DN, delivery_note, "dm_delivery_status"):
 		frappe.throw(_("The goods of {0} are out with its driver: change the driver instead.").format(delivery_note))
 	before = frappe.db.get_value(DN, delivery_note, "dm_driver")
@@ -355,12 +304,12 @@ def unassign(delivery_note: str) -> dict:
 
 
 def sync_assignment(dn) -> None:
-	"""Make the Driver Schedule row equal to the Delivery Note (or remove it)."""
-	if not dn.get("dm_driver") or not dn.get("dm_delivery_type") or dn.docstatus == 2:
+	"""Make the AC Tech's Driver Schedule row equal to the AC Delivery Note (or remove it). Other
+	orders keep no row: they are planned on the car's route."""
+	if not dn.get("dm_driver") or dn.get("dm_delivery_type") != TYPE_AC or dn.docstatus == 2:
 		remove_assignment(dn.name)
 		return
-	if dn.dm_delivery_type == TYPE_AC:
-		set_invoice_ac_tech(dn.name, dn.dm_driver)
+	set_invoice_ac_tech(dn.name, dn.dm_driver)
 	day, time, area = schedule_of(dn)
 	values = {
 		"order_type": dn.dm_delivery_type,

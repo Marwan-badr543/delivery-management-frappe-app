@@ -1,6 +1,6 @@
 """Support journey: ticket -> pickup trip -> transit store -> workshop -> return trip -> customer.
-The trips are made by TV Drivers. The customer's item moves at zero value and never without
-its serial."""
+The trips are stops of a car: its staff (the main driver here) work them. The customer's item
+moves at zero value and never without its serial."""
 
 import base64
 
@@ -8,12 +8,11 @@ import frappe
 from frappe.utils import flt
 
 from delivery_management.api import control
-from delivery_management.api import drivers as drivers_api
 from delivery_management.api import support as api
 from delivery_management.customer_support import tickets as t
 from delivery_management.orders import service
-from delivery_management.slots import get_reservations
-from delivery_management.tests.fixtures import receive, warehouse
+from delivery_management.routes import engine as route_engine
+from delivery_management.tests.fixtures import CUSTOMER_POINT, receive, warehouse
 from delivery_management.tests.test_orders import DATA, OrdersTestCase
 
 PNG = base64.b64encode(b"\x89PNG proof").decode()
@@ -28,11 +27,12 @@ def user(email, *roles):
 
 
 class SupportTestCase(OrdersTestCase):
+	CARS = 2
+
 	def setUp(self):
 		super().setUp()
 		self.cs = user("_dm_cs@example.com", "Support Team")
-		self.tech1 = user("_dm_tech1@example.com", "TV Driver")
-		self.tech2 = user("_dm_tech2@example.com", "TV Driver")
+		self.tech1, self.tech2 = self.routes.drivers  # the main drivers of car 1 and car 2
 		self.maint = user("_dm_maint@example.com", "Maintenance Technician")
 		self.office = user("_dm_office@example.com", "Delivery Manager")
 		self.phone = "39990001"
@@ -72,14 +72,24 @@ class SupportTestCase(OrdersTestCase):
 			"address": "Flat 3, near the mosque", **extra}
 		return self.as_(as_user or self.cs, api.create_ticket, frappe.as_json(data))["name"]
 
-	def book(self, name, time="10:00"):
-		self.as_(self.cs, api.book_trip, name, self.area, str(self.slot_date), time, "Called the customer, booked")
+	def book(self, name, time=None, tech=None):
+		"""Customer service books ``time`` (else the first suggested one) of ``tech``'s car (car 1 by default)."""
+		from delivery_management.routes import trips
+
+		car = self.routes.cars[self.routes.drivers.index(tech or self.tech1)]
+		if not time:
+			need = trips.ticket_need(t.get_ticket(name), *CUSTOMER_POINT)
+			time = self._first_time(self.slot_date, need, car)
+		return self.as_(self.cs, api.book_trip, name, car, str(self.slot_date), time, "Called the customer, booked",
+			*CUSTOMER_POINT)["stop"]
+
+	def stop(self, name):
+		return route_engine.planned_stop("Issue", name)
 
 	def at_pickup(self, tech=None, **extra):
-		"""Booked and a driver assigned."""
+		"""Booked on ``tech``'s car: its staff make the visit."""
 		name = self.open_ticket(**extra)
-		self.book(name)
-		self.as_(self.office, api.assign_driver, name, tech or self.tech1)
+		self.book(name, tech=tech)
 		return name
 
 	def step(self, name):
@@ -99,8 +109,7 @@ class SupportTestCase(OrdersTestCase):
 
 	def out_for_return(self, name, serial=None):
 		self.ready(name, serial)
-		self.book(name, "16:00")
-		self.as_(self.office, api.assign_driver, name, self.tech2)
+		self.book(name, "16:00", tech=self.tech2)
 		self.as_(self.maint, api.send_out, name, serial)
 
 
@@ -144,48 +153,86 @@ class TestCustomerService(SupportTestCase):
 
 
 class TestPickupTrip(SupportTestCase):
-	def test_booking_takes_a_tv_slot(self):
+	def test_booking_takes_a_car_time(self):
 		name = self.open_ticket()
-		self.book(name)
+		stop = self.book(name, "10:00")
 		self.assertEqual(self.step(name), "Pickup")
-		[booking] = get_reservations("Issue", name)
-		self.assertEqual((booking.area, str(booking.delivery_time)[:5]), (self.area, "10:00"))
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
+		row = frappe.db.get_value("Car Stop", stop, ["car", "stop_type", "start_time", "state"], as_dict=True)
+		self.assertEqual((row.car, row.stop_type, str(row.start_time)[:5], row.state),
+			(self.routes.cars[0], "Pickup", "10:00", "Planned"))
+		self.assertEqual(frappe.db.get_value("Issue", name, ["sm_car", "sm_stop", "sm_driver"]),
+			(self.routes.cars[0], stop, self.tech1))
 
-	def test_trip_is_listed_with_the_tv_orders(self):
-		name = self.open_ticket()
-		self.book(name)
-		res = self.as_(self.office, drivers_api.get_assignment_orders, "Non AC", delivery_date=str(self.slot_date))
-		row = next(r for r in res["rows"] if r["name"] == name)
-		self.assertEqual((row["kind"], row["order_type"], row["delivery_time"]), ("ticket", "Maintenance", "10:00"))
-		self.assertEqual(res["total"], len(res["rows"]))
+	def test_a_booked_visit_is_in_the_tv_schedule(self):
+		from delivery_management.api import drivers as drivers_api
 
-	def test_only_a_free_tv_driver(self):
+		name = self.at_pickup()
+		day = str(self.slot_date)
+		res = self.as_(self.tech1, drivers_api.get_schedule, "Non AC", day, day)
+		visit = next(r for r in res["rows"] if r["name"] == name)
+		self.assertEqual((visit["kind"], visit["state"], visit["car"]), ("maintenance", "booked", self.routes.cars[0]))
+		self.assertGreaterEqual(res["counts"]["booked"], 1)
+		names = lambda **kw: [r["name"] for r in self.as_(self.tech1, drivers_api.get_schedule, "Non AC", day, day, **kw)["rows"]]
+		self.assertIn(name, names(mine=1))  # his car's visit
+		self.assertNotIn(name, names(car=self.routes.cars[1]))
+		self.assertNotIn(name, names(status="on_the_way"))
+		self.assertNotIn(name, [r["name"] for r in self.as_(self.tech1, drivers_api.get_schedule, "AC", day, day)["rows"]])
+
+	def test_the_visit_is_made_from_the_delivery_schedule(self):
+		name = self.at_pickup()
+		can = self.as_(self.tech1, api.get_ticket_detail, name, "schedule")["can"]
+		self.assertTrue(can["fetch_item"] and can["log_visit"] and can["not_home"] and can["resolve"])
+		self.assertFalse(any(self.as_(self.tech2, api.get_ticket_detail, name, "schedule")["can"].values()))  # not his car
+		self.as_(self.tech1, api.resolve_ticket, name, "schedule", "Fixed the settings at the customer")
+		from delivery_management.api import drivers as drivers_api
+
+		day = str(self.slot_date)  # the visit stays on its day, as done (the drivers' history)
+		row = next(r for r in self.as_(self.tech1, drivers_api.get_schedule, "Non AC", day, day)["rows"] if r["name"] == name)
+		self.assertEqual((row["kind"], row["state"], row["visit"]), ("maintenance", "delivered", "pickup"))
+		self.assertTrue(frappe.db.get_value("Issue", name, "sm_step") in ("Closed",) or t.is_resolved(t.get_ticket(name)))
+
+	def test_a_taken_time_is_refused_another_car_is_fine(self):
 		first = self.at_pickup()
+		taken = str(frappe.db.get_value("Issue", first, "sm_trip_time"))[:5]
 		second = self.open_ticket()
-		self.book(second)
-		self.assertRaises(frappe.ValidationError, self.as_, self.office, api.assign_driver, second, self.maint)  # not a TV Driver
-		options = {o["user"]: o for o in self.as_(self.office, api.get_driver_options, second)["drivers"]}
-		self.assertFalse(options[self.tech1]["available"])  # same hour as the first
-		self.assertTrue(options[self.tech2]["available"])
-		self.assertRaises(frappe.ValidationError, self.as_, self.office, api.assign_driver, second, self.tech1)
-		self.as_(self.office, api.assign_driver, second, self.tech2)
-		self.assertRaises(frappe.PermissionError, self.as_, self.cs, api.assign_driver, first, self.tech2)
+		frappe.db.savepoint("taken")
+		self.assertRaises(route_engine.TimeUnavailable, self.book, second, taken)  # car 1 is at the first customer
+		frappe.db.rollback(save_point="taken")
+		self.book(second, tech=self.tech2)
+		self.assertEqual(frappe.db.get_value("Issue", second, "sm_driver"), self.tech2)
+
+	def test_moving_a_trip_frees_the_old_time(self):
+		name = self.open_ticket()
+		old = self.book(name)
+		new = self.book(name, "14:00", tech=self.tech2)
+		self.assertFalse(frappe.db.exists("Car Stop", old))
+		self.assertEqual(frappe.db.get_value("Issue", name, ["sm_car", "sm_stop", "sm_driver"]),
+			(self.routes.cars[1], new, self.tech2))
 
 	def test_technician_sees_his_visits_only(self):
 		name = self.at_pickup()
-		self.assertNotIn(name, [r["name"] for r in self.as_(self.tech2, api.get_tickets, "technician")["rows"]])
-		self.assertIn(name, [r["name"] for r in self.as_(self.tech1, api.get_tickets, "technician")["rows"]])
-		self.assertRaises(frappe.PermissionError, self.as_, self.tech2, api.get_ticket_detail, name)
+		# Everyone sees every pickup; "mine" shows only those of his cars.
+		self.assertIn(name, [r["name"] for r in self.as_(self.tech2, api.get_tickets, "technician")["rows"]])
+		self.assertNotIn(name, [r["name"] for r in self.as_(self.tech2, api.get_tickets, "technician", mine=1)["rows"]])
+		self.assertIn(name, [r["name"] for r in self.as_(self.tech1, api.get_tickets, "technician", mine=1)["rows"]])
+		# He may open it, but it is not his car's: no buttons, and acting is refused.
+		can = self.as_(self.tech2, api.get_ticket_detail, name, "technician")["can"]
+		self.assertFalse(can["fetch_item"] or can["resolve"])
+		self.assertRaises(frappe.PermissionError, self.as_, self.tech2, api.log_visit, name, "Partially Completed", "x")
 
 	def test_resolved_at_the_customer(self):
 		name = self.at_pickup()
+		stop = self.stop(name)
+		self.assertEqual(frappe.db.get_value("Car Stop", stop, "units"), 1)  # booked to carry the TV
 		result = self.as_(self.tech1, api.log_visit, name, "Fully Completed", "Reset the box")
 		self.assertTrue(frappe.db.exists("Maintenance Visit", result["maintenance_visit"]))
 		self.assertRaises(frappe.PermissionError, self.as_, self.tech2, api.resolve_ticket, name, "technician", "ok")
 		self.as_(self.tech1, api.resolve_ticket, name, "technician", "Reset the box")
 		self.assertEqual(frappe.db.get_value("Issue", name, ["sm_step", "status"]), ("Closed", "Resolved"))
-		self.assertEqual(len(get_reservations("Issue", name)), 1)  # the driver went: the slot stays used
+		# The car went: the stop stays on the day as history, and nothing rides to the workshop.
+		self.assertEqual(frappe.db.get_value("Car Stop", stop, ["state", "units"]), ("Done", 0))
+		self.assertEqual(frappe.db.sql("select ifnull(max(units), 0) from `tabCar Route` where car = %s and route_date = %s",
+			(self.routes.car, self.slot_date))[0][0], 0)
 		self.assertRaises(frappe.ValidationError, self.as_, self.tech1, api.fetch_item, name)
 
 	def test_report_before_taking_the_item(self):
@@ -198,10 +245,9 @@ class TestPickupTrip(SupportTestCase):
 		notes = frappe.get_all("Comment", filters={"reference_name": name, "comment_type": "Comment"}, pluck="content")
 		self.assertTrue(any("Motor noise" in n for n in notes))
 
-	def test_nobody_goes_without_a_driver(self):
+	def test_nobody_goes_without_a_car(self):
 		name = self.open_ticket(item_code=self.w.pipe)
-		self.book(name)
-		# Not even the System Manager can act for a trip that has no driver.
+		# Not even the System Manager can act for a trip that has no car.
 		self.assertRaises(frappe.ValidationError, api.log_visit, name, "Partially Completed", "x")
 		self.assertRaises(frappe.ValidationError, api.fetch_item, name, None, "x")
 		self.assertRaises(frappe.ValidationError, api.customer_not_home, name, "No answer")
@@ -215,8 +261,8 @@ class TestPickupTrip(SupportTestCase):
 		self.assertEqual((tech["fetch_item"], tech["resolve"], tech["book_pickup"]), (True, True, False))
 		self.assertFalse(any(office.values()))
 		# Booking is customer service's job.
-		self.assertRaises(frappe.PermissionError, self.as_, self.tech1, api.book_trip, name, self.area,
-			str(self.slot_date), "11:00")
+		self.assertRaises(frappe.PermissionError, self.as_, self.tech1, api.book_trip, name, self.routes.car,
+			str(self.slot_date), "11:00", "x")
 
 	def test_customer_service_resolves_only_before_the_visit(self):
 		name = self.open_ticket()
@@ -226,21 +272,24 @@ class TestPickupTrip(SupportTestCase):
 		booked = self.open_ticket()
 		self.book(booked)
 		self.assertRaises(frappe.PermissionError, self.as_, self.cs, api.resolve_ticket, booked, "cs", "x")
-		self.assertRaises(frappe.ValidationError, self.as_, self.cs, api.book_trip, booked, self.area,
+		self.assertRaises(frappe.ValidationError, self.as_, self.cs, api.book_trip, booked, self.routes.car,
 			str(self.slot_date), "10:00", " ")  # a note is needed to book
 
 	def test_customer_not_home_goes_back_to_customer_service(self):
 		name = self.at_pickup()
+		went = self.stop(name)
+		self.as_(self.tech2, lambda: self.assertRaises(frappe.PermissionError, api.customer_not_home, name, "x"))
 		self.as_(self.tech1, api.customer_not_home, name, "No answer")
-		self.assertEqual(frappe.db.get_value("Issue", name, ["sm_step", "sm_driver", "sm_not_home_count"]),
-			("Customer Service", None, 1))
-		# The driver went: the slot stays booked.
-		self.assertEqual(len(get_reservations("Issue", name)), 1)
+		self.assertEqual(frappe.db.get_value("Issue", name, ["sm_step", "sm_driver", "sm_car", "sm_not_home_count"]),
+			("Customer Service", None, None, 1))
+		# The car went: the stop stays as history (Missed) and gives back its room.
+		self.assertEqual(frappe.db.get_value("Car Stop", went, "state"), "Missed")
 		row = next(r for r in self.as_(self.cs, api.get_tickets, "cs")["rows"] if r["name"] == name)
 		self.assertEqual(row["not_home_count"], 1)
 		self.assertIn("No answer", row["last_note"])
-		self.book(name, "16:00")  # booked again: one more slot
-		self.assertEqual((self.step(name), len(get_reservations("Issue", name))), ("Pickup", 2))
+		self.book(name, "16:00")  # booked again: a new stop, the missed one stays
+		self.assertEqual(self.step(name), "Pickup")
+		self.assertEqual(frappe.db.count("Car Stop", {"reference_name": name, "stop_type": "Pickup"}), 2)
 
 
 class TestSerialRule(SupportTestCase):
@@ -296,15 +345,16 @@ class TestWorkshopAndReturn(SupportTestCase):
 		self.as_(self.maint, api.finish_repair, name, "Repaired", "Board replaced")
 		self.assertIn(name, [r["name"] for r in self.as_(self.cs, api.get_tickets, "cs", tab="ready")["rows"]])
 
-		self.book(name, "16:00")
-		self.assertEqual(self.step(name), "Return")
-		# The pickup used a car: its slot stays booked next to the return's.
-		self.assertEqual(sorted(str(r.delivery_time)[:5] for r in get_reservations("Issue", name)), ["10:00", "16:00"])
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
-		# Still in the workshop until it is sent out, and only with a driver.
-		self.assertIn(name, [r["name"] for r in self.as_(self.maint, api.get_tickets, "maintenance")["rows"]])
+		# Still in the workshop until it is sent out, and only with a car booked.
 		self.assertRaises(frappe.ValidationError, self.as_, self.maint, api.send_out, name, serial)
-		self.as_(self.office, api.assign_driver, name, self.tech2)
+		self.book(name, "16:00", tech=self.tech2)
+		self.assertEqual(self.step(name), "Return")
+		# The pickup stop stays as history (Done) next to the return's (Planned, loaded at the workshop).
+		states = {r.state: r for r in frappe.get_all("Car Stop", filters={"reference_name": name},
+			fields=["state", "start_time", "car"])}
+		self.assertEqual(sorted(states), ["Done", "Planned"])
+		self.assertEqual((states["Planned"].car, str(states["Planned"].start_time)[:5]), (self.routes.cars[1], "16:00"))
+		self.assertIn(name, [r["name"] for r in self.as_(self.maint, api.get_tickets, "maintenance")["rows"]])
 		self.as_(self.maint, api.send_out, name, serial)
 		self.assertNotIn(name, [r["name"] for r in self.as_(self.maint, api.get_tickets, "maintenance")["rows"]])
 		self.assertEqual(frappe.db.get_value("Serial No", serial, "warehouse"), self.transit)
@@ -323,9 +373,8 @@ class TestWorkshopAndReturn(SupportTestCase):
 		self.assertIn(f"Workshop repair proof 1 - {name}.png", files)
 
 		events = [s.event for s in control.get_order(name)["steps"]]
-		self.assertEqual(events, ["Ticket opened", "Visit booked", "Ticket driver assigned", "Visit logged", "Item picked up",
-			"Received in workshop", "Repaired", "Return booked", "Ticket driver assigned", "Sent out from workshop",
-			"Returned to customer"])
+		self.assertEqual(events, ["Ticket opened", "Visit booked", "Visit logged", "Item picked up",
+			"Received in workshop", "Repaired", "Return booked", "Sent out from workshop", "Returned to customer"])
 		self.assertIn(name, [o.name for o in control.get_orders(kind="ticket")])
 
 	def test_item_without_serial_moves_in_stock_without_changing_our_value(self):
@@ -340,8 +389,7 @@ class TestWorkshopAndReturn(SupportTestCase):
 		self.assertEqual((qty(self.transit), qty(self.workshop)), (0, 1))
 		self.proof(name, "repair", self.maint)
 		self.as_(self.maint, api.finish_repair, name, "Repaired", "Fixed")
-		self.book(name, "16:00")
-		self.as_(self.office, api.assign_driver, name, self.tech2)
+		self.book(name, "16:00", tech=self.tech2)
 		self.as_(self.maint, api.send_out, name, None)
 		self.assertEqual((qty(self.transit), qty(self.workshop)), (1, 0))
 		self.assertEqual(frappe.db.get_value("Issue", name, "sm_warehouse"), self.transit)
@@ -390,8 +438,7 @@ class TestWorkshopAndReturn(SupportTestCase):
 		self.assertEqual(frappe.db.get_value("Serial No", serial, "warehouse"), main)
 		self.assertNotIn(name, [r["name"] for r in self.as_(self.maint, api.get_tickets, "maintenance")["rows"]])
 		# Customer service books again; the driver is told to collect it from the main store.
-		self.book(name, "16:00")
-		self.as_(self.office, api.assign_driver, name, self.tech1)
+		self.book(name, "16:00")  # car 1 this time
 		detail = self.as_(self.cs, api.get_ticket_detail, name, "cs")
 		self.assertEqual(detail["take_from"], main)
 		self.assertFalse(self.as_(self.maint, api.get_ticket_detail, name, "maintenance")["can"]["send_out"])
@@ -424,8 +471,7 @@ class TestWorkshopAndReturn(SupportTestCase):
 		keeper = user("_dm_keeper@example.com", "Stock User")
 		self.assertTrue(self.as_(keeper, api.get_ticket_detail, name, "store")["can"]["receive_back"])
 		self.as_(keeper, api.receive_back, name, serial)
-		self.book(name, "16:00")
-		self.as_(self.office, api.assign_driver, name, self.tech1)
+		self.book(name, "16:00")  # car 1 this time
 		self.assertTrue(self.as_(keeper, api.get_ticket_detail, name, "store")["can"]["store_send"])
 
 	def test_full_address_from_the_erp(self):

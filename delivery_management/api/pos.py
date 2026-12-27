@@ -33,7 +33,44 @@ def get_delivery_setup():
 		"booking_window_days": settings.booking_window_days,
 		"slot_lead_time_hours": settings.slot_lead_time_hours,
 		"main_warehouse": settings.main_warehouse,
+		# Drawn on the delivery map (the cashier can hide them).
+		"stores": frappe.get_all("Delivery Store", filters={"is_active": 1},
+			fields=["name", "store_name", "is_main", "latitude as lat", "longitude as lng"], order_by="is_main desc, store_name asc"),
 	}
+
+
+@frappe.whitelist()
+def get_day_routes(date):
+	"""Every car's routes and stops of a day, drawn under the order's pin (straight lines)."""
+	_require_pos_user()
+	from delivery_management.routes import engine
+
+	data = engine.day_map(date)
+	return {"cars": data["cars"], "routes": data["routes"], "stops": data["stops"]}
+
+
+@frappe.whitelist()
+def get_day_road_lines(date):
+	"""The same routes along the roads (OSRM): the map's "Roads" view."""
+	_require_pos_user()
+	from delivery_management.routes import engine
+
+	return engine.road_lines(date)
+
+
+@frappe.whitelist()
+def find_address(city=None, road_no=None, block_no=None):
+	"""Where the typed address is (Nominatim, Bahrain): the delivery map pins the first answer."""
+	_require_pos_user()
+	from delivery_management.routes import osrm
+
+	city, road, block = (city or "").strip(), (road_no or "").strip(), (block_no or "").strip()
+	if not city or not road:
+		return []
+	text = ", ".join(p for p in (f"Road {road}", block and f"Block {block}", city, "Bahrain") if p)
+	# Nominatim guesses: keep only answers inside the typed city, else the city's centre.
+	found = [f for f in osrm.search_address(text, limit=5) if city.lower() in (f.get("label") or "").lower()]
+	return found or osrm.search_address(f"{city}, Bahrain", limit=1)
 
 
 @frappe.whitelist()
@@ -42,8 +79,12 @@ def get_cart_profile(items):
 
 
 @frappe.whitelist()
-def get_delivery_slots(area, date):
-	return engine.get_delivery_slots(area, date)
+def suggest_delivery(date, latitude, longitude, items):
+	"""Suggested arrival times of the cars for the cart's TV / other goods (car routes)."""
+	_require_pos_user()
+	from delivery_management.api import routes
+
+	return routes.delivery_options(date, latitude, longitude, _load(items, []))
 
 
 @frappe.whitelist()
@@ -60,19 +101,39 @@ def get_customer_delivery_address(customer):
 
 @frappe.whitelist()
 def get_items_availability(item_codes, pos_profile, rules=1):
-	"""Sellable quantity of each item for both POS types: branch (Invoice) and main store (Order),
+	"""Sellable quantity of each item for both POS types: branch (Invoice), and for an Order the
+	best single store a car can load it at (main store or a branch on the Delivery Store list),
 	plus the POS rules of each item (see :func:`item_rules`)."""
 	item_codes = _load(item_codes, [])
 	branch = frappe.db.get_value("POS Profile", pos_profile, "warehouse")
 	settings = get_settings()
-	main = settings.main_warehouse
 	return {
 		"invoice": with_bundles(item_codes, branch),
-		"order": with_bundles(item_codes, main) if main else {},
+		"order": _order_availability(item_codes, settings.main_warehouse),
 		# Rules do not change with stock: the refresh after a sale skips them (rules=0).
 		"rules": item_rules(item_codes) if frappe.utils.cint(rules) else {},
 		"delivery_charge_item": settings.delivery_charge_item,
 	}
+
+
+def _order_availability(item_codes, main: str | None) -> dict:
+	"""An order loads at one store: the most any single store can sell (None = no limit). AC
+	units and AC accessories always leave from the main store (with the AC Tech): main only."""
+	from delivery_management.routes.stores import active_stores
+	from delivery_management.slots.cart import profile_lines
+
+	best = with_bundles(item_codes, main) if main else {}
+	profiles = profile_lines([[{"item_code": c, "qty": 1}] for c in item_codes])  # bundles by their parts
+	by_car = [c for c, p in zip(item_codes, profiles) if not (p.has_ac or p.accessory_items)]
+	for warehouse in sorted({s.warehouse for s in active_stores()} - {main, None, ""}):
+		if not by_car:
+			break
+		for code, qty in with_bundles(by_car, warehouse).items():
+			if qty is None or best.get(code, 0) is None:
+				best[code] = None
+			else:
+				best[code] = max(frappe.utils.flt(best.get(code)), frappe.utils.flt(qty))
+	return best
 
 
 @frappe.whitelist()

@@ -1,0 +1,149 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "car",
+  "route_date",
+  "from_stop",
+  "to_stop",
+  "column_break_1",
+  "start_time",
+  "end_time",
+  "minutes_available",
+  "travel_minutes",
+  "units",
+  "is_pair_leg"
+ ],
+ "fields": [
+  {
+   "fieldname": "car",
+   "fieldtype": "Link",
+   "label": "Car",
+   "options": "Delivery Car",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "route_date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "from_stop",
+   "fieldtype": "Link",
+   "label": "From Stop",
+   "options": "Car Stop",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "to_stop",
+   "fieldtype": "Link",
+   "label": "To Stop",
+   "options": "Car Stop",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Time",
+   "label": "Leave",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "end_time",
+   "fieldtype": "Time",
+   "label": "Arrive By",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "minutes_available",
+   "fieldtype": "Int",
+   "label": "Minutes Available"
+  },
+  {
+   "fieldname": "travel_minutes",
+   "fieldtype": "Int",
+   "label": "Drive Minutes"
+  },
+  {
+   "fieldname": "units",
+   "fieldtype": "Int",
+   "label": "Units in the Car",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_pair_leg",
+   "fieldtype": "Check",
+   "label": "Pair Leg",
+   "description": "The leg between a load and its stop (or a stop and its drop): nothing else can be booked inside it."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Delivery Management",
+ "name": "Car Route",
+ "owner": "Administrator",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "in_create": 1,
+ "read_only": 1,
+ "description": "The drive between two stops of a car (a gap). Made and removed only by the route engine.",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "Delivery Manager"
+  },
+  {
+   "read": 1,
+   "role": "TV Driver"
+  },
+  {
+   "read": 1,
+   "role": "AC Tech"
+  },
+  {
+   "read": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "role": "Support Team"
+  },
+  {
+   "read": 1,
+   "role": "Stock User"
+  },
+  {
+   "read": 1,
+   "role": "Maintenance Technician"
+  }
+ ],
+ "sort_field": "start_time",
+ "sort_order": "ASC",
+ "track_changes": 0
+}

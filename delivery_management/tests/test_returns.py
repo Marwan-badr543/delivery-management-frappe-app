@@ -18,7 +18,7 @@ from delivery_management.orders import payments, service
 from delivery_management.orders.stock import get_sellable_qty
 from delivery_management.returns import service as returns
 from delivery_management.slots import get_reservations
-from delivery_management.tests.fixtures import PosWorld, deliver_note, receive, send_out, warehouse
+from delivery_management.tests.fixtures import PosWorld, deliver_note, send_out, warehouse
 from delivery_management.tests.test_drivers import user
 from delivery_management.tests.test_orders import DATA, reserved_qty, serial_status, tv_bundle
 from delivery_management.tests.utils import DeliveryTestCase
@@ -51,10 +51,10 @@ class ReturnsTestCase(DeliveryTestCase):
 		self.other = warehouse("_DM Branch 2")
 		self.customer = self.w.customer
 		self.slot_date = getdate(add_days(nowdate(), 200))
-		self.area = self.make_area("_DM Area", cars=2, hours=("10:00", "16:00"))
+		self.area = self.make_area("_DM Area")
+		self.use_cars(self.w.main, self.w.branch)
 		self.delivery = {"area": self.area, "block_no": "305", "road_no": "512", "building_no": "1102",
-			"delivery_date": str(self.slot_date), "delivery_time": "10:00",
-			"ac_date": str(add_days(self.slot_date, 1))}
+			**self.car_time(self.slot_date), "ac_date": str(add_days(self.slot_date, 1))}
 		self.stock_gap_before = self.stock_gap()
 		self.reserved_before = store_reserved(self.w.tv, self.w.main)
 
@@ -72,7 +72,8 @@ class ReturnsTestCase(DeliveryTestCase):
 		invoice = self.w.draft_invoice(lines)
 		if paid is not None:
 			invoice["payments"][0]["amount"] = paid
-		result = service.submit_pos_order(invoice, dict(DATA), self.delivery, unpaid=unpaid)
+		delivery = {**self.delivery, "delivery_time": self.free_car_time(self.slot_date, lines)}
+		result = service.submit_pos_order(invoice, dict(DATA), delivery, unpaid=unpaid)
 		return result["name"], result["sales_order"]
 
 	def notes(self, so, docstatus=0):
@@ -265,7 +266,8 @@ class TestOrderReturn(ReturnsTestCase):
 		self.assertEqual(reserved_qty(so, self.w.tv), 0)
 		self.assertEqual(get_sellable_qty([self.w.tv], self.w.main)[self.w.tv], sellable + 2)
 		self.assertEqual(frappe.db.get_value("Sales Order", so, "status"), "Closed")
-		self.assertEqual(get_reservations("Sales Order", so), [])  # the delivery slot is free again
+		self.assertEqual(get_reservations("Sales Order", so), [])
+		self.assertEqual(frappe.db.count("Car Stop", {"car": self.routes.car, "state": "Planned", "stop_type": ["!=", "Depot"]}), 0)  # the car time is free again
 		self.assertEqual(stock(self.w.tv, self.w.main), 3)
 
 	def test_one_line_back_while_another_is_still_to_deliver(self):
@@ -273,9 +275,8 @@ class TestOrderReturn(ReturnsTestCase):
 		self.deliver(so, {self.w.tv: ["_DMTV-M-2"]}, qty={self.w.pipe: 1})  # 3 pipes not delivered yet
 		self.give_back(si, {self.w.tv: (1, 0, ["_DMTV-M-2"])})
 
-		# The order stays open for the pipes and keeps its delivery slot.
+		# The order stays open for the pipes.
 		self.assertNotEqual(frappe.db.get_value("Sales Order", so, "status"), "Closed")
-		self.assertEqual([b.slot_type for b in get_reservations("Sales Order", so)], ["Delivery"])
 		self.assertEqual(reserved_qty(so, self.w.tv), 0)
 		# ERPNext still offers the returned TV for delivery: the note is refused.
 		again = make_delivery_note(so)
@@ -297,8 +298,12 @@ class TestOrderReturn(ReturnsTestCase):
 		self.assertEqual(reserved_qty(so, self.w.tv), 1)
 		draft = frappe.get_doc("Delivery Note", self.notes(so)[0])
 		self.assertEqual(draft.items[0].qty, 1)
+		# The car carries one TV less, at the same time.
+		stop = frappe.db.get_value("Car Stop", self.planned_stop("Delivery Note", draft.name), ["units", "start_time"],
+			as_dict=True)
+		self.assertEqual((stop.units, str(stop.start_time)[:5]), (1, "10:00"))
 		self.assertNotEqual(frappe.db.get_value("Sales Order", so, "status"), "Closed")
-		self.assertEqual(len(get_reservations("Sales Order", so)), 1)  # still to deliver: slot kept
+		self.assertTrue(self.planned_stop("Delivery Note", draft.name))  # still to deliver: car time kept
 		self.deliver(so, {self.w.tv: ["_DMTV-M-1"]})
 		self.assertEqual(frappe.db.get_value("Sales Order", so, "status"), "Closed")
 		self.assertEqual(balance(self.customer), 0)
@@ -368,12 +373,13 @@ class TestOrderReturn(ReturnsTestCase):
 
 	def test_ac_cancelled_tv_still_delivered(self):
 		si, so = self.order([(self.w.ac, 1, 300), (self.w.tv, 1, 100)])
-		self.assertEqual(sorted(b.slot_type for b in get_reservations("Sales Order", so)), ["AC", "Delivery"])
+		self.assertEqual([b.slot_type for b in get_reservations("Sales Order", so)], ["AC"])
 		self.give_back(si, {self.w.ac: (0, 1)})
-		# The AC installation day is free again; the TV keeps its delivery slot and note.
-		self.assertEqual([b.slot_type for b in get_reservations("Sales Order", so)], ["Delivery"])
+		# The AC installation day is free again; the TV keeps its car time and note.
+		self.assertEqual(get_reservations("Sales Order", so), [])
 		notes = [frappe.get_doc("Delivery Note", n) for n in self.notes(so)]
 		self.assertEqual([[r.item_code for r in n.items] for n in notes], [[self.w.tv]])
+		self.assertTrue(self.planned_stop("Delivery Note", notes[0].name))
 		self.assertEqual((reserved_qty(so, self.w.ac), reserved_qty(so, self.w.tv)), (0, 1))
 		self.deliver(so, {self.w.tv: ["_DMTV-M-1"]})
 		self.assertEqual(frappe.db.get_value("Sales Order", so, "status"), "Closed")
@@ -423,15 +429,16 @@ class TestInvoiceAcTech(ReturnsTestCase):
 	def test_assigned_ac_tech_is_on_the_invoice(self):
 		tech = user("_dm.ac1@example.com", asg.ROLE_AC)
 		frappe.db.set_value("User", tech, "mobile_no", "+973 3300 1122")
-		driver = user("_dm.tv1@example.com", asg.ROLE_TV)
 		si, so = self.order([(self.w.ac, 1, 300), (self.w.tv, 1, 100)])
 		notes = {frappe.db.get_value("Delivery Note", n, "dm_delivery_type"): n for n in self.notes(so)}
 		tech_of = lambda: frappe.db.get_value("Sales Invoice", si, ["dm_ac_tech", "dm_ac_tech_name", "dm_ac_tech_mobile"])
 		asg.assign(notes["AC"], tech)
 		expected = (tech, frappe.db.get_value("User", tech, "full_name"), "+973 3300 1122")
 		self.assertEqual(tech_of(), expected)
-		# The TV driver of the same order does not touch it; unassigning the AC Tech clears it.
-		asg.assign(notes["Non AC"], driver)
+		# The TV note goes with its car's main driver and cannot be given another; unassigning
+		# the AC Tech clears it.
+		self.assertEqual(frappe.db.get_value("Delivery Note", notes["Non AC"], "dm_driver"), self.routes.driver)
+		self.assertRaises(frappe.ValidationError, asg.assign, notes["Non AC"], tech)
 		self.assertEqual(tech_of(), expected)
 		asg.unassign(notes["AC"])
 		self.assertEqual(tech_of(), (None, None, None))

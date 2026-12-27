@@ -211,6 +211,7 @@ class GoodsInTransitPage {
 			<td data-label="${__("Customer")}" class="dd-long"><b>${D.esc(r.customer_name)}</b><span class="dd-sub">${D.phoneLink(r.mobile_no)}</span>
 				<span class="dd-sub">${D.esc(r.address)}</span></td>
 			<td data-label="${__("Driver / AC Tech")}">${D.esc(r.driver_name || r.driver)}
+				${r.car ? `<span class="dd-sub">${__("Car")} ${D.esc(r.car)}</span>` : ""}
 				${r.work_date ? `<span class="dd-sub">${D.relativeDay(r.work_date)} · ${D.date(r.work_date)}</span>` : ""}</td>
 			<td data-label="${__("Left the store")}">${frappe.datetime.str_to_user(r.out_at)}<span class="dd-sub">${__("by")} ${D.esc(r.out_by)}</span></td>
 			<td data-label="${__("Status")}">${pill(r)}</td>

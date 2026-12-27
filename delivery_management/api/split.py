@@ -17,12 +17,6 @@ def get_split(delivery_note):
 
 
 @frappe.whitelist()
-def get_slots(area, date):
-	service.require_office()
-	return engine.get_delivery_slots(area, date)
-
-
-@frappe.whitelist()
 def get_ac_days(units=0, start_date=None):
 	service.require_office()
 	return engine.get_ac_calendar(start_date, 21, units)

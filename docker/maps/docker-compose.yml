@@ -1,0 +1,41 @@
+# Map services for the car routes (delivery_management/routes), the same as the old website.
+# Both listen on this machine only; the ERP server calls them (browsers never do).
+#
+#   bash docker/maps/copy_from_v2.sh     # once: map files from the old website
+#   docker compose -f docker/maps/docker-compose.yml up -d
+#
+# Test:
+#   curl "http://127.0.0.1:5000/route/v1/driving/50.5381445,26.2091891;50.5250,26.2330?overview=false"
+#   curl "http://127.0.0.1:8088/search?q=Manama&format=json&limit=1"
+
+services:
+  # Drive times between points (/table) and road lines for the maps (/route).
+  osrm:
+    # Pinned: must be the same version that built the files in ./data/osrm (build_osrm.sh)
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 1000 /data/bahrain.osrm
+    volumes:
+      - ./data/osrm:/data:ro
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  # Address search on the pin map.
+  nominatim:
+    # Pinned: the imported database only works with this exact version
+    image: mediagis/nominatim:4.5
+    restart: unless-stopped
+    environment:
+      PBF_PATH: /data/bahrain.osm.pbf
+      IMPORT_STYLE: street   # roads and areas only: lighter and faster
+      THREADS: 4
+      NOMINATIM_PASSWORD: nominatim   # used inside the container only
+    shm_size: 1g
+    volumes:
+      - ./data:/data:ro
+      - nominatim_db:/var/lib/postgresql/16/main   # the import runs once (first start: some minutes)
+    ports:
+      - "127.0.0.1:8088:8080"
+
+volumes:
+  nominatim_db:

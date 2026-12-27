@@ -2,14 +2,12 @@
 
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
-from frappe.utils import add_days, flt
+from frappe.utils import flt
 
 from delivery_management.orders import guards
 from delivery_management.returns import pickup
 from delivery_management.returns import service as returns
-from delivery_management.slots import get_reservations
 from delivery_management.tests.fixtures import send_out
-from delivery_management.tests.test_drivers import user
 from delivery_management.tests.test_returns import ReturnsTestCase, outstanding, stock
 
 
@@ -23,15 +21,19 @@ class PickupTestCase(ReturnsTestCase):
 
 		ensure_refund_modes()
 		self.transit = frappe.db.get_single_value("Delivery Settings", "transit_warehouse")
-		self.driver = user("_dm.pickup.driver@example.com", "TV Driver")
+		self.driver = self.routes.driver  # goods returns go with the booked car's main driver
 
 	def delivered_order(self, lines, serials, **kw):
 		si, so = self.order(lines, **kw)
 		self.deliver(so, serials)
 		return si, so
 
-	def slot(self):
-		return {"delivery_date": str(self.slot_date), "delivery_time": "16:00:00"}
+	def slot(self, time=None):
+		"""A free pickup time of the car on the day."""
+		return {**self.car_time(self.slot_date, time or self.free_pickup_time(self.slot_date)), "load_at": None}
+
+	def stop(self, name):
+		return self.planned_stop(pickup.RR, name)
 
 	def request(self, si, item, qty=1, serials=None):
 		"""Customer Service on the call: the ticket and its time in one step."""
@@ -54,19 +56,16 @@ class TestPickup(PickupTestCase):
 		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
 		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
 		req = frappe.get_doc(pickup.RR, name)
-		# Booked on the call: the slot is held.
-		self.assertEqual((req.status, req.return_value, req.max_refund), ("Booked", 100, 100))
-		self.assertTrue(get_reservations(pickup.RR, name))
+		# Booked on the call: a Pickup stop of the car, its main driver collects.
+		self.assertEqual((req.status, req.return_value, req.max_refund), ("Assigned", 100, 100))
+		self.assertEqual((req.car, req.driver), (self.routes.car, self.driver))
+		stop = frappe.db.get_value("Car Stop", self.stop(name), ["stop_type", "units"], as_dict=True)
+		self.assertEqual((stop.stop_type, stop.units), ("Pickup", 1))
 		# Held: the POS cannot return the same TV while the pickup is open.
 		line = returns.get_sale(si)["lines"][0]
 		self.assertEqual((line["max_return"], line["serial_nos"]), (1, ["_DMTV-M-2"]))
-		# It waits in Driver Assignment among the TV orders.
-		from delivery_management.api.drivers import get_assignment_orders
-
-		rows = get_assignment_orders("Non AC", search=name)["rows"]
-		self.assertEqual([(r["kind"], r["name"]) for r in rows], [("return", name)])
-
-		pickup.assign(name, self.driver)
+		# Not an AC Tech job: nobody assigns it by hand.
+		self.assertRaisesRegex(frappe.ValidationError, "car booked", pickup.assign, name, self.driver)
 		# The money needs the way and the customer's signature.
 		lines = [{"si_detail": req.items[0].si_detail, "serial_nos": ["_DMTV-M-1"]}]
 		self.assertRaises(frappe.ValidationError, pickup.collect, name, lines, 1, None, SIGNATURE)
@@ -74,6 +73,8 @@ class TestPickup(PickupTestCase):
 		self.assertRaises(frappe.ValidationError, pickup.collect, name, [{**lines[0], "serial_nos": ["_DMTV-M-2"]}])
 		in_transit = stock(self.w.tv, self.transit)
 		self.collect_all(name, "Cash")
+		self.assertIsNone(self.stop(name))
+		self.assertEqual(frappe.db.get_value("Car Stop", req.stop, "state"), "Done")
 		req.reload()
 		self.assertEqual((req.status, req.customer_took_money, req.refund_mode, req.refund_amount), ("Collected", 1, "Cash", 100))
 		self.assertTrue(req.refund_signature)
@@ -105,16 +106,14 @@ class TestPickup(PickupTestCase):
 	def test_money_by_another_way_or_kept_as_credit(self):
 		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
 		first = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
-		pickup.assign(first, self.driver)
 		self.collect_all(first, "Benefit")
 		req = frappe.get_doc(pickup.RR, first)
 		pe = frappe.db.get_value("Payment Entry", req.refund_entry, ["paid_from", "paid_amount", "mode_of_payment"], as_dict=True)
 		self.assertEqual((pe.mode_of_payment, flt(pe.paid_amount)), ("Benefit", 100))
-		self.assertEqual(frappe.db.get_value("Account", pe.paid_from, "account_name"), "Benefit")
+		self.assertEqual(pe.paid_from, get_bank_cash_account("Benefit", req.company)["account"])  # the mode's account
 		self.assertFalse(frappe.db.exists("Driver Cash", {"return_request": first}))
 
 		second = self.request(si, self.w.tv, 1, ["_DMTV-M-2"])
-		pickup.assign(second, self.driver)
 		self.collect_all(second)
 		req = frappe.get_doc(pickup.RR, second)
 		self.assertFalse(req.refund_entry)
@@ -123,14 +122,15 @@ class TestPickup(PickupTestCase):
 	def test_not_home_left_and_cancel(self):
 		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
 		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
-		pickup.assign(name, self.driver)
+		went = frappe.db.get_value(pickup.RR, name, "stop")
 		self.assertRaises(frappe.ValidationError, pickup.not_home, name)  # a note is needed
 		pickup.not_home(name, "No answer")
-		self.assertEqual(frappe.db.get_value(pickup.RR, name, "status"), "New")
-		self.assertFalse(get_reservations(pickup.RR, name))
+		self.assertEqual(frappe.db.get_value(pickup.RR, name, ["status", "car", "stop"]), ("New", None, None))
+		# The car went: the stop stays as history and gives back its room.
+		self.assertEqual(frappe.db.get_value("Car Stop", went, "state"), "Missed")
+		self.assertIsNone(self.stop(name))
 		pickup.book(name, self.slot())
-		self.assertTrue(get_reservations(pickup.RR, name))
-		pickup.assign(name, self.driver)
+		self.assertTrue(self.stop(name))
 		req = frappe.get_doc(pickup.RR, name)
 		self.assertRaises(frappe.ValidationError, pickup.collect, name, [{"si_detail": req.items[0].si_detail,
 			"refused": 1}])  # a reason is needed
@@ -139,8 +139,9 @@ class TestPickup(PickupTestCase):
 		self.assertFalse(frappe.db.get_value(pickup.RR, name, "delivery_date"))
 		self.assertRaises(frappe.ValidationError, pickup.cancel, name)  # a reason is needed
 		pickup.book(name, self.slot())
+		booked = self.stop(name)
 		pickup.cancel(name, "Customer keeps it")
-		self.assertFalse(get_reservations(pickup.RR, name))
+		self.assertFalse(frappe.db.exists("Car Stop", booked))  # never went: the time is simply free
 		self.assertEqual(returns.get_sale(si)["lines"][0]["max_return"], 2)  # no longer held
 
 	def test_shared_discount(self):
@@ -176,9 +177,9 @@ class TestCancelRules(PickupTestCase):
 		from delivery_management.orders.sales_order import update_status
 
 		si, so = self.order([(self.w.tv, 1, 100)])
-		self.assertTrue(get_reservations("Sales Order", so))
+		stop = self.planned_stop("Delivery Note", self.notes(so)[0])
 		update_status("Closed", so)
-		self.assertFalse(get_reservations("Sales Order", so))
+		self.assertFalse(frappe.db.exists("Car Stop", stop))
 		self.assertFalse(self.notes(so))
 		self.assertRaises(frappe.ValidationError, update_status, "Draft", so)  # no re-open
 

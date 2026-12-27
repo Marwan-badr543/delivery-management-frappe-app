@@ -2,8 +2,8 @@
 
 Access (System Manager = admin in the old system):
 * Driver Assignment: System Manager / Delivery Manager.
-* Delivery Schedule: drivers see only the Delivery Notes assigned to them; System
-  Manager / Delivery Manager see all.
+* Delivery Schedule: everyone sees all orders (a filter shows one's own). Acting on an order:
+  the staff of its car (TV / other goods), its AC Tech (AC), System Manager / Delivery Manager.
 * Installation Statistics: only System Manager sees everyone; others see their own numbers.
 """
 
@@ -21,6 +21,7 @@ from delivery_management.drivers import assignment as asg
 from delivery_management.drivers.delivery_note import DELIVERED, ON_THE_WAY, RETURNED, sales_order_of
 from delivery_management.drivers import stats
 from delivery_management.orders import payments
+from delivery_management.routes import cars as car_utils
 from delivery_management.returns import service as returns
 from delivery_management.transit import cash
 from delivery_management.transit import service as transit
@@ -62,13 +63,22 @@ def _require_staff():
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
+def can_act(row, user: str | None = None) -> bool:
+	"""AC: its AC Tech. Other orders: the staff of its car. Managers: all."""
+	user = user or frappe.session.user
+	if asg.can_manage(user):
+		return True
+	if row.get("order_type", row.get("dm_delivery_type")) == asg.TYPE_AC:
+		return row.get("driver", row.get("dm_driver")) == user
+	car = row.get("car", row.get("dm_car"))
+	return bool(car) and car_utils.can_act(car, user)
+
+
 def _require_order_access(delivery_note: str) -> None:
-	"""Managers: any Delivery Note. Drivers: only those assigned to them."""
-	if asg.can_manage():
-		return
-	if asg.is_driver() and frappe.db.get_value(DN, delivery_note, "dm_driver") == frappe.session.user:
-		return
-	frappe.throw(_("This order is not assigned to you."), frappe.PermissionError)
+	"""Acting on an order (see :func:`can_act`)."""
+	row = frappe.db.get_value(DN, delivery_note, ["dm_delivery_type", "dm_driver", "dm_car"], as_dict=True)
+	if not row or not can_act(row):
+		frappe.throw(_("Only the staff of this order's car (or its AC Tech) can do this."), frappe.PermissionError)
 
 
 def _type(order_type: str) -> str:
@@ -91,7 +101,7 @@ _ROW_FIELDS = """dn.name, dn.customer, dn.customer_name, dn.contact_mobile, dn.d
 	dn.dm_delivery_date as delivery_date, dn.dm_delivery_time as delivery_time,
 	dn.dm_ac_installation_date as ac_date, dn.dm_ac_units as ac_units, dn.dm_block_no as block_no,
 	dn.dm_road_no as road_no, dn.dm_building_no as building_no, dn.shipping_address, dn.address_display,
-	dn.grand_total, dn.posting_date"""
+	dn.grand_total, dn.posting_date, dn.dm_car as car, dn.dm_latitude as latitude, dn.dm_longitude as longitude"""
 
 
 def format_address(row) -> str:
@@ -178,6 +188,7 @@ def _finish_rows(rows) -> list[dict]:
 		r.payment = pay.get(r.name)
 		r.work_date = (r.ac_date or r.delivery_date) if r.order_type == asg.TYPE_AC else r.delivery_date
 		r.delivery_time = r.delivery_time and str(r.delivery_time)
+		r.can_act = can_act(r)
 		for f in ("shipping_address", "address_display", "contact_mobile"):
 			r.pop(f, None)
 	return rows
@@ -208,7 +219,9 @@ def get_assignment_orders(order_type, search=None, assigned_status=None, driver=
 	"""Delivery Notes not delivered yet (draft: in the store, out with the driver or coming
 	back) of one type, earliest first: the driver can change at any of these times."""
 	_require_manager()
-	order_type = _type(order_type)
+	if _type(order_type) != asg.TYPE_AC:
+		frappe.throw(_("Driver Assignment is for AC orders. TV and other orders go with their car (Car Routes)."))
+	order_type = asg.TYPE_AC
 	date_col = _date_column(order_type)
 	conditions = ["dn.docstatus = 0", "dn.is_return = 0", "dn.dm_delivery_type = %(type)s"]
 	values = {"type": order_type}
@@ -232,14 +245,9 @@ def get_assignment_orders(order_type, search=None, assigned_status=None, driver=
 	where = " and ".join(conditions)
 	# The page offers 10 to 100 per page: never more, whatever is asked.
 	limit, offset = min(cint(limit) or 20, 100), max(cint(offset), 0)
-	# Support trips (TV only) and return pickups share the slots: listed with the orders, one
-	# sorted page of all.
+	# AC return pickups are listed with the orders, one sorted page of all.
 	parts = [f"""select 'dn' as kind, dn.name, {date_col} as d, dn.dm_delivery_time as tm from `tabDelivery Note` dn
 		where {where}"""]
-	if order_type == asg.TYPE_NON_AC:
-		ticket_where, ticket_values = _ticket_trip_filters(assigned_status, driver, area, delivery_date, search)
-		parts.append(f"select 'ticket', i.name, i.sm_trip_date, i.sm_trip_time from `tabIssue` i where {ticket_where}")
-		values.update(ticket_values)
 	return_where, return_values = _return_filters(order_type, assigned_status, driver, area, delivery_date, search)
 	parts.append(f"""select 'return', rr.name, rr.delivery_date, rr.delivery_time from `tabReturn Request` rr
 		where {return_where}""")
@@ -252,7 +260,6 @@ def get_assignment_orders(order_type, search=None, assigned_status=None, driver=
 	by_name = {r.name: r for r in _finish_rows(frappe.db.sql(
 		f"select {_ROW_FIELDS} from `tabDelivery Note` dn where dn.name in %(names)s", {"names": dns},
 		as_dict=True))} if dns else {}
-	by_name.update({r["name"]: r for r in _ticket_rows([k.name for k in keys if k.kind == "ticket"])})
 	by_name.update({r["name"]: r for r in _return_rows([k.name for k in keys if k.kind == "return"])})
 	rows = [by_name[k.name] for k in keys if k.name in by_name]
 	return {"rows": rows, "total": total, "untyped": untyped_orders(),
@@ -268,15 +275,6 @@ def driver_loads(order_type: str, day) -> dict:
 		where {_date_column(order_type)} = %(day)s and dn.docstatus < 2 and dn.is_return = 0
 		and dn.dm_delivery_type = %(type)s and dn.dm_driver is not null and dn.dm_driver != ''
 		group by dn.dm_driver""", {"day": day, "type": order_type})}
-	if order_type == asg.TYPE_NON_AC:
-		from delivery_management.customer_support import tickets as t
-
-		for driver, n, left in frappe.db.sql("""select sm_driver, count(*), sum(sm_step in %(trip_steps)s) from `tabIssue`
-				where sm_trip_date = %(day)s and sm_driver is not null and sm_driver != '' group by sm_driver""",
-				{"day": day, "trip_steps": t.TRIP_STEPS}):
-			row = loads.setdefault(driver, [0, 0])
-			row[0] += cint(n)
-			row[1] += cint(left)
 	return loads
 
 
@@ -308,48 +306,6 @@ def _return_rows(names: list[str]) -> list[dict]:
 
 	rows = frappe.get_all(pickup.RR, filters={"name": ["in", names]}, fields=pickup.LIST_FIELDS)
 	return [frappe._dict(as_order_row(r)) for r in pickup.with_items(rows)]
-
-
-def _ticket_trip_filters(assigned_status, driver, area, delivery_date, search) -> tuple[str, dict]:
-	"""Support tickets with a trip (pickup or return) not done yet, as the order filters."""
-	from delivery_management.customer_support import tickets as t
-
-	conditions = ["i.sm_step in %(trip_steps)s"]
-	values = {"trip_steps": t.TRIP_STEPS}
-	if assigned_status == "assigned":
-		conditions.append("i.sm_driver is not null and i.sm_driver != ''")
-	elif assigned_status == "unassigned":
-		conditions.append("(i.sm_driver is null or i.sm_driver = '')")
-	if driver:
-		conditions.append("i.sm_driver = %(driver)s")
-	if area:
-		conditions.append("i.sm_area = %(area)s")
-	if delivery_date:
-		conditions.append("i.sm_trip_date = %(day)s")
-	if search:
-		conditions.append("""(i.name like %(search)s or i.customer_name like %(search)s
-			or i.sm_customer_phone like %(search)s or i.customer like %(search)s)""")
-	return " and ".join(conditions), values
-
-
-def _ticket_rows(names: list[str]) -> list[dict]:
-	"""Support trips in the shape of the order rows (``kind`` = ticket)."""
-	if not names:
-		return []
-	from delivery_management.api.support import _rows
-	from delivery_management.customer_support import tickets as t
-
-	rows = []
-	for r in _rows(["name in %(names)s"], {"names": names}):
-		rows.append(frappe._dict({
-			"kind": "ticket", "name": r["name"], "customer": r["customer"], "customer_name": r["customer_name"],
-			"phone": r["customer_phone"], "address": r["address"], "area": r["area"],
-			"delivery_date": r["trip_date"], "work_date": r["trip_date"], "delivery_time": r["trip_time"],
-			"driver": r["driver"], "driver_name": r["driver_name"], "order_type": "Maintenance",
-			"trip": _("Pickup") if r["step"] == t.STEP_PICKUP else _("Return"), "step": r["step"],
-			"subject": r["subject"], "item_code": r["item_code"], "under_warranty": r["under_warranty"],
-		}))
-	return rows
 
 
 def untyped_orders() -> list[dict]:
@@ -394,21 +350,34 @@ def set_ac_limit(driver, work_date, max_orders=None):
 
 
 @frappe.whitelist()
-def get_schedule(order_type, start_date=None, end_date=None, status=None, search=None, driver=None, area=None):
-	"""Assigned Delivery Notes out of the store (On the way, Returned) or delivered in a date
-	range. A driver gets only his own."""
+def get_schedule(order_type, start_date=None, end_date=None, status=None, search=None, driver=None, area=None,
+		mine=0, car=None):
+	"""Delivery Notes out of the store (On the way, Returned) or delivered in a date range.
+	Everyone sees all. ``mine``: only the user's own (his cars' orders, or his AC jobs)."""
 	_require_staff()
 	order_type = _type(order_type)
 	date_col = _date_column(order_type)
 	start = getdate(start_date or nowdate())
 	end = getdate(end_date or add_months(start, 1))
 	conditions = ["dn.docstatus < 2", "dn.is_return = 0", "dn.dm_delivery_type = %(type)s",
-		"dn.dm_delivery_status in %(states)s", "dn.dm_driver is not null and dn.dm_driver != ''",
+		# Out of the store (with a driver), or booked and still in the store (a car / an AC Tech given).
+		"""((dn.dm_delivery_status in %(states)s and ifnull(dn.dm_driver, '') != '')
+			or (dn.docstatus = 0 and ifnull(dn.dm_delivery_status, '') = ''
+				and (ifnull(dn.dm_car, '') != '' or ifnull(dn.dm_driver, '') != '')))""",
 		f"{date_col} between %(start)s and %(end)s"]
 	values = {"type": order_type, "start": start, "end": end, "states": (ON_THE_WAY, RETURNED, DELIVERED)}
-	if not asg.can_manage():
+	my_cars = None
+	if cint(mine) and order_type == asg.TYPE_AC:
 		conditions.append("dn.dm_driver = %(me)s")
 		values["me"] = frappe.session.user
+	elif cint(mine):
+		my_cars = car_utils.cars_of()
+		conditions.append("dn.dm_car in %(my_cars)s")
+		values["my_cars"] = tuple(my_cars) or ("",)
+	elif car and order_type != asg.TYPE_AC:
+		my_cars = [car]
+		conditions.append("dn.dm_car = %(car)s")
+		values["car"] = car
 	elif driver:
 		conditions.append("dn.dm_driver = %(driver)s")
 		values["driver"] = driver
@@ -432,33 +401,56 @@ def get_schedule(order_type, start_date=None, end_date=None, status=None, search
 	from delivery_management.returns import pickup
 
 	returns = schedule_rows("AC" if order_type == asg.TYPE_AC else "Goods", start, end,
-		driver=driver if asg.can_manage() else None, search=search, area=area)
+		driver=driver, search=search, area=area, cars=my_cars)
+	for r in returns:
+		r["can_act"] = can_act({"order_type": order_type, "driver": r.get("driver"), "car": r.get("car")})
+	if order_type != asg.TYPE_AC:  # the maintenance visits go with the TV / Non AC orders
+		from delivery_management.api.support import schedule_trips
+
+		visits = schedule_trips(start, end, search=search, cars=my_cars, area=area)
+		for r in visits:
+			r["can_act"] = can_act({"order_type": order_type, "driver": r.get("driver"), "car": r.get("car")})
+		returns = returns + visits
 	if returns:
-		rows = sorted(rows + returns, key=lambda r: (str(r.get("work_date") or ""), str(r.get("delivery_time") or ""),
+		rows = sorted(rows + returns, key=lambda r: (str(r.get("work_date") or ""), _hhmm(r.get("delivery_time")),
 			r.get("name")))
 	# Count per status on the rows already read (one pass, at most the 1000-row cap), then keep
 	# the chosen status: no second query.
 	return_state = {pickup.ASSIGNED: "on_the_way", pickup.COLLECTED: "returned", pickup.DONE: "delivered"}
 	note_state = {ON_THE_WAY: "on_the_way", RETURNED: "returned", DELIVERED: "delivered"}
-	counts = {"on_the_way": 0, "returned": 0, "delivered": 0}
+	counts = {"booked": 0, "on_the_way": 0, "returned": 0, "delivered": 0}
 	for r in rows:
-		r["state"] = return_state.get(r.get("status")) if r.get("kind") == "return" \
-			else note_state.get(r.get("dm_delivery_status"))
+		if r.get("kind") == "maintenance":
+			r["state"] = {"Done": "delivered", ON_THE_WAY: "on_the_way"}.get(r.get("status"), "booked")
+		elif r.get("kind") == "return":
+			r["state"] = return_state.get(r.get("status"))
+		else:
+			r["state"] = note_state.get(r.get("dm_delivery_status"), "booked")
 		if r["state"] in counts:
 			counts[r["state"]] += 1
 	counts["all"] = len(rows)
-	if status in ("on_the_way", "returned", "delivered"):
+	if status in ("booked", "on_the_way", "returned", "delivered"):
 		rows = [r for r in rows if r["state"] == status]
-	return {"rows": rows, "counts": counts, "start_date": start, "end_date": end, "can_manage": asg.can_manage()}
+	return {"rows": rows, "counts": counts, "start_date": start, "end_date": end, "can_manage": asg.can_manage(),
+		"my_cars": car_utils.cars_of()}
+
+
+def _hhmm(value) -> str:
+	"""A time (timedelta "8:15:00", "13:30", None) as "08:15", so times sort as times, not as text."""
+	if not value:
+		return ""
+	h, _sep, rest = str(value).partition(":")
+	return f"{int(h):02d}:{rest[:2]}" if h.isdigit() else str(value)
 
 
 @frappe.whitelist()
 def get_order_detail(delivery_note):
-	_require_order_access(delivery_note)
+	_require_staff()  # everyone sees every order; the buttons follow ``can_act``
 	dn = frappe.get_doc(DN, delivery_note)
 	row = frappe.db.sql(f"select {_ROW_FIELDS} from `tabDelivery Note` dn where dn.name = %s", delivery_note,
 		as_dict=True)[0]
 	row = _finish_rows([row])[0]
+	row.stops = route_stops(dn.name)
 	serials = {line.key: line.serials for line in transit.stock_lines(dn)} if dn.docstatus == 0 else {}
 	row.items = [{"name": i.name, "item_code": i.item_code, "item_name": i.item_name, "qty": i.qty, "uom": i.uom,
 		"serial_no": i.serial_no, "returned_qty": flt(i.qty) - returns.net_qty(i),
@@ -479,6 +471,14 @@ def get_order_detail(delivery_note):
 	return row
 
 
+def route_stops(delivery_note: str) -> list[dict]:
+	"""The order's car stops (planned, done, missed), newest first."""
+	from delivery_management.routes import engine
+
+	return [{"car": s.car, "date": str(s.stop_date), "time": str(s.start_time)[:5], "state": s.state,
+		"store": s.store} for s in reversed(engine.stops_of(DN, delivery_note))]
+
+
 def sale_documents(dn) -> list[dict]:
 	"""The order's invoices and their Credit Notes, for the driver to print."""
 	invoices = (payment_summary([dn.name]).get(dn.name) or {}).get("invoices") or []
@@ -493,7 +493,7 @@ def sale_documents(dn) -> list[dict]:
 @frappe.whitelist()
 def print_sale_document(delivery_note, invoice):
 	"""PDF of an invoice or Credit Note of the order (drivers have no rights on invoices)."""
-	_require_order_access(delivery_note)
+	_require_staff()
 	if invoice not in {d.name for d in sale_documents(frappe.get_doc(DN, delivery_note))}:
 		frappe.throw(_("{0} is not an invoice of this order.").format(invoice), frappe.PermissionError)
 	with _with_full_rights():

@@ -48,7 +48,8 @@ class SalesStatsCase(OrdersTestCase):
 		invoice = self.w.draft_invoice(lines)
 		ac = any(code == self.w.ac for code, _q, _r in lines)
 		other = any(code != self.w.ac for code, _q, _r in lines)
-		delivery = {**self.delivery, "ac_date": self.delivery["ac_date"] if ac else None}
+		delivery = {**self.delivery, "ac_date": self.delivery["ac_date"] if ac else None,
+			"delivery_time": self.free_car_time(self.slot_date, lines)}
 		if not other:
 			delivery.update(delivery_date=None, delivery_time=None)
 		name = service.submit_pos_order(invoice, dict(DATA), delivery, unpaid=unpaid)["name"]

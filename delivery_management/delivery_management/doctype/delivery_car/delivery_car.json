@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "car_name",
+  "is_active",
+  "color",
+  "column_break_1",
+  "shift_start",
+  "shift_end",
+  "max_units",
+  "people_section",
+  "main_driver",
+  "main_driver_name",
+  "staff"
+ ],
+ "fields": [
+  {
+   "fieldname": "car_name",
+   "fieldtype": "Data",
+   "label": "Car Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Inactive cars get no new stops. Their booked stops stay."
+  },
+  {
+   "fieldname": "color",
+   "fieldtype": "Color",
+   "label": "Map Colour"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "shift_start",
+   "fieldtype": "Time",
+   "label": "Shift Start",
+   "reqd": 1,
+   "default": "08:00:00",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "shift_end",
+   "fieldtype": "Time",
+   "label": "Shift End",
+   "reqd": 1,
+   "default": "18:00:00",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "max_units",
+   "fieldtype": "Int",
+   "label": "Max Units in the Car",
+   "description": "TV and AC units the car can carry at once. Empty = the default in Delivery Settings (12)."
+  },
+  {
+   "fieldname": "people_section",
+   "fieldtype": "Section Break",
+   "label": "People"
+  },
+  {
+   "fieldname": "main_driver",
+   "fieldtype": "Link",
+   "label": "Main Driver",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Holds the money and the goods of the car's orders and appears in Installation Statistics."
+  },
+  {
+   "fieldname": "main_driver_name",
+   "fieldtype": "Data",
+   "label": "Main Driver Name",
+   "fetch_from": "main_driver.full_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "staff",
+   "fieldtype": "Table",
+   "label": "Staff",
+   "options": "Delivery Car Staff",
+   "description": "Everyone who works in this car. They can act on its stops. The main driver is added automatically."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Delivery Management",
+ "name": "Delivery Car",
+ "owner": "Administrator",
+ "states": [],
+ "autoname": "field:car_name",
+ "naming_rule": "By fieldname",
+ "description": "A car that delivers TV / non-AC orders and makes the maintenance and return trips. Its staff see and work its stops in Delivery Schedule.",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Delivery Manager"
+  },
+  {
+   "read": 1,
+   "role": "TV Driver"
+  },
+  {
+   "read": 1,
+   "role": "AC Tech"
+  },
+  {
+   "read": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "role": "Support Team"
+  },
+  {
+   "read": 1,
+   "role": "Stock User"
+  },
+  {
+   "read": 1,
+   "role": "Maintenance Technician"
+  }
+ ],
+ "search_fields": "car_name,main_driver_name",
+ "sort_field": "car_name",
+ "sort_order": "ASC",
+ "title_field": "car_name",
+ "track_changes": 1
+}

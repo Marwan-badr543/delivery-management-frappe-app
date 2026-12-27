@@ -26,11 +26,30 @@
   "ac_excluded_item_groups",
   "ac_excluded_items",
   "ac_rule_note",
+  "tv_classification_section",
+  "tv_items",
+  "tv_item_groups",
+  "column_break_tv",
+  "tv_excluded_items",
+  "tv_rule_note",
+  "routes_tab",
+  "routes_section",
+  "default_car_units",
+  "far_order_minutes",
+  "store_loading_minutes",
+  "suggestions_count",
+  "column_break_routes",
+  "no_install_minutes",
+  "ticket_pickup_minutes",
+  "goods_return_minutes",
+  "wall_installation_items",
+  "workshop_section",
+  "workshop_latitude",
+  "column_break_ws",
+  "workshop_longitude",
   "drivers_tab",
   "drivers_section",
   "ac_tech_max_orders_per_day",
-  "tv_driver_gap_hours",
-  "tv_driver_gap_hours_manager",
   "column_break_3",
   "delivery_charge_item",
   "ac_tech_day_limits_section",
@@ -46,10 +65,6 @@
   "support_maint_service_person",
   "tv_tab",
   "tv_accounts_section",
-  "tv_items",
-  "tv_item_groups",
-  "tv_excluded_items",
-  "tv_rule_note",
   "column_break_6",
   "tv_account_host",
   "tv_account_port",
@@ -89,10 +104,10 @@
   },
   {
    "default": "2",
-   "description": "Disable same-day slots starting less than this many hours from now (a slot starting exactly at now + lead time is also disabled).",
+   "description": "Same-day arrival times start at least this many hours from now.",
    "fieldname": "slot_lead_time_hours",
    "fieldtype": "Float",
-   "label": "Slot Lead Time Hours",
+   "label": "Lead Time Hours",
    "reqd": 1
   },
   {
@@ -161,7 +176,7 @@
   {
    "fieldname": "ac_tab",
    "fieldtype": "Tab Break",
-   "label": "AC"
+   "label": "AC and TV Items"
   },
   {
    "fieldname": "classification_section",
@@ -201,6 +216,130 @@
    "options": "<p class='text-muted small'>Excluded lines are <b>AC accessories</b>: they travel with the AC installation when the order has AC units, and need a normal delivery slot only when the order has no AC unit.</p>"
   },
   {
+   "fieldname": "tv_classification_section",
+   "fieldtype": "Section Break",
+   "label": "TV Classification"
+  },
+  {
+   "fieldname": "tv_items",
+   "fieldtype": "Table MultiSelect",
+   "label": "TV Items",
+   "options": "Delivery TV Item"
+  },
+  {
+   "fieldname": "tv_item_groups",
+   "fieldtype": "Table MultiSelect",
+   "label": "TV Item Groups",
+   "options": "Delivery TV Item Group"
+  },
+  {
+   "fieldname": "column_break_tv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tv_excluded_items",
+   "fieldtype": "Table MultiSelect",
+   "label": "Excluded Items (from TV Item Groups)",
+   "options": "Delivery TV Item"
+  },
+  {
+   "fieldname": "tv_rule_note",
+   "fieldtype": "HTML",
+   "label": "TV Rule Note",
+   "options": "<p class='text-muted small'>A <b>TV</b> is a <b>TV Item</b>, or an item in a <b>TV Item Group</b> (sub-groups included) that is not an <b>Excluded Item</b>. TVs and AC units are the only items that take space in a car. A POS sale also gets one TV account per TV unit.</p>"
+  },
+  {
+   "fieldname": "routes_tab",
+   "fieldtype": "Tab Break",
+   "label": "Car Routes"
+  },
+  {
+   "fieldname": "routes_section",
+   "fieldtype": "Section Break",
+   "label": "Suggested Times",
+   "description": "The same rules as the old website's time suggestions. Times are suggested over every active car (Delivery Car)."
+  },
+  {
+   "fieldname": "default_car_units",
+   "fieldtype": "Int",
+   "label": "Default Car Units",
+   "default": "12",
+   "description": "TV and AC units a car carries at once, when the car has no limit of its own."
+  },
+  {
+   "fieldname": "far_order_minutes",
+   "fieldtype": "Int",
+   "label": "Far Stop (Drive Minutes)",
+   "default": "40",
+   "description": "For a car with no stops yet: a stop this far from the store is placed in the middle of the shift."
+  },
+  {
+   "fieldname": "store_loading_minutes",
+   "fieldtype": "Int",
+   "label": "Loading Minutes",
+   "default": "10",
+   "description": "Minutes a car needs to load at a store or the workshop (and to unload at the workshop)."
+  },
+  {
+   "fieldname": "suggestions_count",
+   "fieldtype": "Int",
+   "label": "Times Suggested",
+   "default": "10"
+  },
+  {
+   "fieldname": "column_break_routes",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "no_install_minutes",
+   "fieldtype": "Int",
+   "label": "Minutes for an Order without Installation",
+   "default": "30",
+   "description": "Used when the items of an order have no install minutes (Item: Table / Wall Install Minutes)."
+  },
+  {
+   "fieldname": "ticket_pickup_minutes",
+   "fieldtype": "Int",
+   "label": "Ticket Pickup Minutes",
+   "default": "15",
+   "description": "Minutes at the customer to take an item for repair. The return takes the item's install minutes."
+  },
+  {
+   "fieldname": "goods_return_minutes",
+   "fieldtype": "Int",
+   "label": "Goods Return Pickup Minutes",
+   "default": "15"
+  },
+  {
+   "fieldname": "wall_installation_items",
+   "fieldtype": "Table MultiSelect",
+   "label": "Wall Installation Items",
+   "options": "Delivery TV Item",
+   "description": "Service items that mean a wall installation. In an order with one, that many TVs take their Wall Install Minutes instead of their Table Install Minutes."
+  },
+  {
+   "fieldname": "workshop_section",
+   "fieldtype": "Section Break",
+   "label": "Workshop on the Map",
+   "description": "Where the workshop is. Cars bring customers' items here after a ticket pickup and load repaired items here before a ticket return."
+  },
+  {
+   "fieldname": "workshop_latitude",
+   "fieldtype": "Float",
+   "label": "Workshop Latitude",
+   "precision": "7"
+  },
+  {
+   "fieldname": "column_break_ws",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "workshop_longitude",
+   "fieldtype": "Float",
+   "label": "Workshop Longitude",
+   "precision": "7"
+  },
+  {
    "fieldname": "drivers_tab",
    "fieldtype": "Tab Break",
    "label": "Drivers"
@@ -216,22 +355,6 @@
    "label": "AC Tech Max AC Units per Day",
    "non_negative": 1,
    "description": "How many AC units one AC Tech can install on one day (an order with more units than he has left cannot go to him). 0 = no limit. Exceptions per technician and day are in the AC Tech Day Limits table below."
-  },
-  {
-   "fieldname": "tv_driver_gap_hours",
-   "fieldtype": "Float",
-   "label": "TV Driver Gap (Hours)",
-   "default": "1",
-   "non_negative": 1,
-   "description": "A TV driver is busy for this many hours before and after each of his orders. Used when a Delivery Manager assigns."
-  },
-  {
-   "fieldname": "tv_driver_gap_hours_manager",
-   "fieldtype": "Float",
-   "label": "TV Driver Gap for System Manager (Hours)",
-   "default": "0.5",
-   "non_negative": 1,
-   "description": "The same gap when a System Manager assigns (the old admin window)."
   },
   {
    "fieldname": "column_break_3",
@@ -324,30 +447,6 @@
    "label": "TV Accounts (POS)"
   },
   {
-   "fieldname": "tv_items",
-   "fieldtype": "Table MultiSelect",
-   "label": "TV Items",
-   "options": "Delivery TV Item"
-  },
-  {
-   "fieldname": "tv_item_groups",
-   "fieldtype": "Table MultiSelect",
-   "label": "TV Item Groups",
-   "options": "Delivery TV Item Group"
-  },
-  {
-   "fieldname": "tv_excluded_items",
-   "fieldtype": "Table MultiSelect",
-   "label": "Excluded Items (from TV Item Groups)",
-   "options": "Delivery TV Item"
-  },
-  {
-   "fieldname": "tv_rule_note",
-   "fieldtype": "HTML",
-   "label": "TV Rule Note",
-   "options": "<p class='text-muted small'>A POS sale gets one TV account per unit of a <b>TV Item</b>, or of an item in a <b>TV Item Group</b> (sub-groups included) that is not an <b>Excluded Item</b>. The username and password are added to the notes of the invoice (and of the order). Orders made by hand in the desk get none.</p>"
-  },
-  {
    "fieldname": "column_break_6",
    "fieldtype": "Column Break"
   },
@@ -424,7 +523,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-23 12:00:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Settings",

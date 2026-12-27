@@ -1,0 +1,27 @@
+.cr-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.cr-date { display: flex; gap: 6px; align-items: center; }
+.cr-date input { width: 160px; }
+.cr-cars { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-car-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; font-size: 12px;
+	font-weight: 600; border: 1px solid var(--border-color); background: var(--card-bg, #fff); color: var(--text-color); }
+.cr-car-chip.off { opacity: .45; text-decoration: line-through; }
+.cr-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .cr-grid { grid-template-columns: 1fr; } }
+.cr-days { display: flex; flex-direction: column; gap: 12px; }
+.cr-blocks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cr-block a { cursor: pointer; margin-left: 4px; }
+.cr-stops { display: flex; flex-direction: column; }
+.cr-stop { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--border-color); }
+.cr-stop:first-child { border-top: 0; }
+.cr-stop.partner { padding-left: 28px; opacity: .8; }
+.cr-stop.done .cr-what b, .cr-stop.missed .cr-what b { text-decoration: line-through; color: var(--text-muted); }
+.cr-time { font-weight: 700; width: 46px; flex: none; font-variant-numeric: tabular-nums; }
+.cr-what { flex: 1; display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
+.cr-what small { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-acts { flex: none; }
+.cr-needs-list { display: flex; flex-direction: column; gap: 8px; max-height: 720px; overflow-y: auto; }
+.cr-need { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md, 8px); }
+.cr-need > div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cr-need small { color: var(--text-muted); }
+.cr-need button { align-self: flex-start; margin-top: 4px; }

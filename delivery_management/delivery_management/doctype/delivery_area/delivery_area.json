@@ -6,9 +6,7 @@
  "engine": "InnoDB",
  "field_order": [
   "area_name",
-  "enabled",
-  "column_break_1",
-  "cars_number"
+  "enabled"
  ],
  "fields": [
   {
@@ -26,23 +24,10 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Enabled"
-  },
-  {
-   "fieldname": "column_break_1",
-   "fieldtype": "Column Break"
-  },
-  {
-   "default": "1",
-   "description": "Maximum delivery orders per time slot in this area.",
-   "fieldname": "cars_number",
-   "fieldtype": "Int",
-   "in_list_view": 1,
-   "label": "Number of Cars",
-   "reqd": 1
   }
  ],
  "links": [],
- "modified": "2026-10-07 01:50:57.221090",
+ "modified": "2026-12-26 15:25:14.504357",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Area",

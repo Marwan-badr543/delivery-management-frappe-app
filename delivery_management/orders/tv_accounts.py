@@ -25,8 +25,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from delivery_management.slots.cart import _group_range, bundle_components, stock_qty
-from delivery_management.slots.settings import get_settings
+from delivery_management.slots.cart import bundle_components, get_tv_item_codes, stock_qty  # noqa: F401
 
 USERNAME_PREFIX = "ERP-"
 CREDENTIAL = re.compile(r"^(?:Username|Password) \((\d+)\): (.*)$")
@@ -69,25 +68,6 @@ def get_accounts_db() -> AccountsDB | None:
 		member_id=cint(doc.tv_account_member_id),
 		valid_days=cint(doc.tv_account_valid_days) or 365,
 	)
-
-
-def get_tv_item_codes(item_codes) -> set[str]:
-	"""The subset of ``item_codes`` that are TVs."""
-	settings = get_settings()
-	codes = {c for c in item_codes if c}
-	listed = codes & set(settings.tv_items)
-	rest = codes - listed - set(settings.tv_excluded_items)
-	roots = [r for r in (_group_range(g) for g in settings.tv_item_groups) if r]
-	if not rest or not roots:
-		return listed
-	rows = frappe.db.sql(
-		"""select i.name, g.lft, g.rgt
-		from `tabItem` i join `tabItem Group` g on g.name = i.item_group
-		where i.name in %(codes)s""",
-		{"codes": tuple(rest)},
-		as_dict=True,
-	)
-	return listed | {r.name for r in rows if any(r.lft >= lft and r.rgt <= rgt for lft, rgt in roots)}
 
 
 def tv_units(items) -> int:

@@ -159,7 +159,9 @@ class PosWorld:
 		item_group("_DM Goods")
 		self.ac = item("_DM AC 1.5T", "_DM AC Units", serial=1)
 		self.gas = item("_DM Gas Refill", "_DM AC Units", serial=0)
-		self.tv = item("_DM TV", "_DM Goods", serial=1)
+		item_group("_DM TV Group")
+		frappe.db.set_value("Item Group", "_DM TV Group", "dm_car_units", "1")  # a TV takes one unit in a car
+		self.tv = item("_DM TV", "_DM TV Group", serial=1)
 		self.pipe = item("_DM Copper Pipe", "_DM AC Accessory", serial=0)
 		self.service = item("_DM Install Fee", "_DM Goods", serial=0, stock=0)
 
@@ -184,6 +186,7 @@ class PosWorld:
 		settings.set("ac_item_groups", [{"item_group": "_DM AC"}])
 		settings.set("ac_excluded_item_groups", [{"item_group": "_DM AC Accessory"}])
 		settings.set("ac_excluded_items", [{"item_code": self.gas}])
+		settings.set("tv_items", [{"item_code": self.tv}])  # a TV takes one unit of space in a car
 		settings.save()
 
 	# --------------------------------------------------------------- POS payload
@@ -218,12 +221,13 @@ def send_out(delivery_note, serials=None):
 	none). ``serials``: ``{item: [..]}`` to scan; otherwise the serials already on the note,
 	or the oldest free ones in the store."""
 	from delivery_management.drivers import assignment as asg
-	from delivery_management.orders.serial_choice import free_serials
 	from delivery_management.transit import service as transit
 
+	if frappe.db.get_value("Delivery Note", delivery_note, "dm_delivery_type") != asg.TYPE_AC:
+		ensure_car_time(delivery_note)
 	dn = frappe.get_doc("Delivery Note", delivery_note)
 	if not dn.dm_driver:
-		role = asg.ROLE_AC if dn.dm_delivery_type == asg.TYPE_AC else asg.ROLE_TV
+		role = asg.ROLE_AC
 		email = f"_dm.transit.{role.split()[0].lower()}@example.com"
 		if not frappe.db.exists("User", email):
 			frappe.get_doc({"doctype": "User", "email": email, "first_name": f"Transit {role}",
@@ -231,6 +235,17 @@ def send_out(delivery_note, serials=None):
 		frappe.get_doc("User", email).add_roles(role)
 		frappe.db.set_value("Delivery Note", dn.name, "dm_driver", email)
 		dn.reload()
+	return transit.dispatch(dn.name, scans_for(dn, serials))
+
+
+def scans_for(dn, serials=None) -> dict:
+	"""What the store scans to send a note out: ``serials`` ({item: [..]}), else the serials on the
+	note, else the oldest free ones where its lines wait."""
+	from delivery_management.orders.serial_choice import free_serials
+	from delivery_management.transit import service as transit
+
+	if isinstance(dn, str):
+		dn = frappe.get_doc("Delivery Note", dn)
 	pool = {code: list(sns) for code, sns in (serials or {}).items()}
 	scans, taken = {}, set()
 	for line in transit.stock_lines(dn):
@@ -242,7 +257,41 @@ def send_out(delivery_note, serials=None):
 		taken.update(mine[:need])
 		if line.item_code in pool:
 			pool[line.item_code] = pool[line.item_code][need:]
-	return transit.dispatch(dn.name, scans)
+	return scans
+
+
+def ensure_car_time(delivery_note):
+	"""A TV note made by hand gets the first suggested time of a car (one is made when the test has
+	none), as the office would pick in Car Routes. OSRM is answered by straight lines."""
+	from unittest.mock import patch
+
+	from delivery_management.routes import cars as car_utils
+	from delivery_management.routes import engine, stores
+	from delivery_management.routes import orders as route_orders
+
+	if frappe.db.get_value("Delivery Note", delivery_note, "dm_stop"):
+		return
+	main = frappe.db.get_single_value("Delivery Settings", "main_warehouse")
+	if not frappe.db.exists("Delivery Store", {"is_main": 1, "is_active": 1, "warehouse": main}):
+		# The test's own main store (the site's stores are off inside the test transaction).
+		frappe.db.sql("update `tabDelivery Store` set is_active = 0, is_main = 0")
+		frappe.db.delete("Delivery Store", {"warehouse": main})
+		frappe.get_doc({"doctype": "Delivery Store", "store_name": "_DM Main Store", "warehouse": main, "is_main": 1,
+			"latitude": MAIN_POINT[0], "longitude": MAIN_POINT[1]}).insert()
+	if not car_utils.cars():
+		RouteWorld._car("_DM Transit Car", tv_driver("_dm.transit.car@example.com"))
+	day = add_days(nowdate(), 200)
+	with patch("delivery_management.routes.osrm.table", side_effect=straight_minutes):
+		dn = frappe.get_doc("Delivery Note", delivery_note)
+		if not (dn.get("dm_latitude") and dn.get("dm_longitude")):
+			frappe.db.set_value("Delivery Note", dn.name, {"dm_latitude": CUSTOMER_POINT[0],
+				"dm_longitude": CUSTOMER_POINT[1]}, update_modified=False)
+			dn.reload()
+		options = engine.suggest(day, route_orders.note_need(dn))
+		if not options:
+			raise AssertionError(f"no car time for {dn.name} (stores: {stores.active_stores()})")
+		o = options[0]
+		route_orders.book_note(dn.name, o["car"], day, o["arrive"], o.get("load_at"))
 
 
 def deliver_note(delivery_note, serials=None):
@@ -251,3 +300,97 @@ def deliver_note(delivery_note, serials=None):
 
 	send_out(delivery_note, serials)
 	mark_delivered_by_office(delivery_note)
+
+
+# ---------------------------------------------------------------------------
+# Car routes
+# ---------------------------------------------------------------------------
+
+# Points in Bahrain (lat, lng). Straight-line minutes at 30 km/h stand in for OSRM.
+MAIN_POINT = (26.2100, 50.5800)
+BRANCH_POINT = (26.1300, 50.5550)
+CUSTOMER_POINT = (26.2235, 50.5876)
+FAR_POINT = (26.0500, 50.5100)
+
+
+def straight_minutes(points):
+	import math
+
+	def km(a, b):
+		dlat, dlng = math.radians(b[0] - a[0]), math.radians(b[1] - a[1])
+		h = math.sin(dlat / 2) ** 2 + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.sin(dlng / 2) ** 2
+		return 6371 * 2 * math.asin(math.sqrt(h))
+
+	return [[km(a, b) * 2 for b in points] for a in points]  # 30 km/h = 2 min per km
+
+
+class RouteWorld:
+	"""The main store and the branch as Delivery Stores, the workshop point, and one car with its
+	main driver. OSRM is answered by straight lines, so no map server is needed. Call
+	``stop()`` in tearDown (or use ``case.addCleanup``)."""
+
+	def __init__(self, case, main: str, branch: str | None = None, cars: int = 1):
+		from unittest.mock import patch
+
+		for target in ("delivery_management.routes.osrm.table",):
+			p = patch(target, side_effect=straight_minutes)
+			p.start()
+			case.addCleanup(p.stop)
+		p = patch("delivery_management.routes.osrm.road_legs",
+			side_effect=lambda pts: [[[a[1], a[0]], [b[1], b[0]]] for a, b in zip(pts, pts[1:])])
+		p.start()
+		case.addCleanup(p.stop)
+		frappe.db.set_single_value("Delivery Settings", {"workshop_latitude": MAIN_POINT[0] + 0.01,
+			"workshop_longitude": MAIN_POINT[1] + 0.01})
+		frappe.clear_document_cache("Delivery Settings", "Delivery Settings")
+		frappe.db.delete("Delivery Store", {"warehouse": ["in", [w for w in (main, branch) if w]]})
+		self.main_store = self._store("_DM Main Store", main, 1, MAIN_POINT)
+		self.branch_store = self._store("_DM Branch Store", branch, 0, BRANCH_POINT) if branch else None
+		self.drivers = [tv_driver(f"_dm.car{n}@example.com") for n in range(1, cars + 1)]
+		self.cars = [self._car(f"_DM Car {n}", d) for n, d in enumerate(self.drivers, 1)]
+		self.car = self.cars[0]
+		self.driver = self.drivers[0]
+		# Only these stores and cars plan (the site's own are off inside the test transaction).
+		frappe.db.sql("update `tabDelivery Car` set is_active = 0 where name not in %s", (tuple(self.cars),))
+		frappe.db.sql("update `tabDelivery Store` set is_active = 0 where name not in %s",
+			(tuple(s for s in (self.main_store, self.branch_store) if s),))
+
+	@staticmethod
+	def _store(name, wh, is_main, point):
+		if frappe.db.exists("Delivery Store", name):
+			frappe.delete_doc("Delivery Store", name, force=True)
+		return frappe.get_doc({"doctype": "Delivery Store", "store_name": name, "warehouse": wh, "is_main": is_main,
+			"latitude": point[0], "longitude": point[1]}).insert().name
+
+	@staticmethod
+	def _car(name, driver):
+		if frappe.db.exists("Delivery Car", name):
+			frappe.db.delete("Car Stop", {"car": name})
+			frappe.db.delete("Car Route", {"car": name})
+			frappe.db.delete("Car Blocked Time", {"car": name})
+			frappe.delete_doc("Delivery Car", name, force=True)
+		return frappe.get_doc({"doctype": "Delivery Car", "car_name": name, "shift_start": "08:00:00",
+			"shift_end": "20:00:00", "max_units": 12, "main_driver": driver,
+			"staff": [{"user": driver}]}).insert().name
+
+	@staticmethod
+	def best(answer: dict, **match) -> dict:
+		"""The first suggestion (best first) that matches ``match`` (e.g. ``car=..``, ``load_at=..``)."""
+		for o in answer["options"]:
+			if all(o.get(k) == v for k, v in match.items()):
+				return o
+		raise AssertionError(f"no suggestion with {match}: {answer}")
+
+	@staticmethod
+	def pos_delivery(option: dict, day, point=CUSTOMER_POINT, **extra) -> dict:
+		"""The POS payload's car-time fields for a chosen suggestion."""
+		return {"car": option["car"], "delivery_date": str(day), "delivery_time": option["arrive"],
+			"load_at": option.get("load_at"), "latitude": point[0], "longitude": point[1], **extra}
+
+
+def tv_driver(email):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc({"doctype": "User", "email": email, "first_name": email.split("@")[0],
+			"send_welcome_email": 0, "user_type": "System User"}).insert(ignore_permissions=True)
+	frappe.get_doc("User", email).add_roles("TV Driver")
+	return email

@@ -1,8 +1,6 @@
 """Phase 3: Delivery Note order type, driver availability / assignment, permissions,
 installation statistics, POS order rules (AC/non-AC guard, delivery charge), bundles."""
 
-import datetime
-
 import frappe
 from frappe.utils import add_days, getdate, nowdate
 
@@ -10,10 +8,11 @@ from delivery_management.api import drivers as api
 from delivery_management.api.pos import check_pos_order_rules, item_rules
 from delivery_management.drivers import assignment as asg
 from delivery_management.drivers import stats
-from delivery_management.drivers.delivery_note import get_permission_query_conditions, only_own_orders
+from delivery_management.routes import engine
+from delivery_management.routes import orders as route_orders
 from delivery_management.slots.cart import profile_cart, unit_counts
 from delivery_management.tests.fixtures import (
-	company, customer, deliver_note, item, item_group, receive, send_out, warehouse,
+	CUSTOMER_POINT, company, customer, deliver_note, item, item_group, receive, send_out, warehouse,
 )
 from delivery_management.tests.utils import DeliveryTestCase
 
@@ -49,13 +48,12 @@ class DriversTestCase(DeliveryTestCase):
 		settings.set("ac_excluded_items", [])
 		settings.delivery_charge_item = self.charge
 		settings.ac_tech_max_orders_per_day = 2
-		settings.tv_driver_gap_hours_manager = 0.5
-		settings.tv_driver_gap_hours = 1.0
 		settings.save()
 		frappe.clear_document_cache("Delivery Settings", "Delivery Settings")
 		self.customer = customer()
-		self.tv1 = user("_dm.tv1@example.com", asg.ROLE_TV)
-		self.tv2 = user("_dm.tv2@example.com", asg.ROLE_TV)
+		# Two cars: TV orders go with the main driver of the car they are planned on.
+		self.use_cars(self.main, cars=2)
+		self.tv1, self.tv2 = self.routes.drivers
 		self.ac1 = user("_dm.ac1@example.com", asg.ROLE_AC)
 		self.ac2 = user("_dm.ac2@example.com", asg.ROLE_AC)
 
@@ -71,6 +69,13 @@ class DriversTestCase(DeliveryTestCase):
 		})
 		doc.insert()
 		return doc
+
+	def tv_dn(self, lines, driver, time="10:00", day=DAY, **extra):
+		"""A TV note planned on ``driver``'s car at ``time``, as Car Routes would."""
+		dn = self.dn(lines, time=time, day=day, dm_latitude=CUSTOMER_POINT[0], dm_longitude=CUSTOMER_POINT[1], **extra)
+		route_orders.book_note(dn.name, self.routes.cars[self.routes.drivers.index(driver)], day, time)
+		dn.reload()
+		return dn
 
 	def send(self, dn):
 		"""The stock keeper sends the note's goods out: it is On the way (still a draft)."""
@@ -136,29 +141,20 @@ class TestOrderType(DriversTestCase):
 
 
 class TestAvailability(DriversTestCase):
-	def test_tv_conflict_window(self):
-		self.assertTrue(asg.schedules_conflict("10:00", "11:00", 1.0))
-		self.assertFalse(asg.schedules_conflict("10:00", "11:00", 0.5))
-		self.assertTrue(asg.schedules_conflict(None, "11:00", 0.5))
-
-	def test_tv_driver_busy_near_his_other_order(self):
-		first = self.dn([(self.tv, 1)], time="10:00")
-		asg.assign(first.name, self.tv1)
-		second = self.dn([(self.tv, 1)], time="11:00")
-		# Administrator assigns: window 0.5 h, so 10:00 and 11:00 do not clash.
-		self.assertTrue(next(d for d in asg.availability(second.name)["drivers"] if d["user"] == self.tv1)["available"])
-		third = self.dn([(self.tv, 1)], time="10:30")
-		info = asg.availability(third.name)
-		self.assertFalse(next(d for d in info["drivers"] if d["user"] == self.tv1)["available"])
-		self.assertTrue(next(d for d in info["drivers"] if d["user"] == self.tv2)["available"])
-		self.assertRaises(frappe.ValidationError, asg.assign, third.name, self.tv1)
-		# A non-admin manager works with the 1 hour window.
-		manager = user("_dm.manager@example.com", "Delivery Manager")
-		self.assertEqual(asg.conflict_window_hours(manager), 1.0)
+	def test_tv_order_goes_with_its_cars_main_driver(self):
+		dn = self.tv_dn([(self.tv, 1)], self.tv1)
+		self.assertEqual((dn.dm_driver, dn.dm_car), (self.tv1, self.routes.cars[0]))
+		self.assertIn("Car Routes", asg.availability(dn.name)["message"])
+		self.assertRaisesRegex(frappe.ValidationError, "main driver of its car", asg.assign, dn.name, self.tv2)
+		self.assertRaises(frappe.ValidationError, asg.unassign, dn.name)
+		self.assertFalse(frappe.db.exists("Driver Schedule", dn.name))
+		# Moved to the other car: the other main driver.
+		route_orders.book_note(dn.name, self.routes.cars[1], DAY, "12:00")
+		self.assertEqual(frappe.db.get_value("Delivery Note", dn.name, "dm_driver"), self.tv2)
 
 	def test_role_must_match_type(self):
 		dn = self.dn([(self.ac, 1)], ac_day=DAY)
-		self.assertRaises(frappe.ValidationError, asg.assign, dn.name, self.tv1)
+		self.assertRaises(frappe.ValidationError, asg.assign, dn.name, self.tv1)  # a TV Driver, not an AC Tech
 		asg.assign(dn.name, self.ac1)
 		self.assertEqual(frappe.db.get_value("Driver Schedule", dn.name, "driver"), self.ac1)
 
@@ -207,61 +203,72 @@ class TestAvailability(DriversTestCase):
 		a.cancel()
 		self.assertFalse(frappe.db.exists("Driver Schedule", a.name))
 
-	def test_type_change_drops_a_driver_of_the_wrong_role(self):
-		dn = self.dn([(self.ac, 1), (self.tv, 1)], ac_day=DAY)
+	def test_type_change_leaves_the_other_plan(self):
+		dn = self.dn([(self.ac, 1), (self.tv, 1)], ac_day=DAY, dm_latitude=CUSTOMER_POINT[0],
+			dm_longitude=CUSTOMER_POINT[1])
 		dn.dm_delivery_type = "Non AC"
 		dn.save()
-		asg.assign(dn.name, self.tv1)
+		route_orders.book_note(dn.name, self.routes.car, DAY, "10:00")
+		self.assertTrue(engine.planned_stop("Delivery Note", dn.name))
+		# To AC: the car time is freed, the car's driver goes with it.
 		dn.reload()
 		dn.dm_delivery_type = "AC"
 		dn.save()
-		self.assertFalse(dn.dm_driver)
+		self.assertEqual(frappe.db.get_value("Delivery Note", dn.name, ["dm_driver", "dm_car", "dm_stop"]),
+			(None, None, None))
+		self.assertIsNone(engine.planned_stop("Delivery Note", dn.name))
+		# Back to Non AC: the AC Tech is dropped and it needs a car time again.
+		asg.assign(dn.name, self.ac1)
+		dn.reload()
+		dn.dm_delivery_type = "Non AC"
+		dn.save()
+		self.assertFalse(frappe.db.get_value("Delivery Note", dn.name, "dm_driver"))
 		self.assertFalse(frappe.db.exists("Driver Schedule", dn.name))
+		self.assertIn(dn.name, [r["name"] for r in route_orders.needs_a_time()])
 
 
 class TestDriverAccess(DriversTestCase):
-	def test_driver_sees_only_his_orders(self):
-		mine = self.dn([(self.tv, 1)], time="10:00")
-		other = self.dn([(self.tv, 1)], time="16:00")
-		asg.assign(mine.name, self.tv1)
-		asg.assign(other.name, self.tv2)
+	def test_driver_sees_all_orders_and_works_only_his_cars(self):
+		mine = self.tv_dn([(self.tv, 1)], self.tv1, time="10:00")
+		other = self.tv_dn([(self.tv, 1)], self.tv2, time="16:00")
 		self.send(mine)
 		self.send(other)
-		self.assertTrue(only_own_orders(self.tv1))
-		self.assertIn(self.tv1, get_permission_query_conditions(self.tv1))
 		frappe.set_user(self.tv1)
-		rows = api.get_schedule("Non AC", str(DAY), str(DAY))["rows"]
-		self.assertEqual([r.name for r in rows], [mine.name])
-		self.assertTrue(frappe.has_permission("Delivery Note", "read", mine.name))
-		self.assertFalse(frappe.has_permission("Delivery Note", "read", other.name))
-		self.assertRaises(frappe.PermissionError, api.get_order_detail, other.name)
-		self.assertRaises(frappe.PermissionError, api.get_assignment_orders, "Non AC")
-		frappe.set_user("Administrator")
-		self.assertEqual(len(api.get_schedule("Non AC", str(DAY), str(DAY))["rows"]), 2)
+		try:
+			everything = api.get_schedule("Non AC", str(DAY), str(DAY))["rows"]
+			self.assertEqual(sorted(r.name for r in everything), sorted([mine.name, other.name]))
+			self.assertEqual([r.name for r in api.get_schedule("Non AC", str(DAY), str(DAY), mine=1)["rows"]],
+				[mine.name])
+			self.assertEqual(api.get_order_detail(other.name).name, other.name)  # he may look
+			png = "data:image/png;base64,iVBORw0KGgo="
+			self.assertRaises(frappe.PermissionError, api.upload_attachment, other.name, "photo.png", png)  # not act
+			self.assertRaises(frappe.PermissionError, api.mark_delivered, other.name)
+			self.assertRaises(frappe.PermissionError, api.get_assignment_orders, "AC")
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_driver_attaches_files_and_signature_to_the_delivery_note(self):
-		mine = self.dn([(self.tv, 1)], time="10:00")
-		asg.assign(mine.name, self.tv1)
+		mine = self.tv_dn([(self.tv, 1)], self.tv1)
 		frappe.set_user(self.tv1)
 		png = "data:image/png;base64,iVBORw0KGgo="
 		api.upload_attachment(mine.name, "photo.png", png)
 		api.upload_attachment(mine.name, "signature_x.png", png)
 		names = [f["file_name"] for f in api.get_order_detail(mine.name).attachments]
-		self.assertEqual(sorted(names), ["photo.png", "signature_x.png"])
+		# Frappe renames a file whose name is already taken on disk: compare the names' beginnings.
+		self.assertEqual(sorted(n.split(".")[0][:5] for n in names), ["photo", "signa"])
 
-	def test_schedule_lists_only_notes_on_the_way_or_delivered(self):
-		draft = self.dn([(self.tv, 1)], time="10:00")
-		sent = self.dn([(self.tv, 1)], time="16:00")
-		for dn in (draft, sent):
-			asg.assign(dn.name, self.tv1)
+	def test_schedule_lists_booked_and_out_notes(self):
+		booked = self.tv_dn([(self.tv, 1)], self.tv1, time="10:00")
+		sent = self.tv_dn([(self.tv, 1)], self.tv1, time="16:00")
 		self.send(sent)
-		rows = api.get_schedule("Non AC", str(DAY), str(DAY))["rows"]
-		self.assertEqual([(r.name, r.dm_delivery_status) for r in rows], [(sent.name, "On the way")])
+		res = api.get_schedule("Non AC", str(DAY), str(DAY))
+		self.assertEqual([(r.name, r.state) for r in res["rows"]], [(booked.name, "booked"), (sent.name, "on_the_way")])
+		self.assertEqual((res["counts"]["booked"], res["counts"]["on_the_way"]), (1, 1))
+		self.assertEqual([r.name for r in api.get_schedule("Non AC", str(DAY), str(DAY), status="booked")["rows"]], [booked.name])
 		self.assertEqual(api.get_schedule("Non AC", str(DAY), str(DAY), status="delivered")["rows"], [])
 
 	def test_driver_delivers_only_with_a_photo_or_video_and_a_signature(self):
-		dn = self.dn([(self.tv, 1)])
-		asg.assign(dn.name, self.tv1)
+		dn = self.tv_dn([(self.tv, 1)], self.tv1)
 		frappe.set_user(self.tv1)
 		self.assertRaisesRegex(frappe.ValidationError, "On the way", api.mark_delivered, dn.name)
 		frappe.set_user("Administrator")
@@ -280,8 +287,7 @@ class TestDriverAccess(DriversTestCase):
 			[dn.name])
 
 	def test_office_can_deliver_from_the_form_without_the_page_checks(self):
-		dn = self.dn([(self.tv, 1)])
-		asg.assign(dn.name, self.tv1)
+		dn = self.tv_dn([(self.tv, 1)], self.tv1)
 		self.send(dn)
 		self.assertEqual(frappe.db.get_value("Delivery Note", dn.name, "docstatus"), 0)
 		frappe.set_user(self.tv1)
@@ -294,13 +300,10 @@ class TestDriverAccess(DriversTestCase):
 class TestInstallationStats(DriversTestCase):
 	def test_units_per_driver_from_submitted_notes(self):
 		ac_dn = self.dn([(self.ac, 2), (self.pipe, 3)], ac_day=DAY)
-		tv_dn = self.dn([(self.tv, 4), (self.charge, 1)])
-		draft = self.dn([(self.tv, 9)], time="18:00")
+		tv_dn = self.tv_dn([(self.tv, 4), (self.charge, 1)], self.tv1)
+		self.tv_dn([(self.tv, 9)], self.tv1, time="18:00")  # a draft
 		asg.assign(ac_dn.name, self.ac1)
-		asg.assign(tv_dn.name, self.tv1)
-		asg.assign(draft.name, self.tv1)
-		on_the_way = self.dn([(self.tv, 7)], time="16:00")
-		asg.assign(on_the_way.name, self.tv1)
+		on_the_way = self.tv_dn([(self.tv, 7)], self.tv1, time="16:00")
 		for dn in (ac_dn, tv_dn, on_the_way):
 			self.send(dn)
 		for dn in (ac_dn, tv_dn):

@@ -45,12 +45,23 @@ def get_stores():
 
 @frappe.whitelist()
 def get_to_send(search=None, work_date=None):
-	"""Draft order notes still in the store with a driver assigned, earliest first."""
+	"""Draft order notes still in the main store with a driver (an AC Tech, or a car's main
+	driver), earliest first. Same-day loads at a branch are sent out by the branch."""
 	_require_stock_keeper()
+	return to_send([transit.stores()[0]], search, work_date)
+
+
+def to_send(warehouses: list[str], search=None, work_date=None) -> list[dict]:
+	"""Draft order notes with a driver whose goods all wait in one of ``warehouses``."""
 	day = "dn.dm_work_date"  # indexed (drivers.delivery_note.set_work_date)
 	conditions = ["dn.docstatus = 0", "dn.is_return = 0", "(dn.dm_delivery_status is null or dn.dm_delivery_status = '')",
-		"dn.dm_driver is not null and dn.dm_driver != ''"]
-	values = {}
+		"dn.dm_driver is not null and dn.dm_driver != ''",
+		# A car's order goes out only with its planned stop (an old booking needs a time first).
+		"(dn.dm_delivery_type = 'AC' or ifnull(dn.dm_stop, '') != '')",
+		# Every stock line (bundle parts included: a bundle parent is no stock item) waits in
+		# one of the warehouses: the same rule as transit.service.note_store.
+		f"exists ({_stock_rows('in')})", f"not exists ({_stock_rows('not in')})"]
+	values = {"whs": tuple(warehouses) or ("",)}
 	if work_date:
 		conditions.append(f"{day} = %(day)s")
 		values["day"] = getdate(work_date)
@@ -61,13 +72,21 @@ def get_to_send(search=None, work_date=None):
 		f"""select dn.name, dn.customer_name, dn.dm_delivery_type as order_type, dn.dm_driver as driver,
 			dn.dm_delivery_area as area, dn.dm_block_no as block_no, dn.dm_road_no as road_no,
 			dn.dm_building_no as building_no, dn.shipping_address, dn.address_display,
-			{day} as work_date, dn.dm_delivery_time as delivery_time, dn.total_qty
+			{day} as work_date, dn.dm_delivery_time as delivery_time, dn.total_qty, dn.dm_car as car
 		from `tabDelivery Note` dn where {' and '.join(conditions)}
 		order by {day} is null, {day}, dn.dm_delivery_time, dn.name limit 200""",
 		values,
 		as_dict=True,
 	)
 	return [_row(r) for r in rows]
+
+
+def _stock_rows(op: str) -> str:
+	return f"""select 1 from `tabDelivery Note Item` i join `tabItem` it on it.name = i.item_code
+			where i.parent = dn.name and it.is_stock_item = 1 and ifnull(i.warehouse, '') {op} %(whs)s
+		union all select 1 from `tabPacked Item` p join `tabItem` it on it.name = p.item_code
+			where p.parent = dn.name and p.parenttype = 'Delivery Note' and it.is_stock_item = 1
+			and ifnull(p.warehouse, '') {op} %(whs)s"""
 
 
 def _row(r) -> dict:
@@ -83,11 +102,14 @@ def _row(r) -> dict:
 def get_note_to_send(delivery_note):
 	"""The stock lines to hand over, and how many serials each needs."""
 	_require_stock_keeper()
-	dn = frappe.get_doc(DN, delivery_note)
+	return note_to_send(frappe.get_doc(DN, delivery_note))
+
+
+def note_to_send(dn) -> dict:
 	return {
 		"name": dn.name, "customer_name": dn.customer_name, "order_type": dn.dm_delivery_type,
 		"driver": dn.dm_driver, "driver_name": frappe.utils.get_fullname(dn.dm_driver) if dn.dm_driver else None,
-		"status": dn.dm_delivery_status, "docstatus": dn.docstatus,
+		"status": dn.dm_delivery_status, "docstatus": dn.docstatus, "car": dn.get("dm_car"),
 		"lines": [{"key": line.key, "item_code": line.item_code, "item_name": line.item_name, "qty": line.qty,
 			"uom": line.stock_uom, "has_serial_no": line.has_serial_no, "bundle_item": line.bundle_item,
 			"warehouse": line.warehouse} for line in transit.stock_lines(dn)],
@@ -98,6 +120,10 @@ def get_note_to_send(delivery_note):
 def scan_serial(serial_no, warehouse):
 	"""The item of a scanned serial in ``warehouse`` (the server checks the scans again)."""
 	_require_stock_keeper()
+	return serial_in(serial_no, warehouse)
+
+
+def serial_in(serial_no, warehouse) -> dict:
 	r = frappe.db.get_value("Serial No", (serial_no or "").strip(), ["name", "item_code", "warehouse", "status"],
 		as_dict=True)
 	if not r:
@@ -145,7 +171,7 @@ def get_transit(search=None, driver=None, status=None, coming_back_only=0):
 		"stock_uom", "qty", "delivered_qty", "received_qty", "serial_no", "delivered_serials", "received_serials",
 		"dn_detail", "packed_item", "bundle_item"]))
 	dns = {d.name: d for d in frappe.get_all(DN, filters={"name": ["in", notes]},
-		fields=["name", "docstatus", "dm_delivery_status"])}
+		fields=["name", "docstatus", "dm_delivery_status", "dm_car"])}
 	dn_items = _group(children("Delivery Note Item", DN, notes, ["name", "item_code", "qty", "stock_qty",
 		"conversion_factor", "serial_no", "warehouse"]))
 	packed = _group(children("Packed Item", DN, notes, ["name", "item_code", "qty", "parent_item",
@@ -166,7 +192,7 @@ def get_transit(search=None, driver=None, status=None, coming_back_only=0):
 				"customer_name", "mobile_no", "address", "driver", "driver_name", "work_date", "out_at", "out_entry",
 				"back_entries")},
 			"out_by": frappe.utils.get_fullname(doc.out_by),
-			"note_status": dn.dm_delivery_status, "whole_order_back": dn.dm_delivery_status == RETURNED,
+			"note_status": dn.dm_delivery_status, "whole_order_back": dn.dm_delivery_status == RETURNED, "car": dn.dm_car,
 			"items": [{"name": r.name, "item_code": r.item_code, "item_name": r.item_name, "uom": r.stock_uom,
 				"bundle_item": r.bundle_item, "qty": flt(r.qty), "delivered_qty": flt(r.delivered_qty),
 				"received_qty": flt(r.received_qty), "serial_no": r.serial_no,

@@ -132,17 +132,28 @@ def _as_payload(address, values: dict) -> dict:
 	return {
 		"address_name": address.name,
 		"address_title": address.address_title,
+		"city": address.get("city") or "",
 		"area": values["dm_delivery_area"],
 		"block_no": values["dm_block_no"],
 		"road_no": values["dm_road_no"],
 		"building_no": values["dm_building_no"],
+		"latitude": address.get("dm_latitude") or None,
+		"longitude": address.get("dm_longitude") or None,
 	}
+
+
+def pin_of(delivery: dict | None) -> dict:
+	"""The map pin of a POS / API payload (both or none)."""
+	from frappe.utils import flt
+
+	lat, lng = flt((delivery or {}).get("latitude")), flt((delivery or {}).get("longitude"))
+	return {"dm_latitude": lat, "dm_longitude": lng} if lat and lng else {}
 
 
 def _customer_addresses(customer: str) -> list:
 	return frappe.db.sql(
 		"""select a.name, a.address_title, a.address_line1, a.city, a.is_shipping_address,
-			a.dm_delivery_area, a.dm_block_no, a.dm_road_no, a.dm_building_no
+			a.dm_delivery_area, a.dm_block_no, a.dm_road_no, a.dm_building_no, a.dm_latitude, a.dm_longitude
 		from `tabAddress` a join `tabDynamic Link` l on l.parent = a.name and l.parenttype = 'Address'
 		where l.link_doctype = 'Customer' and l.link_name = %s and a.disabled = 0
 		order by a.is_shipping_address desc, a.modified desc""",
@@ -174,6 +185,7 @@ def upsert_customer_address(customer: str, delivery: dict | None) -> str | None:
 		return None
 	validate_numbers(values)
 	title = ((delivery or {}).get("address_title") or "").strip() or default_title(customer)
+	city = ((delivery or {}).get("city") or "").strip()
 
 	addresses = _customer_addresses(customer)
 	for address in addresses:
@@ -181,9 +193,14 @@ def upsert_customer_address(customer: str, delivery: dict | None) -> str | None:
 			continue
 		if structured_values(address) != values:
 			continue
-		if is_empty({f: address.get(f) for f in FIELDS}):
-			# Old site address: store the structured fields so the next lookup is direct.
-			frappe.db.set_value("Address", address.name, values, update_modified=False)
+		update = {} if not is_empty({f: address.get(f) for f in FIELDS}) else dict(values)  # old site address
+		pin = pin_of(delivery)
+		if pin and (pin["dm_latitude"], pin["dm_longitude"]) != (address.dm_latitude, address.dm_longitude):
+			update.update(pin)  # the pin was moved
+		if city and city != (address.city or ""):
+			update["city"] = city
+		if update:
+			frappe.db.set_value("Address", address.name, update, update_modified=False)
 		return address.name
 
 	has_shipping = any(a.is_shipping_address for a in addresses)
@@ -193,11 +210,12 @@ def upsert_customer_address(customer: str, delivery: dict | None) -> str | None:
 			"address_title": title,
 			"address_type": "Shipping",
 			"address_line1": format_line(values),
-			"city": values["dm_delivery_area"] or _("Bahrain"),
+			"city": city or values["dm_delivery_area"] or _("Bahrain"),
 			"country": _default_country(),
 			"is_shipping_address": 0 if has_shipping else 1,
 			"is_primary_address": 0 if has_shipping else 1,
 			**values,
+			**pin_of(delivery),
 			"links": [{"link_doctype": "Customer", "link_name": customer}],
 		}
 	)

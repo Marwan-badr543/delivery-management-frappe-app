@@ -202,17 +202,43 @@ bench build --app delivery_management
 
 ## 🧪 Running Tests
 
-The application includes a comprehensive test suite (140+ unit and integration tests) validating race conditions, serial allocations, split notes, and support stages:
+Three layers, fastest first:
+
+| Layer | What | Time |
+|---|---|---|
+| Unit | Car-route maths (`tests/test_planner.py`), no site, no database | < 1 s |
+| Integration | The whole app on a site (~440 tests) | ~8 min on one site, ~2–3 min on 4 sites in parallel |
+| Race check | Two real bookings at the same moment, one must lose | ~1 min |
 
 ```bash
-bench --site <your-site-name> run-tests --module delivery_management.tests.test_slot_engine --skip-before-tests
-bench --site <your-site-name> run-tests --module delivery_management.tests.test_orders --skip-before-tests
-bench --site <your-site-name> run-tests --module delivery_management.tests.test_drivers --skip-before-tests
-bench --site <your-site-name> run-tests --module delivery_management.tests.test_support --skip-before-tests
-bench --site <your-site-name> run-tests --module delivery_management.tests.test_sales_stats --skip-before-tests
+# Unit (from apps/delivery_management; no bench needed)
+../../env/bin/python -m unittest delivery_management.tests.test_planner
+
+# Integration: on a separate test site, never on your working site
+bash apps/delivery_management/delivery_management/dev/make_test_site.sh      # once: a copy of erp16.localhost
+bench --site dmtest.localhost run-tests --app delivery_management --skip-before-tests
+bench --site dmtest.localhost run-tests --module delivery_management.tests.test_orders --skip-before-tests
+
+# Fastest: 4 test sites, one module per site at a time from one queue
+COUNT=4 bash apps/delivery_management/delivery_management/dev/make_test_site.sh   # once: dmtest1..4.localhost
+env/bin/python apps/delivery_management/delivery_management/dev/run_tests_parallel.py
+
+# Race check (commits its own _DM Race data and deletes it)
+cd sites && ../env/bin/python ../apps/delivery_management/delivery_management/tests/race_check.py dmtest.localhost car
 ```
 
-> **Note**: Always pass `--skip-before-tests` to prevent ERPNext's test harness from wiping your price list records during test runs.
+**Why the integration tests are fast enough:** a test world (company, stores, items, stock, cars) is
+built once and a savepoint is marked; every test starts from that savepoint and is rolled back to it.
+The next classes of the same module with the same `setUp` reuse it; it is rolled back at the end of each
+module, so nothing is ever committed (`tests/utils.py`). A class with `REUSE_SETUP = False` builds it
+before every test instead. What is left is real work: an order through POS Awesome takes ~1 s.
+
+**CI** (`.github/workflows/ci.yml`): the unit layer first, then the integration tests on a fresh site
+in Docker (MariaDB + Redis), split over 4 machines (`run_tests_parallel.py --shard N/4`, balanced by size). On a fresh site the app's
+`before_tests` hook (`tests/ci_setup.py`) finishes the setup wizard like the real company (Bahrain, BHD).
+It needs the `POSAWESOME_TOKEN` secret (read access to the POS Awesome fork).
+
+> **Note**: on a working site always pass `--skip-before-tests`.
 
 ---
 

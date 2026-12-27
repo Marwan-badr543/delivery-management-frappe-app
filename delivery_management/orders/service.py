@@ -7,8 +7,9 @@
 ``Order``: delivery to the customer.
     1. A Sales Order from the main store (its stock quantity is reserved; the serials
        are scanned on the Delivery Note). On submit, ``orders.delivery_note`` creates
-       the draft Delivery Note.
-    2. The delivery slot and/or AC capacity, booked against the Sales Order.
+       the draft Delivery Note(s).
+    2. The AC day booked against the Sales Order; the TV / other goods as a stop of the
+       chosen car, held by the Non AC Delivery Note (``routes.orders``).
     3. The POS Sales Invoice (``update_stock = 0``), linked line by line to the
        Sales Order, then paid and submitted by POS
        Awesome's own ``submit_invoice``, so payments, credit and change behave
@@ -16,8 +17,8 @@
        submitted invoice that the customer owes (outstanding) until paid
        (``orders.payments``); a return makes a Credit Note against it, which clears the debt.
 
-Everything runs in the request transaction. If any step fails (slot just got
-full, out of stock, payment error), none of the documents or bookings persist.
+Everything runs in the request transaction. If any step fails (the time was just taken,
+out of stock, payment error), none of the documents or bookings persist.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from frappe.utils import cint, flt, getdate, nowdate
 from delivery_management.orders import address as address_utils
 from delivery_management.orders import serial_choice, tv_accounts
 from delivery_management.orders.stock import assert_in_stock, refresh_reserved_stock
+from delivery_management.routes import orders as route_orders
 from delivery_management.slots import profile_cart
 from delivery_management.slots.settings import get_settings
 from delivery_management.slots.timeutils import to_time_str
@@ -49,16 +51,10 @@ def build_booking(items, delivery: dict | None) -> tuple[dict, dict]:
 	profile = profile_cart(items)
 	booking: dict = {}
 
-	if profile.has_non_ac:
-		missing = [label for key, label in (("area", _("Area")), ("delivery_date", _("Delivery Date")),
-			("delivery_time", _("Delivery Time"))) if not delivery.get(key)]
-		if missing:
-			frappe.throw(_("Please choose the delivery {0}.").format(", ".join(missing)), title=_("Delivery Slot"))
-		booking.update(
-			area=delivery["area"],
-			delivery_date=getdate(delivery["delivery_date"]),
-			delivery_time=to_time_str(delivery["delivery_time"]),
-		)
+	if profile.has_non_ac and delivery.get("delivery_date") and delivery.get("delivery_time"):
+		# Shown on the order; the car stop itself is checked by routes.orders.prepare_pos.
+		booking.update(delivery_date=getdate(delivery["delivery_date"]),
+			delivery_time=to_time_str(delivery["delivery_time"]))
 	if profile.has_ac:
 		if not delivery.get("ac_date"):
 			frappe.throw(_("Please choose the AC installation date."), title=_("AC Installation"))
@@ -134,14 +130,23 @@ def submit_pos_order(invoice: dict, data: dict, delivery: dict | None, unpaid: b
 		frappe.throw(_("There are no items."))
 
 	profile, booking = build_booking(items, delivery)
-	# Locked and read fresh: two cashiers selling the last unit cannot both pass.
-	assert_in_stock(items, main_store, lock=True)
-	address_name = _apply_address(invoice, delivery, required=bool(booking))
+	# The car's drive times, asked before any lock (OSRM); booked under the car lock at the end.
+	route = route_orders.prepare_pos(items, delivery)
+	if profile.get("has_ac") and not (delivery.get("latitude") and delivery.get("longitude")):
+		frappe.throw(_("Put the customer's location on the map first."), title=_("Location"))
+	# The goods the car brings come from where it loads them (a branch for a same-day load); AC
+	# units and anything else from the main store.
+	warehouses = _line_warehouses(items, route, delivery, main_store, invoice.get("company"))
+	# Locked and read fresh, one store after the other in name order (two sales never wait on
+	# each other the other way round): two cashiers selling the last unit cannot both pass.
+	for warehouse in sorted(set(warehouses)):
+		assert_in_stock([r for r, w in zip(items, warehouses) if w == warehouse], warehouse, lock=True)
+	address_name = _apply_address(invoice, delivery, required=bool(booking or route))
 
 	invoice["sales_team"] = sales_team_of_current_user()
 	# A retried request that POS Awesome answers with "already done" (below) undoes all of this.
 	frappe.db.savepoint(REPLAY_SAVEPOINT)
-	so = _make_sales_order(invoice, items, main_store, booking, profile, address_name, delivery)
+	so = _make_sales_order(invoice, items, main_store, booking, profile, address_name, delivery, route, warehouses)
 	so.insert(ignore_permissions=True)
 	# The slot / AC day is booked last (below): its row stays locked until the request ends,
 	# so other sales for the same day wait only for that, not for the whole sale. validate
@@ -154,17 +159,18 @@ def submit_pos_order(invoice: dict, data: dict, delivery: dict | None, unpaid: b
 		frappe.flags.dm_book_later = False
 
 	# so.items were built from ``items`` in the same order, so index i matches i.
-	refresh_reserved_stock(items, main_store)
-	for row, so_item in zip(items, so.items):
+	for warehouse in sorted(set(warehouses)):
+		refresh_reserved_stock([r for r, w in zip(items, warehouses) if w == warehouse], warehouse)
+	for row, so_item, warehouse in zip(items, so.items, warehouses):
 		_set_client_serials(row, None)
 		row.update(
 			sales_order=so.name,
 			so_detail=so_item.name,
-			warehouse=main_store,
+			warehouse=warehouse,
 		)
 	invoice.update(
 		update_stock=0,
-		set_warehouse=main_store,
+		set_warehouse=_header_warehouse(warehouses),
 		posa_delivery_date=None,
 		dm_order_type=ORDER_TYPE_ORDER,
 		**_schedule_fields(booking, profile),
@@ -184,11 +190,32 @@ def submit_pos_order(invoice: dict, data: dict, delivery: dict | None, unpaid: b
 	tv_accounts.add_to_pos_sale(result["name"], so.name)
 	from delivery_management.orders.sales_order import book
 
-	book(so)  # last: a slot that just became full fails the request and rolls the sale back
+	# Last: an AC day just full, or a car time just taken, fails the request and rolls the sale back.
+	# Lock order: the AC day first, then the car.
+	book(so)
+	route_orders.book_pos(so.name, route)
 	return result
 
 
-def _make_sales_order(invoice, items, warehouse, booking, profile, address_name, delivery):
+def _line_warehouses(items, route, delivery: dict, main_store: str, company: str) -> list[str]:
+	"""The warehouse of each cart line: the car's goods from the store it loads them at, the rest
+	from the main store."""
+	if not route:
+		return [main_store] * len(items)
+	store = route_orders.goods_store(delivery)
+	if store.warehouse != main_store and frappe.db.get_value("Warehouse", store.warehouse, "company") != company:
+		frappe.throw(_("{0} belongs to another company. Choose another time.").format(store.store_name))
+	goods = route_orders.goods_rows(items)
+	return [store.warehouse if i in goods else main_store for i in range(len(items))]
+
+
+def _header_warehouse(warehouses: list[str]) -> str | None:
+	"""The header's default warehouse: the lines' one warehouse, none when they differ."""
+	return warehouses[0] if len(set(warehouses)) == 1 else None
+
+
+def _make_sales_order(invoice, items, warehouse, booking, profile, address_name, delivery, route=None,
+		warehouses=None):
 	dates = [d for d in (booking.get("delivery_date"), booking.get("ac_date")) if d]
 	delivery_date = max(dates) if dates else getdate(nowdate())
 	so = frappe.new_doc("Sales Order")
@@ -201,7 +228,7 @@ def _make_sales_order(invoice, items, warehouse, booking, profile, address_name,
 			"order_type": "Sales",
 			"currency": invoice.get("currency"),
 			"selling_price_list": invoice.get("selling_price_list"),
-			"set_warehouse": warehouse,
+			"set_warehouse": _header_warehouse(warehouses) if warehouses else warehouse,
 			# Rates come from the POS screen; do not let pricing rules re-price them.
 			"ignore_pricing_rule": 1,
 			"taxes_and_charges": invoice.get("taxes_and_charges"),
@@ -214,9 +241,11 @@ def _make_sales_order(invoice, items, warehouse, booking, profile, address_name,
 			"dm_order_type": ORDER_TYPE_ORDER,
 			**_address_fields(delivery),
 			**_schedule_fields(booking, profile),
+			"dm_car": route.car if route else None,
+			"dm_pickup_store": route.load_at if route else None,
 		}
 	)
-	for row in items:
+	for i, row in enumerate(items):
 		so.append(
 			"items",
 			{
@@ -229,7 +258,7 @@ def _make_sales_order(invoice, items, warehouse, booking, profile, address_name,
 				"discount_amount": flt(row.get("discount_amount")),
 				"rate": flt(row.get("rate")),
 				"delivery_date": delivery_date,
-				"warehouse": warehouse,
+				"warehouse": warehouses[i] if warehouses else warehouse,
 				"posa_row_id": row.get("posa_row_id"),
 				"posa_notes": row.get("posa_notes"),
 			},
@@ -372,22 +401,18 @@ def _address_fields(delivery: dict | None) -> dict:
 		"dm_block_no": values["dm_block_no"],
 		"dm_road_no": values["dm_road_no"],
 		"dm_building_no": values["dm_building_no"],
+		**address_utils.pin_of(delivery),
 	}
 
 
 def _schedule_fields(booking: dict, profile: dict) -> dict:
-	"""The booked schedule. The area is left out when there is no delivery slot
-	(AC only), so the address area from ``_address_fields`` stays."""
-	fields = {
-		"dm_delivery_area": booking.get("area"),
+	"""The booked schedule (the area comes from the address, ``_address_fields``)."""
+	return {
 		"dm_delivery_date": booking.get("delivery_date"),
 		"dm_delivery_time": booking.get("delivery_time"),
 		"dm_ac_installation_date": booking.get("ac_date"),
 		"dm_ac_units": cint(profile.get("ac_units")),
 	}
-	if not fields["dm_delivery_area"]:
-		del fields["dm_delivery_area"]
-	return fields
 
 
 def _submit_with_posawesome(invoice: dict, data: dict) -> dict:

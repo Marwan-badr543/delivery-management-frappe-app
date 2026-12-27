@@ -5,7 +5,6 @@ transaction that is rolled back.
 """
 
 import json
-import unittest
 
 import frappe
 from frappe.utils import add_days, add_months, flt, nowdate
@@ -20,7 +19,6 @@ from delivery_management.tests.test_pickup import PickupTestCase
 from delivery_management.tests.test_returns import ReturnsTestCase
 from delivery_management.tests.test_sales_stats import SECOND, SalesStatsCase
 from delivery_management.tests.test_split import SplitTestCase
-from delivery_management.tests.test_support import SupportTestCase
 from delivery_management.tests.test_transit import TransitTestCase
 from delivery_management.tests.utils import DeliveryTestCase
 
@@ -86,10 +84,12 @@ class TestReturnsHealth(ReturnsTestCase):
 		self.assertEqual(returns.get_sale(si)["lines"][0]["max_return"], 4)  # nothing came back
 
 	def test_cancelled_order_in_store_deletes_notes_and_frees_bookings(self):
-		si, so = self.order([(self.w.tv, 1, 100)])
+		si, so = self.order([(self.w.tv, 1, 100), (self.w.ac, 1, 300)])
 		notes = self.notes(so)
-		self.assertTrue(notes)
-		self.assertTrue(get_reservations("Sales Order", so))
+		self.assertEqual(len(notes), 2)
+		self.assertTrue(get_reservations("Sales Order", so))  # the AC day
+		stops = [self.planned_stop("Delivery Note", n) for n in notes]
+		self.assertEqual(len([s for s in stops if s]), 1)  # the TV note's car time
 		frappe.get_doc("Sales Invoice", si).cancel()
 		frappe.get_doc("Sales Order", so).cancel()
 		self.assertEqual(self.notes(so), [])
@@ -97,15 +97,15 @@ class TestReturnsHealth(ReturnsTestCase):
 			self.assertFalse(frappe.db.exists("Delivery Note", n))
 			self.assertEqual(get_reservations("Delivery Note", n), [])
 		self.assertEqual(get_reservations("Sales Order", so), [])
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 0)
+		self.assertFalse(frappe.db.exists("Car Stop", {"name": ["in", [s for s in stops if s]]}))
 
 	# "Update Items" goes through the app's override (hooks: override_whitelisted_methods), which
 	# checks the booked order before ERPNext saves its rows.
 	def test_update_items_refused_on_a_booked_order(self):
-		from delivery_management.orders.sales_order import update_child_qty_rate
+		from delivery_management.orders.sales_order import holds_booking, update_child_qty_rate
 
 		_si, so = self.order([(self.w.tv, 1, 100)])
-		self.assertTrue(get_reservations("Sales Order", so))
+		self.assertTrue(holds_booking(so))  # its note's car time
 		row = frappe.get_doc("Sales Order", so).items[0]
 		trans = json.dumps([{"docname": row.name, "item_code": row.item_code, "qty": 2, "rate": row.rate,
 			"uom": row.uom, "conversion_factor": row.conversion_factor, "delivery_date": str(row.delivery_date)}])
@@ -211,14 +211,16 @@ class TestPickupHealth(PickupTestCase):
 		self.assertEqual(len(names), 2)
 		kinds = {frappe.db.get_value(pickup.RR, n, "kind"): n for n in names}
 		self.assertEqual(set(kinds), {"Goods", "AC"})
-		self.assertEqual([b.slot_type for b in get_reservations(pickup.RR, kinds["Goods"])], ["Delivery"])
+		goods_stop = self.planned_stop(pickup.RR, kinds["Goods"])
+		self.assertEqual(frappe.db.get_value("Car Stop", goods_stop, "stop_type"), "Pickup")  # the goods ride a car
+		self.assertEqual(get_reservations(pickup.RR, kinds["Goods"]), [])
 		self.assertEqual([b.slot_type for b in get_reservations(pickup.RR, kinds["AC"])], ["AC"])
 		self.assertEqual(flt(self.ac_reserved(day)), before + 1)
 		# cancelling a ticket frees its own time
 		pickup.cancel(kinds["AC"], "Keeps it")
 		pickup.cancel(kinds["Goods"], "Keeps it")
 		self.assertEqual(flt(self.ac_reserved(day)), before)
-		self.assertEqual(get_reservations(pickup.RR, kinds["Goods"]), [])
+		self.assertFalse(frappe.db.exists("Car Stop", goods_stop))
 
 	def test_customer_signature_on_delivery_goes_on_the_invoice_too(self):
 		from delivery_management.api import drivers as drivers_api
@@ -248,15 +250,12 @@ class TestPickupHealth(PickupTestCase):
 			self.assertRaises(frappe.PermissionError, rr_api.driver_options, name)
 			self.assertRaises(frappe.PermissionError, pickup.assign, name, self.driver)
 			self.assertRaises(frappe.PermissionError, rr_api.get_in_transit)
-			frappe.set_user("Administrator")
-			pickup.assign(name, self.driver)  # the delivery office assigns
-			frappe.set_user(cs)
 			lines = [{"si_detail": r.si_detail, "serial_nos": ["_DMTV-M-1"]} for r in frappe.get_doc(pickup.RR, name).items]
 			self.assertRaises(frappe.PermissionError, pickup.collect, name, lines)
 			self.assertRaises(frappe.PermissionError, pickup.not_home, name, "nobody")
-			frappe.set_user(other)  # another driver: not his pickup
+			frappe.set_user(other)  # a driver of no car of this pickup
 			self.assertRaises(frappe.PermissionError, pickup.collect, name, lines)
-			frappe.set_user(self.driver)  # the assigned driver
+			frappe.set_user(self.driver)  # the main driver of the booked car
 			self.assertTrue(rr_api.get_detail(name)["can"]["collect"])
 		finally:
 			frappe.set_user("Administrator")
@@ -267,18 +266,17 @@ class TestPickupHealth(PickupTestCase):
 
 		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
 		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
-		pickup.assign(name, self.driver)
 
 		rows = drivers_api.get_schedule("Non AC", start_date=str(self.slot_date), end_date=str(self.slot_date),
 			driver=self.driver)["rows"]
-		self.assertIn(("return", name), [(r["kind"], r["name"]) for r in rows])
+		self.assertIn(("return", name), [(r.get("kind"), r["name"]) for r in rows])  # order rows have no kind
 		# The driver sees it too, on his own schedule.
 		frappe.set_user(self.driver)
 		try:
 			mine = drivers_api.get_schedule("Non AC", start_date=str(self.slot_date), end_date=str(self.slot_date))
 		finally:
 			frappe.set_user("Administrator")
-		self.assertIn(name, [r["name"] for r in mine["rows"] if r["kind"] == "return"])
+		self.assertIn(name, [r["name"] for r in mine["rows"] if r.get("kind") == "return"])
 
 		self.collect_all(name)
 		self.assertIn(name, [r["name"] for r in rr_api.get_in_transit()])
@@ -286,27 +284,6 @@ class TestPickupHealth(PickupTestCase):
 		self.assertEqual(frappe.db.get_value(pickup.RR, name, "status"), "Collected")
 		pickup.receive(name, {self.w.tv: ["_DMTV-M-1"]})
 		self.assertNotIn(name, [r["name"] for r in rr_api.get_in_transit()])
-
-
-# ---------------------------------------------------------------------------
-# Support ticket trips
-# ---------------------------------------------------------------------------
-
-
-class TestSupportTripHealth(SupportTestCase):
-	def test_admin_move_updates_the_ticket_trip(self):
-		from delivery_management.api import admin
-
-		name = self.open_ticket()
-		self.book(name)
-		[booking] = get_reservations("Issue", name)
-		new_day = add_days(self.slot_date, 1)
-		admin.move_reservation(booking.name, area=self.area, date=str(new_day), time="16:00")
-		trip = frappe.db.get_value("Issue", name, ["sm_area", "sm_trip_date", "sm_trip_time"], as_dict=True)
-		self.assertEqual((trip.sm_area, str(trip.sm_trip_date), str(trip.sm_trip_time)[:5]),
-			(self.area, str(new_day), "16:00"))
-		[moved] = get_reservations("Issue", name)
-		self.assertEqual((str(moved.delivery_date), str(moved.delivery_time)[:5]), (str(new_day), "16:00"))
 
 
 # ---------------------------------------------------------------------------
@@ -319,16 +296,16 @@ class TestDriversHealth(DriversTestCase):
 		from delivery_management.api.drivers import get_assignment_orders
 		from delivery_management.tests.fixtures import company
 
-		have = get_assignment_orders("Non AC", limit=1)["total"]
+		have = get_assignment_orders("AC", limit=1)["total"]
 		if have <= 100:
 			# Bare draft notes straight into the table: enough rows to see the cap, cheaply.
 			comp = company().name
 			frappe.db.bulk_insert("Delivery Note",
 				["name", "docstatus", "is_return", "dm_delivery_type", "customer", "company", "posting_date",
-					"dm_delivery_date", "dm_delivery_time"],
-				[(f"_DM-HC-{i:04d}", 0, 0, "Non AC", self.customer, comp, nowdate(), DAY, "10:00:00")
+					"dm_ac_installation_date"],
+				[(f"_DM-HC-{i:04d}", 0, 0, "AC", self.customer, comp, nowdate(), DAY)
 					for i in range(101 - have + 5)])
-		res = get_assignment_orders("Non AC", limit=100000)
+		res = get_assignment_orders("AC", limit=100000)
 		self.assertGreater(res["total"], 100)
 		self.assertEqual(len(res["rows"]), 100)
 

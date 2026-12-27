@@ -149,8 +149,78 @@
 		return `<span class="avatar avatar-small"><span class="avatar-frame standard-image">${esc(frappe.get_abbr(name || "?"))}</span></span>`;
 	}
 
+	/** A dialog listing ``lines`` ({key, item_code, item_name, need, has_serial_no}) with a scan box.
+	 * ``scan(serial, warehouse)``: the server's answer for a scanned serial ({problem} or {serial_no, item_code}). */
+	function scanDialog({ title, lines, warehouse, intro, extra = [], action, onSubmit, qtyInputs, scan }) {
+		const D = { esc };
+		const scanned = {};
+		lines.forEach((l) => (scanned[l.key] = []));
+		const d = new frappe.ui.Dialog({
+			title, size: "large",
+			fields: [
+				{ fieldname: "intro", fieldtype: "HTML" },
+				{ fieldname: "scan", fieldtype: "Data", label: __("Scan serial number"), options: "Barcode" },
+				{ fieldname: "lines", fieldtype: "HTML" },
+				...extra,
+			],
+			primary_action_label: action,
+			primary_action: (values) => {
+				const missing = lines.filter((l) => l.has_serial_no && scanned[l.key].length < l.need);
+				const qty = {};
+				d.$wrapper.find("[data-qty]").each((_i, el) => (qty[$(el).data("qty")] = flt($(el).val())));
+				onSubmit({ scanned, qty, values, missing }, d);
+			},
+		});
+		d.fields_dict.intro.$wrapper.html(intro);
+		const render = () => d.fields_dict.lines.$wrapper.html(`<div class="dd-items">${lines.map((l) => `
+			<div class="dd-item"><div><b>${D.esc(l.item_name || l.item_code)}</b>
+				${l.bundle_item ? `<small>${__("in")} ${D.esc(l.bundle_item)}</small>` : ""}
+				${l.has_serial_no ? `<small>${scanned[l.key].map((s) => `<span class="dd-pill dd-pill-green">${D.esc(s)}
+					<a data-drop="${D.esc(l.key)}" data-sn="${D.esc(s)}">×</a></span>`).join(" ") || __("Scan {0} serial(s)", [l.need])}</small>` : ""}
+			</div>
+			${l.has_serial_no
+				? `<b class="${scanned[l.key].length === l.need ? "dd-ok" : "dd-no"}">${scanned[l.key].length} / ${l.need}</b>`
+				: qtyInputs ? `<input type="number" class="form-control input-xs" style="width:90px" min="0" max="${l.need}"
+					data-qty="${D.esc(l.key)}" value="${l.need}">` : `<b>× ${l.need}</b>`}
+			</div>`).join("")}</div>`);
+		render();
+		d.fields_dict.lines.$wrapper.on("click", "[data-drop]", (e) => {
+			const k = $(e.currentTarget).data("drop");
+			scanned[k] = scanned[k].filter((s) => s !== String($(e.currentTarget).data("sn")));
+			render();
+		});
+		// A scanner types the serial fast; a paste puts it at once: either is added a moment after
+		// the input stops changing, no Enter needed (Enter still adds it at once).
+		const $scan = d.fields_dict.scan.$input;
+		const add = async () => {
+			const sn = ($scan.val() || "").trim();
+			$scan.val("");
+			if (!sn) return;
+			if (Object.values(scanned).some((list) => list.includes(sn)))
+				return frappe.show_alert({ message: __("{0} is already scanned.", [sn]), indicator: "orange" });
+			const r = await scan(sn, warehouse);
+			if (r.problem) return frappe.show_alert({ message: r.problem, indicator: "red" }, 6);
+			const line = lines.find((l) => l.has_serial_no && l.item_code === r.item_code
+				&& scanned[l.key].length < l.need && (!l.allowed || l.allowed.includes(r.serial_no)));
+			if (!line) return frappe.show_alert({ message: __("{0} ({1}) is not expected here.", [r.serial_no, r.item_code]), indicator: "red" }, 6);
+			scanned[line.key].push(r.serial_no);
+			render();
+		};
+		const addSoon = frappe.utils.debounce(add, 400);
+		$scan.on("input", addSoon);
+		$scan.on("keydown", (e) => {
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			add();
+		});
+		d.show();
+		setTimeout(() => $scan.focus(), 300);
+		return d;
+	}
+
+
 	window.dm_drivers = {
-		avatar,
+		avatar, scanDialog,
 		call, esc, date, time, relativeDay, money, paymentPill, statusPill, typePill, phoneLink, whenCell,
 		emptyRow, emptyRowDated, skeleton, tabs, select, prefs, areas, dayChips, markDayChips,
 	};

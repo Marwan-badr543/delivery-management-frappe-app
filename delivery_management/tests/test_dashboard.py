@@ -1,7 +1,6 @@
 """Sales Dashboard: invoice counts by status and branch, and the top products."""
 
 import frappe
-from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.utils import nowdate
 
 from delivery_management.orders import service
@@ -55,10 +54,9 @@ class TestSalesDashboard(OrdersTestCase):
 		self.assertEqual({a["area"]: a["count"] for a in dashboard.area_stats(today, today)}[dashboard.ONLINE], online)
 
 	def test_summary_counts_draft_delivery_notes_as_pending(self):
-		so = service.submit_pos_order(self.w.draft_invoice([(self.w.tv, 1, 100)]), dict(DATA),
-			{**self.delivery, "ac_date": None})["sales_order"]
 		before = dashboard.summary()["pending_orders"]
-		make_delivery_note(so).insert()
+		service.submit_pos_order(self.w.draft_invoice([(self.w.tv, 1, 100)]), dict(DATA),
+			{**self.delivery, "ac_date": None})  # its draft note is made with the order
 		dashboard.summary.clear_cache()  # the totals are kept 10 minutes
 		self.assertEqual(dashboard.summary()["pending_orders"], before + 1)
 

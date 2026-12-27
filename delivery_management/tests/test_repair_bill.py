@@ -70,13 +70,12 @@ class TestRepairBill(SupportTestCase):
 
 	def test_driver_takes_cash_on_the_return(self):
 		name = self.repaired()
-		self.book(name, "16:00")
-		self.as_(self.office, api.assign_driver, name, self.tech2)
+		self.book(name, "16:00", tech=self.tech2)
 		self.as_(self.maint, api.send_out, name, self.serial)
 		detail = self.as_(self.tech2, api.get_ticket_detail, name, "schedule")
 		self.assertTrue(detail["can"]["collect_repair"])
 		self.assertEqual(detail["repair_bill"]["outstanding"], 25)
-		# Only his own trip.
+		# Only the staff of the booked car.
 		self.assertRaises(frappe.PermissionError, self.as_, self.tech1, api.collect_repair, name, 25, "Cash")
 		self.assertRaises(frappe.ValidationError, self.as_, self.tech2, api.collect_repair, name, 30, "Cash")
 		res = self.as_(self.tech2, api.collect_repair, name, 25, "Cash")
@@ -89,8 +88,7 @@ class TestRepairBill(SupportTestCase):
 
 	def test_unpaid_is_handed_over_and_stays_as_debt(self):
 		name = self.repaired()
-		self.book(name, "16:00")
-		self.as_(self.office, api.assign_driver, name, self.tech2)
+		self.book(name, "16:00", tech=self.tech2)
 		self.as_(self.maint, api.send_out, name, self.serial)
 		self.proof(name, "customer", self.tech2, "handover.mp4")
 		self.proof(name, "signature", self.tech2, "sign.png")

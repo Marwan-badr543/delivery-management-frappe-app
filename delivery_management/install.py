@@ -20,13 +20,11 @@ def _delivery_fields(insert_after: str, editable: bool) -> list[dict]:
 			"options": "\nInvoice\nOrder", "insert_after": "dm_delivery_section", "in_standard_filter": 1, **ro},
 		{"fieldname": "dm_delivery_area", "fieldtype": "Link", "label": "Delivery Area", "options": "Delivery Area",
 			"insert_after": "dm_order_type", "in_standard_filter": 1, **rw},
-		{"fieldname": "dm_delivery_date", "fieldtype": "Date", "label": "Delivery Slot Date",
+		{"fieldname": "dm_delivery_date", "fieldtype": "Date", "label": "Delivery Date",
 			"insert_after": "dm_delivery_area", "in_standard_filter": 1, **rw,
-			**({"description": "Use <b>Choose Delivery Slot</b> (top right) to pick the time and the AC "
-				"installation day; only free slots are listed. Booked when the order is submitted."}
-				if editable else {})},
-		# Set through the "Choose Delivery Slot" picker (read-only in the form script).
-		{"fieldname": "dm_delivery_time", "fieldtype": "Time", "label": "Delivery Slot Time",
+			**({"description": "TV / non-AC goods: the arrival time is booked on the Delivery Note "
+				"(<b>Delivery Time</b> button there, or Car Routes)."} if editable else {})},
+		{"fieldname": "dm_delivery_time", "fieldtype": "Time", "label": "Arrival Time",
 			"insert_after": "dm_delivery_date", **rw},
 		{"fieldname": "dm_column_break_1", "fieldtype": "Column Break", "insert_after": "dm_delivery_time"},
 		{"fieldname": "dm_ac_installation_date", "fieldtype": "Date", "label": "AC Installation Date",
@@ -37,6 +35,16 @@ def _delivery_fields(insert_after: str, editable: bool) -> list[dict]:
 		{"fieldname": "dm_block_no", "fieldtype": "Data", "label": "Block No", "insert_after": "dm_column_break_2", **rw},
 		{"fieldname": "dm_road_no", "fieldtype": "Data", "label": "Road No", "insert_after": "dm_block_no", **rw},
 		{"fieldname": "dm_building_no", "fieldtype": "Data", "label": "Building No", "insert_after": "dm_road_no", **rw},
+		# Car routes (routes/engine.py): the customer's pin and the car that brings it.
+		{"fieldname": "dm_latitude", "fieldtype": "Float", "label": "Latitude", "precision": "7",
+			"insert_after": "dm_building_no", **rw},
+		{"fieldname": "dm_longitude", "fieldtype": "Float", "label": "Longitude", "precision": "7",
+			"insert_after": "dm_latitude", **rw},
+		{"fieldname": "dm_car", "fieldtype": "Link", "label": "Car", "options": "Delivery Car",
+			"insert_after": "dm_longitude", "in_standard_filter": 1, "search_index": 1, **ro},
+		{"fieldname": "dm_pickup_store", "fieldtype": "Link", "label": "Loaded At", "options": "Delivery Store",
+			"insert_after": "dm_car", **ro,
+			"description": "The store the car loads this order at on its way, when it does not load it at the main store in the morning."},
 	]
 
 
@@ -59,7 +67,10 @@ def _delivery_note_fields() -> list[dict]:
 		{"fieldname": "dm_driver", "fieldtype": "Link", "label": "Driver / AC Tech", "options": "User",
 			"insert_after": "dm_delivery_type", "read_only": 1, "no_copy": 1, "in_list_view": 1,
 			"in_standard_filter": 1, "search_index": 1,
-			"description": "Assigned on the <a href='/desk/driver-assignment'>Driver Assignment</a> page."},
+			"description": "AC: assigned on the <a href='/desk/driver-assignment'>Driver Assignment</a> page. "
+				"Other orders: the main driver of the car (holds the goods and the money)."},
+		{"fieldname": "dm_stop", "fieldtype": "Link", "label": "Car Stop", "options": "Car Stop",
+			"insert_after": "dm_driver", "read_only": 1, "no_copy": 1, "hidden": 1},
 		{"fieldname": "dm_delivery_status", "fieldtype": "Select", "label": "Delivery Status",
 			"options": "\nOn the way\nDelivered\nReturned", "insert_after": "dm_driver", "read_only": 1,
 			"allow_on_submit": 1, "no_copy": 1, "in_standard_filter": 1, "search_index": 1,
@@ -120,8 +131,16 @@ def _issue_fields() -> list[dict]:
 		{"fieldname": "sm_trip_date", "fieldtype": "Date", "label": "Trip Date", "insert_after": "sm_column_2",
 			"in_list_view": 1, "search_index": 1, **ro},
 		{"fieldname": "sm_trip_time", "fieldtype": "Time", "label": "Trip Time", "insert_after": "sm_trip_date", **ro},
-		{"fieldname": "sm_driver", "fieldtype": "Link", "options": "User", "label": "Trip Technician",
+		{"fieldname": "sm_car", "fieldtype": "Link", "options": "Delivery Car", "label": "Trip Car",
 			"insert_after": "sm_trip_time", "in_standard_filter": 1, "search_index": 1, **ro},
+		{"fieldname": "sm_stop", "fieldtype": "Link", "options": "Car Stop", "label": "Car Stop",
+			"insert_after": "sm_car", "hidden": 1, **ro},
+		{"fieldname": "sm_latitude", "fieldtype": "Float", "label": "Latitude", "precision": "7",
+			"insert_after": "sm_address", **ro},
+		{"fieldname": "sm_longitude", "fieldtype": "Float", "label": "Longitude", "precision": "7",
+			"insert_after": "sm_latitude", **ro},
+		{"fieldname": "sm_driver", "fieldtype": "Link", "options": "User", "label": "Trip Driver",
+			"insert_after": "sm_stop", "in_standard_filter": 1, "search_index": 1, **ro},
 		{"fieldname": "sm_cs_user", "fieldtype": "Link", "options": "User", "label": "Customer Service",
 			"insert_after": "sm_driver", "in_standard_filter": 1, "search_index": 1, **ro},
 		{"fieldname": "sm_technician", "fieldtype": "Link", "options": "User", "label": "Pickup Technician",
@@ -178,6 +197,11 @@ def get_custom_fields() -> dict:
 				"description": "Sales made through these POS Profiles count for this branch. A POS Profile belongs to one branch only."},
 		],
 		"Issue": _issue_fields(),
+		"Item Group": [
+			{"fieldname": "dm_car_units", "fieldtype": "Data", "label": "Car Capacity (units)", "insert_after": "parent_item_group",
+				"description": "Space one item of this group takes in a delivery car. 0 = none. Empty = the same as its "
+				"parent group (the nearest group above with a number)."},
+		],
 		"Item": [
 			{"fieldname": "dm_has_delivery_charge", "fieldtype": "Check", "label": "Has Delivery Charge",
 				"insert_after": "is_sales_item",
@@ -186,6 +210,15 @@ def get_custom_fields() -> dict:
 			{"fieldname": "dm_small_item", "fieldtype": "Check", "label": "Small Item",
 				"insert_after": "dm_has_delivery_charge",
 				"description": "Counts toward the salesman's Small Items Target (Sales Statistics commission)."},
+			{"fieldname": "dm_install_section", "fieldtype": "Section Break", "label": "Delivery Minutes",
+				"insert_after": "dm_small_item", "collapsible": 1},
+			{"fieldname": "dm_table_minutes", "fieldtype": "Int", "label": "Table Install Minutes",
+				"insert_after": "dm_install_section", "non_negative": 1,
+				"description": "Minutes at the customer for one unit without a wall installation (Car Routes)."},
+			{"fieldname": "dm_column_install", "fieldtype": "Column Break", "insert_after": "dm_table_minutes"},
+			{"fieldname": "dm_wall_minutes", "fieldtype": "Int", "label": "Wall Install Minutes",
+				"insert_after": "dm_column_install", "non_negative": 1,
+				"description": "Minutes for one unit hung on the wall (the order has a Wall Installation Item, Delivery Settings)."},
 		],
 		"Delivery Note": _delivery_note_fields(),
 		# Frozen when the invoice is saved (stats/units.py); Sales Statistics sums them.
@@ -223,6 +256,10 @@ def get_custom_fields() -> dict:
 			{"fieldname": "dm_block_no", "fieldtype": "Data", "label": "Block No", "insert_after": "dm_delivery_area"},
 			{"fieldname": "dm_road_no", "fieldtype": "Data", "label": "Road No", "insert_after": "dm_block_no"},
 			{"fieldname": "dm_building_no", "fieldtype": "Data", "label": "Building No", "insert_after": "dm_road_no"},
+			{"fieldname": "dm_latitude", "fieldtype": "Float", "label": "Latitude", "precision": "7",
+				"insert_after": "dm_building_no", "description": "The pin on the map (set from the POS or Support)."},
+			{"fieldname": "dm_longitude", "fieldtype": "Float", "label": "Longitude", "precision": "7",
+				"insert_after": "dm_latitude"},
 		],
 		"Sales Order Item": [
 			{"fieldname": "dm_cancelled_qty", "fieldtype": "Float", "label": "Cancelled Qty",
@@ -277,13 +314,13 @@ def ensure_role():
 
 
 def ensure_default_settings():
-	defaults = {"global_ac_daily_capacity": 20, "slot_lead_time_hours": 2, "booking_window_days": 30}
-	for field, value in defaults.items():
-		# get_single_value returns 0 for an unset Int, so check that the row exists instead.
-		if not frappe.db.sql(
-			"select 1 from `tabSingles` where doctype = 'Delivery Settings' and field = %s", (field,)
-		):
-			frappe.db.set_single_value("Delivery Settings", field, value)
+	"""Every Delivery Settings field with a default gets it once, when it was never saved: a field
+	added later is not written for an existing site, and the first save of the form would store
+	0 for it (e.g. 0 minutes at a customer: a car could then be at two customers at once)."""
+	saved = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Delivery Settings'"))
+	for df in frappe.get_meta("Delivery Settings").fields:
+		if df.default not in (None, "") and df.fieldname not in saved and df.fieldtype not in ("Table", "Table MultiSelect"):
+			frappe.db.set_single_value("Delivery Settings", df.fieldname, df.default)
 	_ensure_ac_item_groups()
 	if not frappe.db.get_single_value("Delivery Settings", "main_warehouse") and frappe.db.exists(
 		"Warehouse", "Stores - SHD"
@@ -341,8 +378,7 @@ DRIVER_ROLES = ("AC Tech", "TV Driver")
 
 def ensure_driver_roles():
 	"""The roles also ship as fixtures; this covers a fresh install before fixtures sync,
-	and gives them read/print on Delivery Note (rows are limited to their own orders by
-	``drivers.delivery_note.has_permission``)."""
+	and gives them read/print on Delivery Note (they see every order: Delivery Schedule)."""
 	from frappe.permissions import add_permission, update_permission_property
 
 	for role in DRIVER_ROLES:
@@ -410,12 +446,67 @@ def remove_old_commission_fields():
 		"field": ["in", ["commission_min_percent", "commission_max_percent"]]})
 
 
+# The company's stores (megahome.bh store locator, Google Maps pins). Created once when missing;
+# a store already there keeps what the user set. Each needs a ledger warehouse: the one whose
+# name matches, else a new one under the default company (nothing when no company exists yet:
+# the next migrate creates them).
+DEFAULT_STORES = [
+	# store name, warehouse name, is main, latitude, longitude
+	("Main store", "Stores", 1, 26.210239, 50.537406),
+	("Jidhafs", "Jidhafs", 0, 26.2163334, 50.5380219),
+	("Nuwaidrat", "Nuwaidrat", 0, 26.1329325, 50.6000989),
+	("Banijamra", "Banijamra", 0, 26.2092476, 50.4570471),
+	("Muharraq", "Muharraq", 0, 26.25298, 50.61882),
+]
+
+
+def ensure_default_stores():
+	company = frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
+	if not company:
+		return
+	has_main = frappe.db.exists("Delivery Store", {"is_main": 1})
+	for name, wh_name, is_main, lat, lng in DEFAULT_STORES:
+		if frappe.db.exists("Delivery Store", name):
+			continue
+		warehouse = frappe.db.get_value("Warehouse", {"warehouse_name": wh_name, "company": company, "is_group": 0})
+		if not warehouse:
+			parent = frappe.db.get_value("Warehouse", {"company": company, "is_group": 1,
+				"parent_warehouse": ["in", ["", None]]}, "name")
+			warehouse = frappe.get_doc({"doctype": "Warehouse", "warehouse_name": wh_name, "company": company,
+				"parent_warehouse": parent}).insert(ignore_permissions=True).name
+		if frappe.db.exists("Delivery Store", {"warehouse": warehouse}):
+			continue  # this warehouse is already another store
+		frappe.get_doc({"doctype": "Delivery Store", "store_name": name, "warehouse": warehouse,
+			"is_main": 1 if is_main and not has_main else 0, "is_active": 1, "latitude": lat,
+			"longitude": lng}).insert(ignore_permissions=True)
+
+
+def ensure_car_units():
+	"""First time only (no group has a number yet): the TV Item Groups take 1 unit each, as before."""
+	if frappe.db.sql("select 1 from `tabItem Group` where ifnull(dm_car_units, '') != '' limit 1"):
+		return
+	groups = frappe.get_all("Delivery TV Item Group", filters={"parent": "Delivery Settings"}, pluck="item_group")
+	if not groups and frappe.db.exists("Item Group", "Television"):
+		groups = ["Television"]
+	for group in groups:
+		frappe.db.set_value("Item Group", group, "dm_car_units", "1", update_modified=False)
+
+
+def remove_old_pages():
+	"""Technician Issues was merged into the Delivery Schedule (the same drivers use both)."""
+	for page in ("technician-issues",):
+		if frappe.db.exists("Page", page):
+			frappe.delete_doc("Page", page, force=True, ignore_permissions=True)
+
+
 def after_migrate():
 	ensure_role()
 	ensure_driver_roles()
 	ensure_support_roles()
 	create_custom_fields(get_custom_fields(), ignore_validate=True, update=True)
 	ensure_default_settings()
+	ensure_default_stores()
+	ensure_car_units()
 	ensure_returns_not_reserved()
 	ensure_tickets_not_auto_closed()
 	ensure_ac_installation_account()
@@ -423,5 +514,6 @@ def after_migrate():
 	ensure_repair_billing()
 	remove_old_commission_fields()
 	remove_old_support_fields()
+	remove_old_pages()
 	ensure_delivery_note_print_format()
 	ensure_indexes()

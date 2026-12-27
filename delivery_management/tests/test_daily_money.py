@@ -2,25 +2,26 @@
 
 ``audit`` is run after each step: the stock ledger agrees with the bins and the stock
 accounts, every voucher's GL balances, the customer's GL balance is what the invoices still
-ask, serials sit where the bins say, and the slot counters equal the live bookings.
+ask, serials sit where the bins say, the AC day counters equal the live bookings and every open
+TV note points at its one planned car stop.
 """
 
 import frappe
-from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 from frappe.utils import flt
 
-from delivery_management.api import admin, drivers as api, stock_keeper
+from delivery_management.api import drivers as api, stock_keeper
 from delivery_management.drivers import assignment as asg
 from delivery_management.orders import split
 from delivery_management.orders.stock import held_for_split_notes
 from delivery_management.returns import pickup
 from delivery_management.returns import service as returns
-from delivery_management.slots import engine, get_reservations
+from delivery_management.routes import orders as route_orders
+from delivery_management.slots import get_reservations
 from delivery_management.tests.fixtures import send_out
 from delivery_management.tests.test_cash import account_balance
 from delivery_management.tests.test_drivers import user
 from delivery_management.tests.test_orders import reserved_qty
-from delivery_management.tests.test_pickup import SIGNATURE, PickupTestCase
+from delivery_management.tests.test_pickup import PickupTestCase
 from delivery_management.tests.test_returns import balance, outstanding, stock
 from delivery_management.transit import cash
 
@@ -49,12 +50,14 @@ class DailyCase(PickupTestCase):
 					continue
 				n = frappe.db.count("Serial No", {"item_code": item, "warehouse": bin_.warehouse})
 				self.assertEqual(n, bin_.actual_qty, f"{label}: serials in {bin_.warehouse} for {item}")
-		for key, count in frappe.db.sql("""select concat_ws('|', c.area, c.delivery_date, c.delivery_time), c.reserved_count from
-			`tabDelivery Slot Counter` c where c.area = %s""", self.area):
-			area, date, time = key.split("|")
-			live = frappe.db.count(engine.LEDGER, {"slot_type": "Delivery", "status": "Reserved", "area": area,
-				"delivery_date": date, "delivery_time": time})
-			self.assertEqual(count, live, f"{label}: slot counter {key}")
+		# One planned stop per document; an open TV note names exactly that stop (or none: needs a time).
+		dup = frappe.db.sql("""select reference_doctype, reference_name from `tabCar Stop` where state = 'Planned'
+			and reference_name is not null and serves_stop is null group by reference_doctype, reference_name having count(*) > 1""")
+		self.assertEqual(dup, (), f"{label}: two planned stops for one document")
+		bad = frappe.db.sql("""select dn.name from `tabDelivery Note` dn left join `tabCar Stop` s on s.reference_doctype =
+			'Delivery Note' and s.reference_name = dn.name and s.state = 'Planned' where dn.docstatus = 0 and dn.is_return = 0
+			and dn.customer = %s and ifnull(dn.dm_stop, '') != ifnull(s.name, '')""", self.customer)
+		self.assertEqual(bad, (), f"{label}: note and car stop disagree")
 		for date, units in frappe.db.sql("select delivery_date, reserved_units from `tabAC Day Capacity` where delivery_date >= %s",
 				self.slot_date):
 			live = frappe.db.sql("select ifnull(sum(qty), 0) from `tabDelivery Slot Reservation` where slot_type = 'AC' "
@@ -64,8 +67,6 @@ class DailyCase(PickupTestCase):
 	def note(self, so):
 		return self.notes(so)[0]
 
-	def tv_driver(self):
-		return user("_dm.daily.driver@example.com", "TV Driver")
 
 
 class TestDailyMoney(DailyCase):
@@ -90,8 +91,7 @@ class TestDailyMoney(DailyCase):
 		self.assertEqual((outstanding(si), reserved_qty(so, self.w.tv)), (0, 1))
 		self.assertEqual(stock(self.w.tv, self.w.main), main0)  # nothing moved yet
 		dn = self.note(so)
-		asg.assign(dn, self.tv_driver())
-		self.audit("driver assigned")
+		self.assertEqual(frappe.db.get_value("Delivery Note", dn, "dm_driver"), self.routes.driver)  # the car's
 		send_out(dn)
 		self.audit("sent out")
 		self.assertEqual((stock(self.w.tv, self.w.main), stock(self.w.tv, self.transit)), (main0 - 1, transit0 + 1))
@@ -108,8 +108,7 @@ class TestDailyMoney(DailyCase):
 		si, so = self.order([(self.w.tv, 1, 100)], unpaid=True)
 		self.assertEqual(outstanding(si), 100)
 		dn = self.note(so)
-		driver = self.tv_driver()
-		asg.assign(dn, driver)
+		driver = self.routes.driver
 		send_out(dn)
 		drivers_acc, store_cash = cash.drivers_account(self.w.company.name), cash.store_cash_account("Cash", self.w.company.name)
 		d0, s0 = account_balance(drivers_acc), account_balance(store_cash)
@@ -131,40 +130,40 @@ class TestDailyMoney(DailyCase):
 		self.audit("cash handed over")
 		self.assertEqual((account_balance(drivers_acc) - d0, account_balance(store_cash) - s0), (0, 60))
 
-	def test_cancel_before_delivery_after_driver_assigned(self):
+	def test_cancel_before_delivery_with_a_car_time(self):
 		main0 = stock(self.w.tv, self.w.main)
 		si, so = self.order([(self.w.tv, 2, 100)])
 		dn = self.note(so)
-		asg.assign(dn, self.tv_driver())
-		self.audit("assigned")
+		self.audit("booked on the car")
 		cash0 = self.expected_cash()
 		result = self.give_back(si, {self.w.tv: (0, 2)})
 		self.audit("cancelled")
 		self.assertEqual((result["refunded_amount"], balance(self.customer), stock(self.w.tv, self.w.main)), (200, 0, main0))
 		self.assertEqual((reserved_qty(so, self.w.tv), get_reservations("Sales Order", so)), (0, []))
 		self.assertFalse(frappe.db.exists("Delivery Note", dn))
+		self.assertFalse(frappe.db.exists("Car Stop", {"reference_name": dn}))  # the car time is free
 		self.assertEqual(self.expected_cash(), cash0 - 200)  # the cashier's shift shows the refund
 
-	def test_change_the_order_slot(self):
+	def test_change_the_car_time(self):
 		si, so = self.order([(self.w.tv, 1, 100)])
 		dn = self.note(so)
-		old = admin.get_delivery_note_booking(dn)
-		self.assertEqual(self.counter(self.area, self.slot_date, "10:00"), 1)
-		admin.move_reservation(old["reservation"], area=self.area, date=self.slot_date, time="16:00")
-		self.audit("slot changed")
-		self.assertEqual((self.counter(self.area, self.slot_date, "10:00"), self.counter(self.area, self.slot_date, "16:00")), (0, 1))
+		old = frappe.db.get_value("Delivery Note", dn, "dm_stop")
+		route_orders.book_note(dn, self.routes.car, self.slot_date, "16:00")
+		self.audit("time changed")
+		self.assertFalse(frappe.db.exists("Car Stop", old))
 		self.assertEqual(str(frappe.db.get_value("Delivery Note", dn, "dm_delivery_time"))[:5], "16:00")
-		self.assertEqual(str(frappe.db.get_value("Sales Order", so, "dm_delivery_time"))[:5], "16:00")
 
 	def test_split_and_send_separately(self):
 		main0 = stock(self.w.tv, self.w.main)
 		si, so = self.order([(self.w.tv, 2, 100)])
 		first = self.note(so)
 		line = next(r.name for r in frappe.get_doc("Delivery Note", first).items)
-		part = split.split(first, {line: 1}, delivery_date=self.slot_date, delivery_time="16:00")
-		self.audit("split")
+		part = split.split(first, {line: 1}, delivery_date=self.slot_date)
+		self.audit("split: the part needs a time")
+		route_orders.book_note(part, self.routes.car, self.slot_date, "16:00")
+		self.audit("split part booked")
 		self.assertEqual(reserved_qty(so, self.w.tv), 2)
-		deliver_first = send_out(first, {self.w.tv: ["_DMTV-M-1"]})
+		send_out(first, {self.w.tv: ["_DMTV-M-1"]})
 		self.audit("first part out")
 		# While part 1 is out ERPNext keeps no reservation on the line: the POS holds part 2.
 		self.assertEqual(held_for_split_notes([self.w.tv], self.w.main), {self.w.tv: 1})
@@ -197,7 +196,6 @@ class TestDailyMoney(DailyCase):
 		self.audit("delivered")
 		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
 		self.audit("ticket booked")
-		pickup.assign(name, self.tv_driver())
 		store_cash = cash.store_cash_account("Cash", self.w.company.name)
 		drivers_acc = cash.drivers_account(self.w.company.name)
 		s0, d0, t0, m0 = account_balance(store_cash), account_balance(drivers_acc), stock(self.w.tv, self.transit), stock(self.w.tv, self.w.main)
@@ -260,7 +258,6 @@ class TestDailyCommission(DailyCase):
 		self.assertEqual(gl[self.cash], (0, 1.5))
 		# Next month: the customer calls, the driver collects one TV, the money goes back.
 		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
-		pickup.assign(name, self.tv_driver())
 		self.collect_all(name, "Cash")
 		pickup.receive(name, {self.w.tv: ["_DMTV-M-1"]})
 		self.audit("returned")

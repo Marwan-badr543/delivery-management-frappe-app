@@ -6,3 +6,6 @@ tags
 delivery_management/docs/current
 node_modules/
 delivery_management/public/dist/
+# Map files (docker/maps/copy_from_v2.sh): large, not in git
+docker/maps/data/
+delivery_management/public/map/

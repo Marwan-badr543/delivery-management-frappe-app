@@ -2,7 +2,7 @@
 // * window.dm_support.SupportPage(wrapper, view): Support Tickets (cs), Technician Issues
 //   (technician), Maintenance Issues (maintenance).
 // * window.dm_support.openTicket(name, onChange): the ticket with the buttons of its step
-//   (also opened from Driver Assignment, Delivery Schedule and Goods in Transit).
+//   (also opened from Car Routes, Delivery Schedule and Goods in Transit).
 // The rules are in customer_support/tickets.py and flow.py.
 (function () {
 	const API = "delivery_management.api.support.";
@@ -46,13 +46,13 @@
 		switch (t.step || "Customer Service") {
 			case "Customer Service": return __("Customer service: solve it on the phone (Resolve), or book a visit (Assign to Tech).");
 			case "Pickup": return t.driver ? __("Driver {0}: visit the customer, write the report, then Resolve or Fetch Item.", [drv])
-				: __("Delivery office: assign a driver in Driver Assignment.");
+				: __("No car yet: customer service moves the trip to a car time (or the delivery office, on Car Routes).");
 			case "To Workshop": return __("The driver brings the item. Workshop: check the serial and receive it.");
 			case "Under Repair": return __("Workshop: repair it, upload a photo or video, then Finish Repair.");
 			case "Ready for Return": return __("Customer service: call the customer and book the return.")
 				+ (from ? " " + __("The item is in {0}.", [`<b>${from}</b>`]) : "");
 			case "Return": return t.driver ? __("Driver {0}: collect the item from {1}.", [drv, `<b>${from || "—"}</b>`])
-				: __("Delivery office: assign a driver in Driver Assignment.");
+				: __("No car yet: customer service moves the trip to a car time (or the delivery office, on Car Routes).");
 			case "Out for Return": return __("Driver {0}: hand it over (signature + photo), or Customer not home.", [drv]);
 			case "Back to Store": return __("Driver {0} brings the item back. Stock keeper: scan it into the Customer Items Store (Stock Keeper page).", [drv]);
 			default: return __("Done. Nothing more to do.");
@@ -74,68 +74,25 @@
 		});
 	}
 
-	// ---------------------------------------------------------------- slot picker (as the POS)
+	// ---------------------------------------------------------------- trip time (car routes)
 
-	/** Date, area and the free delivery slots. Resolves to {get(): {area, delivery_date, delivery_time} | null}. */
-	async function slotPicker($box, area) {
-		$box.html(`<div class="dm-sup-row">
-				<div class="dd-field"><label>${__("Date")} *</label><input class="form-control" type="date" data-s="date"
-					min="${frappe.datetime.get_today()}"></div>
-				<div class="dd-field"><label>${__("Area")} *</label><select class="form-control" data-s="area"></select></div>
-			</div>
-			<div class="dd-field"><label>${__("Time")} *</label><div class="dm-sup-slots dd-muted small">
-				${__("Choose the date and the area to see the free times.")}</div></div>`);
-		const areas = await call("get_areas");
-		$box.find("[data-s=area]").html(`<option value="">${__("-- Area --")}</option>`
-			+ areas.map((a) => `<option ${a === area ? "selected" : ""}>${esc(a)}</option>`).join(""));
-		let time = null;
-		const load = async () => {
-			time = null;
-			const a = $box.find("[data-s=area]").val();
-			const d = $box.find("[data-s=date]").val();
-			const $s = $box.find(".dm-sup-slots");
-			if (!a || !d) return $s.html(__("Choose the date and the area to see the free times."));
-			$s.html(__("Loading slots..."));
-			const r = await call("get_slot_options", { area: a, date: d });
-			$s.html(r.slots.length ? `<div class="dm-sup-slot-list">${r.slots.map((s) =>
-				`<button class="btn btn-sm btn-default" data-time="${esc(s.delivery_time)}" ${s.available ? "" : "disabled"}>
-					${hm(s.time)}${s.available ? "" : ` · ${__("Full")}`}</button>`).join("")}</div>`
-				: __("No slots on this day. Try another date."));
-			$s.find("button[data-time]").on("click", (e) => {
-				time = $(e.currentTarget).data("time");
-				$s.find("button").removeClass("btn-primary").addClass("btn-default");
-				$(e.currentTarget).removeClass("btn-default").addClass("btn-primary");
-			});
-		};
-		$box.find("[data-s]").on("change", load);
-		return {
-			get: () => (time ? { area: $box.find("[data-s=area]").val(), delivery_date: $box.find("[data-s=date]").val(),
-				delivery_time: time } : null),
-		};
-	}
-
+	/** Book (or move) the pickup visit or the return trip at one of the cars' suggested times. */
 	function bookTrip(t, done) {
-		const ret = t.step === "Ready for Return";
-		const d = new frappe.ui.Dialog({ title: ret ? __("Book the return of {0}", [t.name]) : __("Book the visit of {0}", [t.name]),
-			fields: [{ fieldname: "body", fieldtype: "HTML" }] });
-		d.$wrapper.on("hidden.bs.modal", () => d.$wrapper.remove());
-		const $b = d.fields_dict.body.$wrapper.html(`<p class="small dd-muted">${ret
-			? __("Call the customer and choose when the driver brings the item back.")
-			: __("Choose when we visit the customer. The delivery office then assigns a driver.")}</p>
-			<div class="dm-sup-slot-box"></div>
-			<div class="dd-field"><label>${__("Your note: what you did and why")} *</label>
-				<textarea class="form-control" rows="3" data-k="book_note"></textarea></div>`);
-		const pickerP = slotPicker($b.find(".dm-sup-slot-box"), t.area);
-		d.set_primary_action(ret ? __("Book Return") : __("Assign to Tech"), async () => {
-			const slot = (await pickerP).get();
-			if (!slot) return frappe.msgprint(__("Choose the date, the area and a free time."));
-			const note = ($b.find("[data-k=book_note]").val() || "").trim();
-			if (!note) return frappe.msgprint(__("Write your note: what you did and why."));
-			await call("book_trip", { name: t.name, ...slot, note }, { post: true, freeze: true });
-			d.hide();
-			done(ret ? __("Return booked") : __("Visit booked: waiting for a driver"));
+		const ret = ["Ready for Return", "Return"].includes(t.step);
+		const moving = ["Pickup", "Return"].includes(t.step);
+		window.dm_routes.pick_for("Issue", t.name, {
+			title: moving ? __("Move the trip of {0}", [t.name])
+				: ret ? __("Book the return of {0}", [t.name]) : __("Book the visit of {0}", [t.name]),
+			what: `${ret ? __("Return") : __("Pickup")}: ${t.customer_name || t.customer || ""}`,
+			lat: t.latitude, lng: t.longitude,
+			date: t.trip_date && t.trip_date >= frappe.datetime.get_today() ? t.trip_date : null,
+			note: true,
+			book_label: moving ? __("Move to this time") : ret ? __("Book Return") : __("Book Visit"),
+			book: (c) => call("book_trip", { name: t.name, car: c.car, delivery_date: c.delivery_date,
+				delivery_time: c.delivery_time, note: c.note, latitude: c.latitude, longitude: c.longitude },
+			{ post: true, freeze: true }).then(() => done(moving ? __("Trip moved: {0}, {1}", [c.car_name, c.window])
+				: __("Booked: {0}, {1}", [c.car_name, c.window]))),
 		});
-		d.show();
 	}
 
 	// ---------------------------------------------------------------- the ticket dialog
@@ -166,7 +123,8 @@
 			if (keepOpen) openTicket(name, onChange, view);
 		};
 		const t = await call("get_ticket_detail", { name, view: view || "" });
-		d.set_title(`${t.subject} · ${t.name}`);
+		// From the Delivery Schedule it sits among the orders: say what it is.
+		d.set_title(`${view === "schedule" ? __("Maintenance visit") + ": " : ""}${t.subject} · ${t.name}`);
 		const can = t.can;
 
 		const kv = (pairs) => `<div class="dd-kv">${pairs.filter(([, v]) => v).map(([k, v]) =>
@@ -224,7 +182,9 @@
 		// The buttons of this page and step.
 		let actions = "";
 		if (t.waiting_driver)
-			actions += noDriver(__("No driver is assigned to this trip yet. The delivery office assigns one in Driver Assignment."));
+			actions += noDriver(can.move_trip
+				? __("This trip has no car and time yet. Use <b>Move trip</b> to give it one.")
+				: __("This trip has no car and time yet. Customer service or the delivery office gives it one."));
 		if (can.update_address)
 			actions += `<div class="dd-box"><h5>${__("Address")}</h5><div class="dm-sup-row">
 				<div class="dd-field"><label>${__("Area")} *</label><select class="form-control" data-a="area"></select></div>
@@ -239,6 +199,10 @@
 		if (can.book_return)
 			actions += `<div class="dd-box"><h5>${__("Return to the customer")}</h5><p class="small dd-muted">${__("Call the customer and book the return.")}</p>
 				<div><button class="btn btn-primary btn-sm" data-act="book">${__("Book Return")}</button></div></div>`;
+		if (can.move_trip)
+			actions += `<div class="dd-box"><h5>${t.step === "Pickup" ? __("Pickup visit") : __("Return trip")}</h5>
+				<p class="small">${t.car ? __("Car {0} · {1}", [`<b>${esc(t.car)}</b>`, esc(tripText(t))]) : __("No car yet.")}</p>
+				<div><button class="btn btn-default btn-sm" data-act="book">${__("Move trip")}</button></div></div>`;
 		if (can.fetch_item)
 			actions += `<div class="dd-box"><h5>${__("This visit")}</h5>
 				<div class="dd-field"><label>${__("Visit Report")} *</label><textarea class="form-control" rows="3" data-k="note"
@@ -264,8 +228,7 @@
 					<button class="btn btn-default btn-sm" data-upload="repair">${frappe.utils.icon("upload", "xs")} ${__("Upload proof")}</button>
 					${fileState("repair", __("Uploaded"), __("Missing"))}</div></div>
 				<div><button class="btn btn-success btn-sm" data-act="repaired">${__("Finish Repair")}</button></div></div>`;
-		if (view === "maintenance" && t.step === "Return" && !can.send_out && !t.waiting_driver)
-			actions += noDriver(__("Waiting for the delivery office to assign a driver to the return trip."));
+
 		if (can.send_out)
 			actions += `<div class="dd-box"><h5>${__("Send out to {0}", [t.driver_name || t.driver])}</h5>
 				${serialField(__("Scan the serial of the item you hand over"))}
@@ -599,7 +562,7 @@
 						<span class="dd-sub">${warrantyPill(r)}</span></td>
 					<td data-label="${__("Step")}">${stepPill(r.step)}
 						${lateMark(r)}${workshopDays(r)}
-						${r.not_home_count ? `<span class="dd-sub">${pill(__("Customer was not home ({0}): book a new slot", [r.not_home_count]), "red")}</span>` : ""}
+						${r.not_home_count ? `<span class="dd-sub">${pill(__("Customer was not home ({0}): book a new time", [r.not_home_count]), "red")}</span>` : ""}
 						${r.take_from && ["Ready for Return", "Return"].includes(r.step) ? `<span class="dd-sub">${frappe.utils.icon("map-pin", "xs")} ${__("Item in {0}", [esc(r.take_from)])}</span>` : ""}
 						${r.last_note ? `<span class="dd-sub dd-muted">${esc(r.last_note.length > 120 ? r.last_note.slice(0, 120) + "…" : r.last_note)}</span>` : ""}</td>
 					<td data-label="${__("Trip")}">${r.trip_date ? `<span class="dd-when">${esc(tripText(r))}</span>

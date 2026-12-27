@@ -1,7 +1,7 @@
 // delivery_management: return tickets (Return Request), shown where the work happens:
 // * Support Tickets → Returns tab: Customer Service makes the ticket on the call (customer by
 //   phone → his sales → the items → reason, address and time), moves or cancels it.
-// * Driver Assignment: the pickup among the orders → assign a driver / AC Tech.
+// * Goods: a car time (car routes), its main driver collects. AC: Driver Assignment → AC Tech.
 // * Delivery Schedule: the driver opens it at the door → checks the items, gives the money
 //   back (the customer signs) → Collect. Or Customer not home.
 // * Goods in Transit / Stock Keeper: the goods coming back → the stock keeper scans them in.
@@ -50,7 +50,7 @@
 			case "New": return r.not_home_count
 				? __("The customer was not home ({0}). Customer service: call him and book a new time.", [r.not_home_count])
 				: __("Customer service: book a time.");
-			case "Booked": return __("Delivery office: assign a {0} in Driver Assignment.", [r.kind === "AC" ? __("AC Tech") : __("driver")]);
+			case "Booked": return __("Delivery office: assign the AC Tech in Driver Assignment.");
 			case "Assigned": return __("{0}: go to the customer, check the items, give the money back, then Collect.", [drv]);
 			case "Collected": return __("{0} brings the goods back (Goods in Transit). Stock keeper: scan them in (Stock Keeper → Receive back).", [drv]);
 			case "Done": return __("Done. The goods are in the store.");
@@ -60,8 +60,9 @@
 
 	// ------------------------------------------------------------------ time picker
 
-	/** The pickup time: a slot of the area (goods) or an AC day. ``box`` gets the inputs. */
-	function timePicker($box, kind, units, getArea) {
+	/** The pickup time: a car's suggested time (goods: ``opts`` = {suggest, lat, lng, what}) or an
+	 * AC day. ``box`` gets the inputs. */
+	function timePicker($box, kind, units, opts = {}) {
 		let picked = null;
 		if (kind === "AC") {
 			$box.html(`<div class="dd-field"><label>${__("Uninstall day")} *</label>
@@ -79,29 +80,20 @@
 			});
 			return { get: () => picked };
 		}
-		$box.html(`<div class="dd-field"><label>${__("Day")} *</label><input class="form-control" type="date" data-day
-				min="${frappe.datetime.get_today()}"></div>
-			<div class="dd-field"><label>${__("Time")} *</label><div class="dm-sup-slot-list dd-muted small">
-				${__("Choose the area and the day to see the free times.")}</div></div>`);
-		const load = async () => {
-			picked = null;
-			const area = getArea();
-			const day = $box.find("[data-day]").val();
-			const $l = $box.find(".dm-sup-slot-list");
-			if (!area || !day) return $l.html(__("Choose the area and the day to see the free times."));
-			$l.html(__("Loading slots…"));
-			const slots = await call("slot_options", { area, date: day });
-			$l.html(slots.length ? slots.map((s) => `<button class="btn btn-sm btn-default" data-time="${esc(s.delivery_time)}"
-				${s.available ? "" : "disabled"}>${time(s.time)}${s.available ? "" : ` · ${__("Full")}`}</button>`).join("")
-				: __("No slots on this day. Try another day."));
-			$l.find("[data-time]").on("click", (e) => {
-				picked = { delivery_date: day, delivery_time: e.currentTarget.dataset.time };
-				$l.find("button").removeClass("btn-primary").addClass("btn-default");
-				$(e.currentTarget).removeClass("btn-default").addClass("btn-primary");
-			});
-		};
-		$box.find("[data-day]").on("change", load);
-		return { get: () => picked, reload: load };
+		// Goods ride a car: the customer's pin, then one of the cars' suggested times (car routes).
+		$box.html(`<div class="dd-btn-row"><button class="btn btn-default btn-sm" data-pick>${frappe.utils.icon("map-pin", "xs")}
+			${__("Choose on the map")}</button><span class="dm-rt-chosen dd-muted small">${__("No time chosen yet.")}</span></div>`);
+		$box.find("[data-pick]").on("click", () => window.dm_routes.pick_time({
+			title: __("Pickup time"), what: opts.what, lat: picked ? picked.latitude : opts.lat,
+			lng: picked ? picked.longitude : opts.lng, date: picked ? picked.delivery_date : null,
+			suggest: opts.suggest, book_label: __("Use this time"),
+			book: async (c) => {
+				picked = { car: c.car, delivery_date: c.delivery_date, delivery_time: c.delivery_time,
+					latitude: c.latitude, longitude: c.longitude };
+				$box.find(".dm-rt-chosen").removeClass("dd-muted").html(`<b>${esc(c.car_name)}</b> · ${date(c.delivery_date)} · ${esc(c.window)}`);
+			},
+		}));
+		return { get: () => picked };
 	}
 
 	/** Phone, area, block, road, building, full address. */
@@ -151,12 +143,12 @@
 		const state = { customer: null, sale: null, picked: {}, pickers: null, sig: null };
 		const val = (k) => ($b.find(`[data-k=${k}]`).val() || "").trim();
 
-		// AC units are picked up on an AC day by an AC Tech, anything else in a slot of the area:
+		// AC units are picked up on an AC day by an AC Tech, anything else by a car (its main driver):
 		// a return of both shows both times (and makes two tickets).
 		const renderTime = () => {
 			const lines = chosenLines();
 			const ac = lines.filter((l) => l.is_ac).reduce((n, l) => n + l.qty, 0);
-			const goods = lines.filter((l) => !l.is_ac).length;
+			const goods = lines.filter((l) => !l.is_ac).reduce((n, l) => n + l.qty, 0);
 			const sig = `${ac}|${goods}`;
 			if (!lines.length) {
 				state.pickers = null;
@@ -170,14 +162,17 @@
 			state.pickers = {};
 			if (goods) {
 				const $g = $(`<div>${both ? `<h6>${__("TV / other goods: driver")}</h6>` : ""}<div></div></div>`).appendTo($t);
-				state.pickers.goods = timePicker($g.children("div"), "Goods", 0, () => $b.find("[data-a=area]").val());
+				state.pickers.goods = timePicker($g.children("div"), "Goods", 0, {
+					what: __("Return pickup"), lat: state.pin && state.pin.lat, lng: state.pin && state.pin.lng,
+					suggest: (day, lat, lng) => call("suggest_pickup", { date: day, latitude: lat, longitude: lng,
+						lines: JSON.stringify(chosenLines().map(({ si_detail, qty }) => ({ si_detail, qty }))) }),
+				});
 			}
 			if (ac) {
 				const $a = $(`<div>${both ? `<h6 style="margin-top:12px">${__("AC: AC Tech")}</h6>` : ""}<div></div></div>`).appendTo($t);
 				state.pickers.ac = timePicker($a.children("div"), "AC", ac);
 			}
 		};
-		$b.on("change", "[data-a=area]", () => state.pickers && state.pickers.goods && state.pickers.goods.reload());
 
 		function chosenLines() {
 			if (!state.sale) return [];
@@ -244,6 +239,7 @@
 					? `${frappe.utils.icon("users", "xs")} <b>${esc(res.customer_name)}</b> (${esc(res.customer)})`
 					: `<span class="dd-no">${__("No customer with this phone.")}</span>`);
 				const a = res.address || {};
+				state.pin = a.latitude && a.longitude ? { lat: a.latitude, lng: a.longitude } : null;
 				$b.find(".dm-rt-address").html(addressFields(s.areas, { phone, area: a.area, block_no: a.block_no,
 					road_no: a.road_no, building_no: a.building_no, address: a.address }));
 				const $s = $b.find(".dm-rt-sales");
@@ -274,7 +270,9 @@
 			const names = await call("create", { data: JSON.stringify({ sales_invoice: state.sale.name, reason: val("reason"),
 				notes: val("notes"), ...addr, ...slot, lines: lines.map(({ si_detail, qty, serial_nos }) => ({ si_detail, qty, serial_nos })) }) }, true);
 			d.hide();
-			frappe.show_alert({ message: __("Return {0} booked: the delivery office assigns a driver.", [names.join(", ")]), indicator: "green" }, 6);
+			frappe.show_alert({ message: need.ac
+				? __("Return {0} booked: the delivery office assigns the AC Tech.", [names.join(", ")])
+				: __("Return {0} booked with its car.", [names.join(", ")]), indicator: "green" }, 6);
 			onDone && (await onDone());
 			openReturn(names[0], onDone, "cs");
 		});
@@ -363,10 +361,15 @@
 		const s = await setup();
 		const d = new frappe.ui.Dialog({ title: __("Pickup time of {0}", [r.name]), size: "large", fields: [{ fieldname: "body", fieldtype: "HTML" }] });
 		d.$wrapper.on("hidden.bs.modal", () => d.$wrapper.remove());
-		const $b = d.fields_dict.body.$wrapper.html(`<p class="small dd-muted">${__("The old time is freed. The delivery office assigns the driver again.")}</p>
+		const $b = d.fields_dict.body.$wrapper.html(`<p class="small dd-muted">${r.kind === "AC"
+				? __("The old day is freed. The delivery office assigns the AC Tech again.")
+				: __("The old time is freed when the new one is booked.")}</p>
 			${addressFields(s.areas, r)}<div class="dm-rt-time" style="margin-top:8px"></div>`);
-		const picker = timePicker($b.find(".dm-rt-time"), r.kind, r.ac_units, () => $b.find("[data-a=area]").val());
-		$b.on("change", "[data-a=area]", () => picker.reload && picker.reload());
+		const picker = timePicker($b.find(".dm-rt-time"), r.kind, r.ac_units, {
+			what: __("Return pickup"), lat: r.latitude, lng: r.longitude,
+			suggest: (day, lat, lng) => frappe.xcall("delivery_management.api.routes.suggest_for", {
+				reference_doctype: "Return Request", reference_name: r.name, date: day, latitude: lat, longitude: lng }),
+		});
 		d.set_primary_action(__("Book"), async () => {
 			const slot = picker.get();
 			if (!slot) return frappe.msgprint(__("Choose the time."));

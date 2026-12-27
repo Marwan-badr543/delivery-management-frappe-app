@@ -25,9 +25,13 @@
   "road_no",
   "building_no",
   "address",
+  "latitude",
+  "longitude",
   "column_break_b",
   "delivery_date",
   "delivery_time",
+  "car",
+  "stop",
   "ac_date",
   "ac_units",
   "driver",
@@ -195,6 +199,20 @@
    "read_only": 1
   },
   {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
    "fieldname": "column_break_b",
    "fieldtype": "Column Break"
   },
@@ -211,6 +229,23 @@
    "fieldtype": "Time",
    "label": "Pickup Time",
    "read_only": 1
+  },
+  {
+   "fieldname": "car",
+   "fieldtype": "Link",
+   "label": "Car",
+   "options": "Delivery Car",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "stop",
+   "fieldtype": "Link",
+   "label": "Car Stop",
+   "options": "Car Stop",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "ac_date",
@@ -359,7 +394,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-30 22:00:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Return Request",

@@ -37,8 +37,6 @@ SAMPLE_AREAS = {
 	"Jidhafs": 2, "Bani Jamra": 2, "Muharraq": 2, "Nuwaidrat": 2,
 	"Manama": 3, "Riffa": 2, "Isa Town": 1, "Hamad Town": 1,
 }
-SAMPLE_HOURS = ["10:00", "12:00", "14:00", "16:00", "18:00", "20:00"]
-FRIDAY_HOURS = {"16:00", "18:00", "20:00"}
 
 
 def run():
@@ -251,13 +249,9 @@ def _server_scripts(snap, log):
 
 
 def _delivery(log):
-	for area, cars in SAMPLE_AREAS.items():
+	for area in SAMPLE_AREAS:
 		if not frappe.db.exists("Delivery Area", area):
-			frappe.get_doc({"doctype": "Delivery Area", "area_name": area, "cars_number": cars}).insert()
-		for hour in SAMPLE_HOURS:
-			if not frappe.db.exists("Delivery Work Hour", {"area": area, "hour": f"{hour}:00"}):
-				frappe.get_doc({"doctype": "Delivery Work Hour", "area": area, "hour": hour,
-					"friday": 1 if hour in FRIDAY_HOURS else 0}).insert()
+			frappe.get_doc({"doctype": "Delivery Area", "area_name": area}).insert()
 	settings = frappe.get_single("Delivery Settings")
 	if not settings.ac_item_groups:
 		settings.append("ac_item_groups", {"item_group": "Air Conditioner"})
@@ -271,7 +265,7 @@ def _delivery(log):
 	settings.save()
 	if not frappe.db.exists("Has Role", {"parent": "Administrator", "role": "Delivery Manager"}):
 		frappe.get_doc("User", "Administrator").add_roles("Delivery Manager")
-	log.append(f"{len(SAMPLE_AREAS)} sample delivery areas x {len(SAMPLE_HOURS)} slots, Delivery Settings")
+	log.append(f"{len(SAMPLE_AREAS)} sample delivery areas, Delivery Settings")
 
 
 # Local dev only: test drivers / AC techs (login with DEV_DRIVER_PASSWORD) and the

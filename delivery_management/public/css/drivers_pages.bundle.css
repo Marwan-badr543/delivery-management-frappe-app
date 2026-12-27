@@ -45,6 +45,8 @@
 .dd-banner { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--border-radius-md, 8px); font-size: 13px; }
 .dd-banner-warn { background: var(--orange-50, var(--bg-orange)); border: 1px solid var(--orange-200, var(--border-color)); color: var(--orange-800, var(--text-color)); }
 .dd-banner-warn a { font-weight: 600; }
+.dd-banner-info { background: var(--blue-50, var(--bg-blue)); border: 1px solid var(--blue-200, var(--border-color)); color: var(--blue-800, var(--text-color)); }
+.dd-banner-info a { font-weight: 600; }
 .dd-banner ul { margin: 4px 0 0; padding-left: 18px; }
 
 /* tables */

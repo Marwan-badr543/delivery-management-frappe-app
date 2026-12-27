@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import cint, getdate
 
 from delivery_management.drivers import assignment as asg
+from delivery_management.routes import cars as car_utils
 from delivery_management.returns import pickup, service
 from delivery_management.slots import engine
 from delivery_management.slots.cart import profile_lines
@@ -61,18 +62,22 @@ def get_sale(invoice):
 
 
 @frappe.whitelist()
-def slot_options(area, date):
-	from delivery_management.customer_support import flow
-
-	pickup.require_office()
-	return flow.slot_options(area, date) if area and date else []
-
-
-@frappe.whitelist()
 def ac_days(units=1):
 	"""The AC days of the booking window with room for ``units``."""
 	pickup.require_office()
 	return [d for d in engine.get_ac_calendar(None, None, cint(units) or 1) if d.get("available")]
+
+
+@frappe.whitelist()
+def suggest_pickup(date, latitude, longitude, lines):
+	"""The cars' best times to pick up the goods of a new return (``lines``: ``[{si_detail, qty}]``)."""
+	pickup.require_office()
+	from delivery_management.api.routes import answer
+
+	need = pickup.goods_need(_json(lines), latitude, longitude)
+	if not need:
+		frappe.throw(_("Only AC units come back: they are picked up on an AC day."))
+	return answer(date, need)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -108,8 +113,10 @@ def get_list(tab="open", search=None, limit=20, offset=0):
 def get_detail(name):
 	"""The ticket, its history (Order Log) and what this user may do now."""
 	req = frappe.get_doc(pickup.RR, name)
-	mine = bool(req.driver) and req.driver == frappe.session.user
-	if not (mine or pickup.is_office() or pickup._has(pickup.STOCK_ROLES) or asg.can_manage()):
+	mine = (req.kind == pickup.GOODS and bool(req.get("car")) and car_utils.can_act(req.car)) or (
+		req.kind == pickup.AC and bool(req.driver) and req.driver == frappe.session.user)
+	if not (mine or pickup.is_office() or pickup._has(pickup.STOCK_ROLES) or asg.can_manage()
+			or frappe.has_permission(pickup.RR, "read")):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	row = frappe._dict({f: req.get(f) for f in pickup.LIST_FIELDS})
 	row = pickup.with_items([row])[0]
@@ -120,7 +127,7 @@ def get_detail(name):
 	is_open = req.status in pickup.OPEN
 	row["can"] = {
 		"book": office and is_open, "cancel": office and is_open,
-		"assign": asg.can_manage() and req.status in (pickup.BOOKED, pickup.ASSIGNED),
+		"assign": asg.can_manage() and req.kind == pickup.AC and req.status in (pickup.BOOKED, pickup.ASSIGNED),
 		"collect": req.status == pickup.ASSIGNED and (mine or asg.can_manage()),
 		"receive": req.status == pickup.COLLECTED and pickup._has(pickup.STOCK_ROLES),
 	}
@@ -178,9 +185,11 @@ def receive(name, scans=None):
 # ---------------------------------------------------------------- rows for the order lists
 
 
-def schedule_rows(kind: str, start=None, end=None, driver=None, search=None, area=None, status=None) -> list[dict]:
-	"""Delivery Schedule: the pickups of a driver (``kind`` Goods / AC) in the date range: to
-	collect (Assigned), coming back (Collected) or received (Done). A driver gets his own."""
+def schedule_rows(kind: str, start=None, end=None, driver=None, search=None, area=None, status=None,
+		cars=None) -> list[dict]:
+	"""Delivery Schedule: the pickups (``kind`` Goods / AC) in the date range: to collect
+	(Assigned), coming back (Collected) or received (Done). Everyone sees all goods returns; an AC
+	Tech his own AC returns. ``cars``: only goods returns of these cars."""
 	states = {"on_the_way": (pickup.ASSIGNED,), "returned": (pickup.COLLECTED,), "delivered": (pickup.DONE,)}.get(
 		status, (pickup.ASSIGNED, pickup.COLLECTED, pickup.DONE))
 	conditions = ["rr.kind = %(kind)s", "rr.status in %(states)s", "rr.driver is not null"]
@@ -191,9 +200,12 @@ def schedule_rows(kind: str, start=None, end=None, driver=None, search=None, are
 	if end:
 		conditions.append("rr.delivery_date <= %(end)s")
 		values["end"] = getdate(end)
-	if not asg.can_manage():
+	if kind == pickup.AC and not asg.can_manage():
 		conditions.append("rr.driver = %(me)s")
 		values["me"] = frappe.session.user
+	elif cars is not None:
+		conditions.append("rr.car in %(cars)s")
+		values["cars"] = tuple(cars) or ("",)
 	elif driver:
 		conditions.append("rr.driver = %(driver)s")
 		values["driver"] = driver

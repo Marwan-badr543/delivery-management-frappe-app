@@ -200,21 +200,41 @@ class TestPosReturnStore(TransitTestCase):
 
 
 class TestDriverAndUnits(TransitTestCase):
-	def test_driver_changes_while_on_the_way(self):
+	def test_ac_tech_changes_while_on_the_way(self):
 		from delivery_management.drivers import assignment as asg
 		from delivery_management.tests.test_drivers import user
 
-		first, second = user("_dm.tv1@example.com", asg.ROLE_TV), user("_dm.tv2@example.com", asg.ROLE_TV)
-		_si, so = self.order([(self.w.tv, 1, 100)])
+		first, second = user("_dm.ac1@example.com", asg.ROLE_AC), user("_dm.ac2@example.com", asg.ROLE_AC)
+		_si, so = self.order([(self.w.ac, 1, 300)])
 		name = self.note(so)
 		asg.assign(name, first)
-		send_out(name)
+		send_out(name, {self.w.ac: ["_DMAC-M-OLD1"]})
 		self.assertRaisesRegex(frappe.ValidationError, "change the driver instead", api.assign_driver, name, None)
 		api.assign_driver(name, second)
 		self.assertEqual(frappe.db.get_value(TRANSIT, name, "driver"), second)
 		self.assertEqual(frappe.db.get_value("Driver Schedule", name, "driver"), second)
 		api.mark_delivered_by_office(name)
 		self.assertRaisesRegex(frappe.ValidationError, "is delivered", api.assign_driver, name, first)
+
+	def test_tv_order_follows_the_cars_main_driver(self):
+		from delivery_management.tests.fixtures import tv_driver
+
+		_si, so = self.order([(self.w.tv, 1, 100)])
+		name = self.note(so)
+		self.assertRaises(frappe.ValidationError, api.assign_driver, name, tv_driver("_dm.tv2@example.com"))
+		send_out(name)
+		car = frappe.get_doc("Delivery Car", self.routes.car)
+		car.main_driver = tv_driver("_dm.tv2@example.com")
+		car.save()
+		self.assertEqual(frappe.db.get_value("Delivery Note", name, "dm_driver"), car.main_driver)
+		self.assertEqual(frappe.db.get_value(TRANSIT, name, "driver"), car.main_driver)
+		self.assertFalse(frappe.db.exists("Driver Schedule", name))  # only AC Techs keep rows
+		api.mark_delivered_by_office(name)
+		# A delivered order keeps who carried it.
+		car.reload()
+		car.main_driver = self.routes.driver
+		car.save()
+		self.assertEqual(frappe.db.get_value("Delivery Note", name, "dm_driver"), "_dm.tv2@example.com")
 
 	def test_ac_units_and_statistics_count_what_is_installed(self):
 		from delivery_management.drivers import stats
@@ -253,12 +273,12 @@ class TestDriverChange(TransitTestCase):
 		from delivery_management.drivers import assignment as asg
 		from delivery_management.tests.test_drivers import user
 
-		return asg, user("_dm.tv.swap@example.com", asg.ROLE_TV)
+		return asg, user("_dm.ac.swap@example.com", asg.ROLE_AC)
 
 	def test_coming_back_goes_out_again_with_the_new_driver(self):
-		_si, so = self.order([(self.w.tv, 1, 100)])
+		_si, so = self.order([(self.w.ac, 1, 300)])
 		name = self.note(so)
-		send_out(name, {self.w.tv: ["_DMTV-M-2"]})
+		send_out(name, {self.w.ac: ["_DMAC-M-OLD1"]})
 		api.bring_back_all(name)
 		asg, driver = self.new_driver()
 		asg.assign(name, driver)
@@ -272,9 +292,9 @@ class TestDriverChange(TransitTestCase):
 		self.assertEqual(frappe.db.get_value("Delivery Note", name, "docstatus"), 1)
 
 	def test_partly_received_is_received_first(self):
-		_si, so = self.order([(self.w.tv, 1, 100), (self.w.pipe, 2, 5)])
+		_si, so = self.order([(self.w.ac, 1, 300), (self.w.pipe, 2, 5)])
 		name = self.note(so)
-		send_out(name, {self.w.tv: ["_DMTV-M-2"]})
+		send_out(name, {self.w.ac: ["_DMAC-M-OLD1"]})
 		api.bring_back_all(name)
 		self.receive(name, {self.w.pipe: 2})
 		asg, driver = self.new_driver()

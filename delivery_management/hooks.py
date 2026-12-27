@@ -1,7 +1,7 @@
 app_name = "delivery_management"
 app_title = "Delivery Management"
 app_publisher = "Marwan Badr"
-app_description = "Delivery slots engine, AC capacity and POS order fulfilment"
+app_description = "Car routes, AC capacity and POS order fulfilment"
 app_email = "marwanbadr514@gmail.com"
 app_license = "mit"
 
@@ -23,9 +23,11 @@ app_include_css = [
 	"header_search.bundle.css",
 	"drivers_pages.bundle.css",
 	"pos_returns.bundle.css",
+	"car_routes.bundle.css",
 ]
 app_include_js = [
 	"header_search.bundle.js",
+	"car_routes.bundle.js",
 	"drivers_common.bundle.js",
 	"support_pages.bundle.js",
 	"spare_parts.bundle.js",
@@ -140,6 +142,8 @@ jinja = {
 # Hook on document methods and events
 
 doc_events = {
+	# Car Capacity (units) of an item group: a whole number or empty.
+	"Item Group": {"validate": "delivery_management.slots.cart.validate_item_group"},
 	# Workshop spare parts leave their store only by an approved Spare Part Request.
 	"Stock Entry": {
 		"validate": "delivery_management.customer_support.spare_parts.guard_stock_entry",
@@ -190,6 +194,7 @@ doc_events = {
 			"delivery_management.orders.reservation.deliver",
 		],
 		"on_submit": [
+			"delivery_management.routes.orders.on_submit",
 			"delivery_management.transit.service.after_delivery",
 			"delivery_management.returns.service.settle_after_delivery",
 			"delivery_management.returns.service.after_return",
@@ -199,14 +204,19 @@ doc_events = {
 			"delivery_management.orders.guards.delivery_note_before_cancel",
 			"delivery_management.orders.reservation.undeliver",
 		],
-		"on_update": "delivery_management.drivers.delivery_note.on_update",
+		"on_update": [
+			"delivery_management.drivers.delivery_note.on_update",
+			"delivery_management.routes.orders.on_update",
+		],
 		"on_cancel": [
 			"delivery_management.drivers.delivery_note.on_cancel",
+			"delivery_management.routes.orders.on_cancel",
 			"delivery_management.returns.service.after_return",
 			"delivery_management.orders.split.release_own_booking",
 		],
 		"on_trash": [
 			"delivery_management.drivers.delivery_note.on_trash",
+			"delivery_management.routes.orders.on_trash",
 			"delivery_management.orders.split.release_own_booking",
 			"delivery_management.orders.split.detach_parts",
 		],
@@ -246,7 +256,7 @@ doc_events = {
 		"validate": "delivery_management.stats.branches.validate_branch",
 	},
 	"Issue": {
-		# A pickup slot booked for a support ticket is freed with it.
+		# The planned car stops of a support ticket are freed with it.
 		"on_trash": "delivery_management.customer_support.permissions.on_issue_trash",
 	},
 }
@@ -255,9 +265,11 @@ required_apps = ["erpnext"]
 
 # The Order Log and the slot ledger keep their history: they never stop a draft Delivery Note
 # being deleted (a cancelled order, a merged split part).
-ignore_links_on_delete = ["Order Log", "Delivery Slot Reservation"]
+ignore_links_on_delete = ["Order Log", "Delivery Slot Reservation", "Car Stop"]
 
 after_install = "delivery_management.install.after_install"
+# A fresh test site (CI): the setup wizard, like the real company (Bahrain, BHD).
+before_tests = "delivery_management.tests.ci_setup.before_tests"
 after_migrate = [
 	"delivery_management.install.after_migrate",
 	"delivery_management.returns.setup.ensure_refund_modes",
@@ -278,12 +290,10 @@ fixtures = [
 ]
 
 permission_query_conditions = {
-	"Delivery Note": "delivery_management.drivers.delivery_note.get_permission_query_conditions",
 	"Issue": "delivery_management.customer_support.permissions.get_permission_query_conditions",
 	"AC Site Check": "delivery_management.delivery_management.doctype.ac_site_check.ac_site_check.get_permission_query_conditions",
 }
 has_permission = {
-	"Delivery Note": "delivery_management.drivers.delivery_note.has_permission",
 	"Issue": "delivery_management.customer_support.permissions.has_permission",
 	"AC Site Check": "delivery_management.delivery_management.doctype.ac_site_check.ac_site_check.has_permission",
 }

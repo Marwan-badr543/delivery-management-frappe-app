@@ -1,0 +1,27 @@
+{
+ "content": null,
+ "creation": "2026-12-26 15:08:41.613499",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "snowflake",
+ "idx": 0,
+ "modified": "2026-12-26 15:08:41.613499",
+ "modified_by": "Administrator",
+ "module": "Delivery Management",
+ "name": "ac-days",
+ "owner": "Administrator",
+ "page_name": "ac-days",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Delivery Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "AC Days"
+}

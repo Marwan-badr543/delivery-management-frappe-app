@@ -1,14 +1,12 @@
-"""Delivery schedule on the Sales Order itself.
+"""AC day on the Sales Order itself.
 
-The schedule fields (``dm_delivery_area``, ``dm_delivery_date``,
-``dm_delivery_time``, ``dm_ac_installation_date``) are optional on any Sales
-Order, whether it comes from the POS or is made by hand in the Desk. When they
-are filled, submitting the order books that capacity (``before_submit``, so a
-slot that just became full stops the submit before the Delivery Note server
-script runs). Cancelling releases it (``events.on_sales_order_cancel``).
+``dm_ac_installation_date`` is optional on any Sales Order, from the POS or made by hand in
+the Desk. When it is filled, submitting the order books that AC capacity (``before_submit``).
+Cancelling releases it (``events.on_sales_order_cancel``). ``validate`` refuses a day that is
+not free, so a user cannot pick a full day by typing it in.
 
-``validate`` refuses half-filled schedules and slots that are not free, so a
-user cannot pick a taken slot by typing it in.
+The TV / other goods are a stop of a car, held by the order's Non AC Delivery Note
+(``routes.orders``); the order's delivery date and time only show what was booked.
 """
 
 from __future__ import annotations
@@ -17,17 +15,13 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import flt
 
 from delivery_management.orders import address as address_utils
-from delivery_management.orders import reservation
 from delivery_management.slots import engine, profile_cart
-from delivery_management.slots.timeutils import to_date, to_time_str
+from delivery_management.slots.timeutils import to_date
 
 REASON_LABELS = {
-	engine.REASON_AREA_DISABLED: "the area is disabled",
-	engine.REASON_NOT_WORKING: "it is not a working hour of the area",
-	engine.REASON_TOO_SOON: "it is too soon",
 	engine.REASON_PAST: "it is in the past",
 	engine.REASON_MANUAL: "it is closed",
 	engine.REASON_FULL: "it is full",
@@ -57,9 +51,6 @@ def book(doc) -> None:
 	if engine.SLOT_AC in held:
 		booking.pop("ac_date", None)
 		booking.pop("ac_units", None)
-	if engine.SLOT_DELIVERY in held:
-		for key in ("area", "delivery_date", "delivery_time"):
-			booking.pop(key, None)
 	if not booking:
 		return
 	engine.reserve(
@@ -74,23 +65,9 @@ def book(doc) -> None:
 def requested_booking(doc) -> dict:
 	"""The capacity the order's schedule fields ask for, as ``engine.reserve`` kwargs."""
 	booking: dict = {}
-	date, time = doc.get("dm_delivery_date"), doc.get("dm_delivery_time")
-	if not date:
+	if not doc.get("dm_delivery_date"):
 		# A Time field defaults to "now" on new documents; without a date it means nothing.
-		doc.dm_delivery_time = time = None
-	if date:
-		missing = [
-			label
-			for value, label in ((doc.get("dm_delivery_area"), _("Delivery Area")), (date, _("Delivery Slot Date")),
-				(time, _("Delivery Slot Time")))
-			if not value
-		]
-		if missing:
-			frappe.throw(
-				_("Please also set {0}, or clear the delivery slot.").format(", ".join(missing)),
-				title=_("Delivery Slot"),
-			)
-		booking.update(area=doc.dm_delivery_area, delivery_date=to_date(date), delivery_time=to_time_str(time))
+		doc.dm_delivery_time = None
 
 	ac_units = profile_cart(doc.get("items") or []).ac_units
 	doc.dm_ac_units = ac_units
@@ -107,19 +84,6 @@ def requested_booking(doc) -> dict:
 def _check_available(doc, booking: dict) -> None:
 	"""Early, non-locking check; ``engine.reserve`` re-checks under a lock on submit."""
 	held = {r.slot_type: r for r in engine.get_reservations(doc.doctype, doc.name)} if not doc.is_new() else {}
-
-	if booking.get("delivery_time") and engine.SLOT_DELIVERY not in held:
-		time = booking["delivery_time"]
-		slot = next(
-			(s for s in engine.get_delivery_slots(booking["area"], booking["delivery_date"]) if s["delivery_time"] == time),
-			None,
-		)
-		if not slot:
-			_refuse(_("{0} is not a delivery slot of {1} on {2}.").format(
-				time[:5], booking["area"], frappe.format(booking["delivery_date"], "Date")))
-		if not slot["available"]:
-			_refuse(_("The delivery slot {0} in {1} on {2} cannot be booked: {3}.").format(
-				time[:5], booking["area"], frappe.format(booking["delivery_date"], "Date"), _reasons(slot["reasons"])))
 
 	if booking.get("ac_date") and engine.SLOT_AC not in held:
 		day = engine.get_ac_day_status(booking["ac_date"], booking["ac_units"])
@@ -143,16 +107,12 @@ def _validate_address_numbers(doc) -> None:
 
 @frappe.whitelist()
 def get_schedule_options(area=None, date=None, items=None, sales_order=None):
-	"""Free delivery slots and AC days for the Sales Order form's slot picker."""
-	import json
-
+	"""Free AC days for the Sales Order form's AC day picker."""
 	if not frappe.has_permission("Sales Order", "write"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	items = json.loads(items) if isinstance(items, str) else (items or [])
 	profile = profile_cart(items)
 	result = {"ac_units": profile.ac_units, "slots": [], "ac_days": []}
-	if area and date:
-		result["slots"] = [s for s in engine.get_delivery_slots(area, date) if s["available"]]
 	if profile.ac_units:
 		result["ac_days"] = [d for d in engine.get_ac_calendar(None, None, profile.ac_units) if d["available"]]
 	return result
@@ -197,15 +157,22 @@ def close_or_unclose_sales_orders(names, status):
 
 def before_update_after_submit(doc, method=None):
 	"""ERPNext's Update Items saves a submitted order without the booking code: refused while the
-	order holds a delivery slot or AC day, so its AC units and slot cannot drift from the items."""
+	order holds an AC day or a car time, so neither can drift from the items."""
 	before = doc.get_doc_before_save()
-	if not before or not engine.get_reservations(doc.doctype, doc.name):
+	if not before or not holds_booking(doc.name):
 		return
 	def qtys(d):
 		return sorted((r.item_code, flt(r.qty)) for r in d.items)
 	if qtys(before) != qtys(doc):
 		frappe.throw(_("{0} holds a delivery booking: its items cannot be changed here. Cancel lines on "
 			"Return / Exchange, or make a new order.").format(doc.name), title=_("Booked order"))
+
+
+def holds_booking(sales_order: str) -> bool:
+	"""An AC day of the order, or a planned car stop of one of its notes."""
+	return bool(engine.get_reservations("Sales Order", sales_order) or frappe.db.sql("""select 1 from `tabCar Stop` s
+		where s.reference_doctype = 'Delivery Note' and s.state = 'Planned' and s.reference_name in (select i.parent
+		from `tabDelivery Note Item` i where i.against_sales_order = %s and i.docstatus = 0) limit 1""", sales_order))
 
 
 @frappe.whitelist()
@@ -215,7 +182,7 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 	checked here first, against the rows as they are saved now. Rates may still change."""
 	from erpnext.controllers.accounts_controller import update_child_qty_rate as erpnext_update
 
-	if parent_doctype == "Sales Order" and engine.get_reservations(parent_doctype, parent_doctype_name):
+	if parent_doctype == "Sales Order" and holds_booking(parent_doctype_name):
 		rows = json.loads(trans_items) if isinstance(trans_items, str) else trans_items
 		saved = {r.name: (r.item_code, flt(r.qty)) for r in frappe.get_all("Sales Order Item",
 			filters={"parent": parent_doctype_name, "parenttype": parent_doctype}, fields=["name", "item_code", "qty"])}

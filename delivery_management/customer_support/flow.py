@@ -1,8 +1,10 @@
 """The support journey after the ticket is opened: the two trips, the workshop and the stock.
 
-* A **trip** (the pickup, then the return) books a delivery slot (date, area, time) in the
-  same TV slots as the orders, and is given a TV Driver on the Driver Assignment page. The
-  pickup slot stays booked after the pickup: the return books one more slot.
+* A **trip** (the pickup, then the return) is a stop of a car (``routes.trips``): the pickup
+  takes the item from the customer to the workshop, the return loads it at the workshop (or
+  at the main store after "customer not home") and brings it back. The car's main driver holds
+  the trip; every staff member of the car can press its buttons. A trip the car went to stays
+  on its day as history (Done or Missed).
 * The customer's item is **not our stock**: it enters the stores at zero value (a
   serialised item; one without serial is only followed on the ticket). It goes
   into the transit store when the driver fetches it, to the workshop store when the
@@ -20,11 +22,12 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, get_time, getdate, now_datetime
+from frappe.utils import cint, cstr, getdate
 
 from delivery_management.control import log
 from delivery_management.customer_support import tickets as t
-from delivery_management.slots import engine
+from delivery_management.routes import cars as car_utils
+from delivery_management.routes import trips
 from delivery_management.slots.settings import get_settings
 
 ISSUE = t.ISSUE
@@ -33,9 +36,6 @@ REPAIR_PREFIX = "Workshop repair proof"  # the workshop's proof that the item is
 CUSTOMER_PREFIX = "Return hand-over photo-video"  # photo / video when the customer gets the item back
 SIGNATURE_PREFIX = "Customer signature at return"  # the customer's signature at the hand-over
 FILE_KINDS = {"repair": REPAIR_PREFIX, "customer": CUSTOMER_PREFIX, "signature": SIGNATURE_PREFIX}
-# Slot bookings of a ticket, told apart by their remarks.
-PICKUP_NOTE = "Support pickup"
-RETURN_NOTE = "Support return"
 MEDIA_EXTENSIONS = ("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "mp4", "mov", "webm", "3gp", "mkv")
 MAX_FILE_BYTES = 25 * 1024 * 1024
 
@@ -56,17 +56,11 @@ def _require(condition: bool, message: str) -> None:
 		frappe.throw(message, frappe.PermissionError)
 
 
-def _is_trip_driver(ticket, user: str | None = None) -> bool:
-	user = user or frappe.session.user
-	return bool(ticket.sm_driver) and (ticket.sm_driver == user or t.is_admin(user))
-
-
 def _require_driver(ticket) -> None:
-	"""Nobody goes to the customer without a driver: the office assigns one first."""
-	if not ticket.sm_driver:
-		frappe.throw(_("No driver is assigned to this trip. The delivery office assigns one in Driver Assignment."),
-			title=_("No driver"))
-	_require(_is_trip_driver(ticket), _("This trip is not assigned to you."))
+	"""The trip's car staff (or a manager) work it."""
+	if not ticket.get("sm_car"):
+		frappe.throw(_("No car is booked for this trip. Customer service books a time first."), title=_("No car"))
+	_require(car_utils.can_act(ticket.sm_car), _("Only the staff of {0} can do this.").format(ticket.sm_car))
 
 
 def _require_workshop() -> None:
@@ -79,94 +73,54 @@ def _item_line(ticket, serial=None) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Trips: slot and TV Driver
+# Trips: a stop of a car
 # ---------------------------------------------------------------------------
 
 
-def slot_options(area: str, date) -> list[dict]:
-	return [{"time": str(s["delivery_time"])[:5], "delivery_time": str(s["delivery_time"]),
-		"available": bool(s["available"]), "remaining": s.get("remaining")}
-		for s in engine.get_delivery_slots(area, getdate(date))]
-
-
-def book_trip(name: str, area: str, delivery_date, delivery_time, note: str | None = None) -> None:
-	"""Customer service books the pickup (from Customer Service) or the return (from Ready
-	for Return) in a delivery slot, as the POS books an order. The pickup slot stays booked
-	when the return is booked: both trips use a car."""
-	_require(t.is_admin() or t.has_role(t.ROLE_CS), _("Only customer service can book a visit."))
-	ticket = _lock(name)
-	t.require_step(ticket, t.STEP_CS, t.STEP_READY)
-	if not (area and delivery_date and delivery_time):
-		frappe.throw(_("Choose the date, the area and the time."))
+def book_trip(name: str, car: str, delivery_date, delivery_time, note: str | None = None, latitude=None,
+		longitude=None) -> str:
+	"""Customer service books the pickup (from Customer Service) or the return (from Ready for
+	Return) at a suggested time of a car, or moves a booked trip. The drive times are asked
+	before the ticket is locked; the car is locked last."""
+	_require(t.is_office() or t.has_role(t.ROLE_CS), _("Only customer service can book a visit."))
 	note = cstr(note).strip()
 	if not note:
 		frappe.throw(_("Write your note: what you did and why."))
-	pickup = ticket.sm_step == t.STEP_CS
-	# A slot a driver went to stays booked (it used a car); every trip books its own.
-	engine.reserve(ISSUE, ticket.name, area=area, delivery_date=getdate(delivery_date), delivery_time=delivery_time,
-		customer=ticket.customer, contact_phone=ticket.sm_customer_phone, add_to_existing=True,
-		remarks=f"{PICKUP_NOTE if pickup else RETURN_NOTE} {ticket.name}")
-	ticket.sm_area = area
-	ticket.sm_trip_date = getdate(delivery_date)
-	ticket.sm_trip_time = get_time(delivery_time)
-	ticket.sm_driver = None
-	ticket.sm_not_home_count = 0
+	if not (car and delivery_date and delivery_time):
+		frappe.throw(_("Choose one of the suggested times."))
+	booked = (t.STEP_PICKUP, t.STEP_RETURN)
+	# A new trip is measured before any lock. A moved trip is measured after its old stop is
+	# freed (in this transaction), else a time next to the old stop could never be taken.
+	prep = None if frappe.db.get_value(ISSUE, name, "sm_step") in booked else \
+		trips.prepare_ticket(name, car, delivery_date, delivery_time, latitude, longitude)
+	ticket = _lock(name)
+	t.require_step(ticket, t.STEP_CS, t.STEP_READY, t.STEP_PICKUP, t.STEP_RETURN)
+	t.require_open(ticket)
+	moved = ticket.sm_step in booked
+	if moved:  # lock the old and the new car in order, then free the old time
+		trips.lock_cars([car, *trips.cars_of(ISSUE, ticket.name)])
+		trips.release(ISSUE, ticket.name)
+	if moved or prep is None:  # (also when the step changed since the read above)
+		prep = trips.prepare_ticket(name, car, delivery_date, delivery_time, latitude, longitude)
+	pickup = trips.ticket_is_pickup(ticket)
+	stop = trips.attach_ticket(ticket, prep)
+	ticket.sm_not_home_count = 0 if not moved else ticket.sm_not_home_count
 	_set_step(ticket, t.STEP_PICKUP if pickup else t.STEP_RETURN)
 	t._save(ticket)
-	when = f"{area} · {getdate(delivery_date)} {str(delivery_time)[:5]}"
-	log.add("Visit booked" if pickup else "Return booked", support_ticket=ticket.name, note=f"{when} · {note}")
-	t.add_note(ticket, (_("Assigned to tech: {0}") if pickup else _("Return booked: {0}")).format(when), note)
+	when = f"{ticket.sm_car} · {getdate(ticket.sm_trip_date)} {str(ticket.sm_trip_time)[:5]}"
+	event = ("Visit moved" if moved else "Visit booked") if pickup else ("Return moved" if moved else "Return booked")
+	log.add(event, support_ticket=ticket.name, driver=ticket.sm_driver, note=f"{when} · {note}")
+	t.add_note(ticket, (_("Pickup booked: {0}") if pickup else _("Return booked: {0}")).format(when), note)
+	return stop
 
 
-def _busy_drivers(ticket) -> set[str]:
-	"""TV Drivers with a TV order or another ticket trip that day within the driver gap."""
-	from delivery_management.drivers import assignment as asg
-
-	return asg.busy_tv_drivers(ticket.sm_trip_date, ticket.sm_trip_time, asg.conflict_window_hours(),
-		exclude_ticket=ticket.name)
+def book_trip_stop(name: str, car: str, day, arrive, latitude=None, longitude=None) -> str:
+	"""A manager gives a ticket a time on the Car Routes page ("Needs a time")."""
+	return book_trip(name, car, day, arrive, _("Booked on Car Routes"), latitude, longitude)
 
 
-def driver_options(name: str) -> dict:
-	from delivery_management.drivers import assignment as asg
-
-	ticket = t.get_ticket(name)
-	busy = _busy_drivers(ticket)
-	return {
-		"ticket": ticket.name, "delivery_date": ticket.sm_trip_date,
-		"delivery_time": ticket.sm_trip_time and str(ticket.sm_trip_time), "window_hours": asg.conflict_window_hours(),
-		"current_driver": ticket.sm_driver,
-		"drivers": [{**d, "available": d.user not in busy, "label": "" if d.user not in busy else _("unavailable")}
-			for d in asg.drivers_for(asg.TYPE_NON_AC)],
-	}
-
-
-def assign_driver(name: str, driver: str | None) -> None:
-	"""The delivery office gives the trip a TV Driver (or takes him off)."""
-	_require(t.is_office(), _("Only a System Manager or Delivery Manager can do this."))
-	ticket = t.get_ticket(name, for_update=True)
-	t.require_step(ticket, *t.TRIP_STEPS)
-	before = ticket.sm_driver
-	if not driver:
-		if ticket.sm_step == t.STEP_OUT:
-			frappe.throw(_("The item is out with {0}: change the driver instead.").format(before))
-		ticket.sm_driver = None
-		t._save(ticket)
-		if before:
-			log.add("Driver removed", support_ticket=ticket.name, driver=before)
-		return
-	if not frappe.db.get_value("User", driver, "enabled") or not t.has_role(t.ROLE_TECH, driver):
-		frappe.throw(_("{0} is not a TV Driver.").format(driver))
-	# Two people assigning the same driver at once: the second one waits and re-checks.
-	frappe.db.sql("select name from `tabUser` where name = %s for update", driver)
-	if driver != before and driver in _busy_drivers(ticket):
-		frappe.throw(_("This driver already has another order too close to this time."))
-	ticket.sm_driver = driver
-	if ticket.sm_step == t.STEP_PICKUP:
-		ticket.sm_technician = driver
-	t._save(ticket)
-	if driver != before:
-		log.add("Ticket driver changed" if before else "Ticket driver assigned", support_ticket=ticket.name,
-			driver=driver, note=_("Was {0}").format(frappe.utils.get_fullname(before)) if before else None)
+def _is_car_staff(ticket, user: str | None = None) -> bool:
+	return bool(ticket.get("sm_car")) and car_utils.can_act(ticket.sm_car, user)
 
 
 def customer_not_home(name: str, note: str | None = None) -> None:
@@ -181,12 +135,12 @@ def customer_not_home(name: str, note: str | None = None) -> None:
 		frappe.throw(_("Write your visit note first."))
 	driver = ticket.sm_driver
 	pickup = ticket.sm_step == t.STEP_PICKUP
-	# The slot stays booked: the driver went.
+	trips.missed(ISSUE, ticket.name)  # the stop stays on the car's day as history
 	ticket.sm_not_home_count = cint(ticket.sm_not_home_count) + 1
 	ticket.sm_trip_date = None
 	ticket.sm_trip_time = None
 	if pickup:
-		ticket.sm_driver = None
+		ticket.sm_driver = ticket.sm_car = ticket.sm_stop = None
 		_set_step(ticket, t.STEP_CS)
 	else:  # the item is still in the transit store with the driver until the stock keeper takes it
 		_set_step(ticket, t.STEP_BACK)
@@ -206,13 +160,13 @@ def receive_back(name: str, serial: str | None = None) -> str | None:
 	serial = _serial_to_move(ticket, serial, ticket.sm_warehouse)
 	entry = _move(ticket, "Material Transfer", ticket.sm_warehouse, main_store(), serial)
 	driver = ticket.sm_driver
-	ticket.sm_driver = None
+	ticket.sm_driver = ticket.sm_car = ticket.sm_stop = None
 	_set_step(ticket, t.STEP_READY)
 	t._save(ticket)
 	log.add("Received back in store", support_ticket=ticket.name, driver=driver, items=_item_line(ticket, serial),
 		reference=("Stock Entry", entry) if entry else None)
 	t.add_note(ticket, _("Received back in {0}").format(ticket.sm_warehouse),
-		_("Customer service books a new return slot."))
+		_("Customer service books a new return time."))
 	return entry
 
 
@@ -351,6 +305,7 @@ def fetch_item(name: str, serial: str | None = None, report: str | None = None,
 	corrected = serial and serial != ticket.sm_serial_no
 	expiry = t.warranty_expiry(serial, ticket.get("sm_sales_invoice"), ticket.sm_item_code) if corrected else None
 	entry = _move(ticket, "Material Receipt", None, _transit(), serial)
+	trips.done(ISSUE, ticket.name)
 	if corrected:
 		ticket.sm_serial_no = serial
 		ticket.sm_warranty_expiry = expiry
@@ -375,16 +330,15 @@ def can_resolve(ticket, view: str, user: str | None = None) -> bool:
 	if view == "cs":  # only before the ticket goes to a driver: then it is out of their hands
 		return (ticket.get("sm_step") or t.STEP_CS) == t.STEP_CS and (
 			t.is_admin(user) or (t.has_role(t.ROLE_CS, user) and ticket.sm_cs_user == user))
-	if view == "technician":
-		return (ticket.sm_step == t.STEP_PICKUP and bool(ticket.sm_driver)
-			and (ticket.sm_driver == user or t.is_admin(user)))
+	if view in ("technician", "schedule"):  # at the pickup visit (Technician Issues or Delivery Schedule)
+		return ticket.sm_step == t.STEP_PICKUP and _is_car_staff(ticket, user)
 	if view == "maintenance":  # in the workshop it must be repaired: no resolve there
 		return False
 	return False
 
 
 def resolve_ticket(name: str, view: str, note: str, serial: str | None = None) -> str | None:
-	"""The ticket ends at any step. Booked slots are freed. If the customer's item is in our
+	"""The ticket ends at any step. A planned trip is freed. If the customer's item is in our
 	stores, it leaves them (with its serial), as it is given back."""
 	ticket = _lock(name)
 	_require(can_resolve(ticket, view), _("You cannot resolve this ticket here."))
@@ -392,8 +346,10 @@ def resolve_ticket(name: str, view: str, note: str, serial: str | None = None) -
 	if not note:
 		frappe.throw(_("Write how it was resolved."))
 	entry = item = None
-	if view == "technician":  # the driver's note is his visit report
+	if view in ("technician", "schedule"):  # the driver's note is his visit report
 		t.log_technician_visit(ticket, "Fully Completed", note)
+		# The car went (its stop stays as history) but took nothing: the room it held is free.
+		trips.done(ISSUE, ticket.name, carried=0)
 	if ticket.sm_step in IN_STORE_STEPS and ticket.sm_warehouse:
 		serial = _serial_to_move(ticket, serial, ticket.sm_warehouse)
 		item = _item_line(ticket, serial)
@@ -481,8 +437,8 @@ def send_out(name: str, serial: str | None = None) -> str:
 	ticket = _lock(name)
 	t.require_step(ticket, t.STEP_RETURN)
 	require_sender(ticket)
-	if not ticket.sm_driver:
-		frappe.throw(_("No driver is assigned to the return trip. The delivery office assigns one in Driver Assignment first."))
+	if not ticket.get("sm_car"):
+		frappe.throw(_("No car is booked for the return trip. Customer service books a time first."))
 	source = ticket.sm_warehouse
 	serial = _serial_to_move(ticket, serial, source)
 	entry = _move(ticket, "Material Transfer", source, _transit(), serial)
@@ -507,6 +463,7 @@ def complete_return(name: str, note: str | None = None) -> str:
 		frappe.throw(_("Upload {0} first.").format(_(" and ").join(missing)), title=_("Not delivered yet"))
 	serial = _serial_to_move(ticket, ticket.sm_serial_no, ticket.sm_warehouse)
 	entry = _move(ticket, "Material Issue", ticket.sm_warehouse, None, serial)
+	trips.done(ISSUE, ticket.name)
 	_close(ticket)
 	log.add("Returned to customer", support_ticket=ticket.name, driver=ticket.sm_driver,
 		items=_item_line(ticket, serial), reference=("Stock Entry", entry) if entry else None)
@@ -515,6 +472,7 @@ def complete_return(name: str, note: str | None = None) -> str:
 
 
 def _close(ticket) -> None:
+	trips.release(ISSUE, ticket.name)  # a trip still planned; done / missed ones stay as history
 	ticket.status = "Resolved"
 	ticket.sm_resolved_by = frappe.session.user
 	_set_step(ticket, t.STEP_CLOSED)

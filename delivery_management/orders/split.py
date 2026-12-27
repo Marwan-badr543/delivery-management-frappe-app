@@ -3,14 +3,13 @@
 The office splits a draft Delivery Note still in the store (``split``): the quantities it
 moves leave the note for a **new draft Delivery Note** of the same order and type, linked
 line by line to the same Sales Order rows (so the order lists every note), with its own
-day: an AC installation day for an AC note, a delivery slot for a Non AC note. From there
-each note is an order of its own: Driver Assignment, Stock Keeper, Delivery Schedule,
-returns.
+day: an AC installation day for an AC note; a Non AC note has no time yet ("Needs a time" on
+Car Routes, where it gets a car and a time). From there each note is an order of its own.
 
-* **Slots.** The new note books its own capacity in its own name (``Delivery Note``); the
+* **AC days.** The new AC note books its own AC units in its own name (``Delivery Note``); the
   order keeps its booking for the first note. AC units moved off the first note leave the
   order's AC booking (``engine.set_ac_units``). A note's own booking is freed when it is
-  cancelled or deleted.
+  cancelled or deleted. A Non AC first note's car stop carries fewer units (``routes.orders``).
 * **Stock.** Reservations stay on the order lines: nothing moves. While one part is out
   with a driver ERPNext keeps no reservation on its lines (``transit.service.dispatch``),
   so the POS holds the parts still in the store (``orders.stock.held_for_split_notes``);
@@ -19,7 +18,7 @@ returns.
   services; the first note keeps at least one stock line. Serials are picked at send-out,
   so the split lines lose the serials a draft may hold.
 * **Where.** The new note may go to another Delivery Area and address (block, road,
-  building); its slot is booked in that area.
+  building); its place is pinned when it gets its time.
 * **Merge back** (``merge``): a part not sent out yet returns to its first note (both still
   in the store) and gives its day back.
 """
@@ -35,7 +34,6 @@ from delivery_management.drivers import assignment as asg
 from delivery_management.drivers.delivery_note import sales_order_of
 from delivery_management.orders.delivery_note import share_discount
 from delivery_management.slots import engine, profile_cart
-from delivery_management.slots.timeutils import to_time_str
 
 DN = "Delivery Note"
 MANAGERS = ("System Manager", "Delivery Manager")
@@ -116,12 +114,7 @@ def _booking_kwargs(dn, delivery_date=None, delivery_time=None, ac_date=None) ->
 			frappe.throw(_("Choose the installation day of the new delivery."))
 		units = profile_cart(dn.items).ac_units
 		return {**party, "ac_date": getdate(ac_date), "ac_units": units} if units else {}
-	if not (delivery_date and delivery_time):
-		frappe.throw(_("Choose the delivery day and time of the new delivery."))
-	if not dn.get("dm_delivery_area"):
-		frappe.throw(_("{0} has no Delivery Area.").format(dn.name))
-	return {**party, "area": dn.dm_delivery_area, "delivery_date": getdate(delivery_date),
-		"delivery_time": to_time_str(delivery_time)}
+	return {}  # TV / other goods: a car time is given on Car Routes (routes.orders.book_note)
 
 
 def ac_booking_of(dn) -> str | None:
@@ -167,6 +160,8 @@ def _split(dn, plan, delivery_date, delivery_time, ac_date, address) -> str:
 	for field in ADDRESS:
 		if field in address:
 			part.set(field, (address[field] or "").strip() or None)
+	if any((part.get(f) or None) != (dn.get(f) or None) for f in ADDRESS):
+		part.dm_latitude = part.dm_longitude = None  # another place: pinned when it gets its time
 	if part.dm_delivery_area and not frappe.db.exists("Delivery Area", part.dm_delivery_area):
 		frappe.throw(_("Delivery Area {0} does not exist.").format(part.dm_delivery_area))
 	for row, new_row in zip(dn.items, part.items):
@@ -188,17 +183,17 @@ def _split(dn, plan, delivery_date, delivery_time, ac_date, address) -> str:
 
 	moved_ac = profile_cart(part.items).ac_units
 	booking = _booking_kwargs(part, delivery_date, delivery_time, ac_date)
-	part.update({"dm_split_from": dn.name, "dm_driver": None, "dm_delivery_status": None})
+	part.update({"dm_split_from": dn.name, "dm_driver": None, "dm_delivery_status": None, "dm_car": None,
+		"dm_stop": None, "dm_pickup_store": None})
 	if dn.dm_delivery_type == asg.TYPE_AC:
 		part.update({"dm_ac_installation_date": booking.get("ac_date") or ac_date, "dm_ac_units": moved_ac})
 		dn.dm_ac_units = profile_cart(dn.items).ac_units
 	else:
-		part.update({"dm_delivery_date": booking["delivery_date"], "dm_delivery_time": booking["delivery_time"]})
+		part.update({"dm_delivery_date": getdate(delivery_date) if delivery_date else None, "dm_delivery_time": None})
 
-	# Every slot row this split changes, locked in the engine's order (no deadlock).
+	# Every AC day row this split changes, locked in the engine's order (no deadlock).
 	own = ac_booking_of(dn)
-	engine.lock_in_order([own] if own else [], ac_dates=[booking.get("ac_date")],
-		slots=[(booking.get("area"), booking.get("delivery_date"), booking.get("delivery_time"))])
+	engine.lock_in_order([own] if own else [], ac_dates=[booking.get("ac_date")])
 	dn.flags.ignore_permissions = part.flags.ignore_permissions = True
 	dn.save()
 	part.insert()
@@ -206,8 +201,9 @@ def _split(dn, plan, delivery_date, delivery_time, ac_date, address) -> str:
 	if booking:
 		engine.reserve(DN, part.name, **booking)
 
-	when = booking.get("ac_date") or booking.get("delivery_date")
-	note = _("Moved to {0} for {1}").format(part.name, frappe.format(when, "Date")) if when else None
+	when = booking.get("ac_date") or part.get("dm_delivery_date")
+	note = _("Moved to {0} for {1}").format(part.name, frappe.format(when, "Date")) if when else \
+		_("Moved to {0}; it needs a time (Car Routes)").format(part.name)
 	if note and part.dm_delivery_area != dn.dm_delivery_area:
 		note += " " + _("in {0}").format(part.dm_delivery_area or _("no area"))
 	log.add("Delivery split", delivery_note=dn.name, reference=(DN, part.name),
@@ -289,9 +285,8 @@ def detach_parts(doc, method=None):
 
 
 def booking_owner(dn) -> tuple[str, str] | None:
-	"""Whose booking holds the note's day: the note itself (a split part) or its order."""
-	slot_type = engine.SLOT_AC if dn.dm_delivery_type == asg.TYPE_AC else engine.SLOT_DELIVERY
-	if any(r.slot_type == slot_type for r in engine.get_reservations(DN, dn.name)):
+	"""Whose booking holds the AC note's day: the note itself (a split part) or its order."""
+	if engine.get_reservations(DN, dn.name):
 		return DN, dn.name
 	so = sales_order_of(dn)
 	return ("Sales Order", so) if so else None

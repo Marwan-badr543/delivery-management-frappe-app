@@ -1,10 +1,10 @@
 // delivery_management: Delivery Schedule section of the Delivery Note.
 // The Order Type is set from the items; an order with AC and non-AC items has none
-// and must get one before it can be saved again or submitted. A draft note's driver is
-// assigned on the Driver Assignment page; a note On the way changes driver here ("Change
-// Driver"). Its goods leave the store from the Stock Keeper page; while they are out the
-// note is locked (transit/service.py). "Move Delivery Slot" moves the order's booking with
-// the Delivery Slots page dialog (public/js/slot_move.bundle.js). "Mark Delivered" lets the
+// and must get one before it can be saved again or submitted. An AC note's AC Tech is
+// assigned on the Driver Assignment page ("Move Installation Day": the AC Days dialog). A
+// TV / other note goes with a car: "Delivery Time" gives it a car and a time (the car routes
+// time picker); its main driver holds the goods and the money. Its goods leave the store from
+// the Stock Keeper page; while they are out the note is locked (transit/service.py). "Mark Delivered" lets the
 // office deliver (submit) an On the way note without the driver's photo and signature.
 // Goods the customer gave back after delivery show above the items. "Split Delivery" moves
 // part of the goods of a note still in the store to a new note on another day; a split part
@@ -35,19 +35,20 @@ frappe.ui.form.on("Delivery Note", {
 		if (in_store && !frm.is_new() && frappe.user.has_role(["System Manager", "Delivery Manager", "Stock Manager", "Stock User"])) {
 			frm.add_custom_button(__("Send Out (Stock Keeper)"), () => frappe.set_route("stock-keeper"));
 		}
-		if (manager && in_store && frm.doc.dm_delivery_type) {
-			frm.add_custom_button(__("Assign Driver"), () => {
-				frappe.route_options = { tab: frm.doc.dm_delivery_type === "AC" ? "ac" : "tv", search: frm.doc.name };
+		const ac = frm.doc.dm_delivery_type === "AC";
+		if (manager && in_store && ac) {
+			frm.add_custom_button(__("Assign AC Tech"), () => {
+				frappe.route_options = { tab: "ac", search: frm.doc.name };
 				frappe.set_route("driver-assignment");
 			});
 		}
-		if (manager && on_the_way) {
+		if (manager && on_the_way && ac) {
 			frm.add_custom_button(frm.doc.dm_driver ? __("Change Driver") : __("Assign Driver"), () => dm_change_driver(frm));
 		}
+		if (!frm.is_new() && frm.doc.dm_delivery_type && !ac && frm.doc.docstatus < 2) dm_car_time(frm, manager, in_store);
 		if (!frm.is_new() && frm.doc.docstatus < 2 && !["Delivered", "Returned"].includes(frm.doc.dm_delivery_status)
-				&& frm.doc.dm_delivery_type && manager) {
-			const label = frm.doc.dm_delivery_type === "AC" ? __("Move Installation Day") : __("Move Delivery Slot");
-			frm.add_custom_button(label, async () => {
+				&& ac && manager) {
+			frm.add_custom_button(__("Move Installation Day"), async () => {
 				const booking = await frappe.xcall("delivery_management.api.admin.get_delivery_note_booking",
 					{ delivery_note: frm.doc.name });
 				window.dm_slots.moveBooking(booking, () => frm.reload_doc());
@@ -77,8 +78,8 @@ const DM_SPLIT_API = "delivery_management.api.split.";
 
 // Split Delivery: the office moves part of the goods to a new Delivery Note on another day
 // (orders/split.py). Each line gets a "to the new delivery" quantity; the day is an AC
-// installation day or a delivery slot (in the chosen area), by the note's type. The address
-// starts as this note's and may change (the customer wants it elsewhere).
+// installation day (AC), or no time yet (TV / other: it gets a car and a time right after, or
+// later on Car Routes). The address starts as this note's and may change.
 async function dm_split_delivery(frm) {
 	if (frm.is_dirty()) {
 		frappe.msgprint(__("Save the note first."));
@@ -101,19 +102,19 @@ async function dm_split_delivery(frm) {
 			{ fieldtype: "HTML", fieldname: "lines" },
 			{ fieldtype: "Section Break", label: __("Address of the new delivery") },
 			{ fieldtype: "Link", fieldname: "dm_delivery_area", label: __("Delivery Area"), options: "Delivery Area",
-				reqd: !ac, default: info.address.dm_delivery_area, change: () => loadDay() },
+				default: info.address.dm_delivery_area },
 			{ fieldtype: "Column Break" },
 			{ fieldtype: "Data", fieldname: "dm_block_no", label: __("Block No"), default: info.address.dm_block_no },
 			{ fieldtype: "Column Break" },
 			{ fieldtype: "Data", fieldname: "dm_road_no", label: __("Road No"), default: info.address.dm_road_no },
 			{ fieldtype: "Column Break" },
 			{ fieldtype: "Data", fieldname: "dm_building_no", label: __("Building No"), default: info.address.dm_building_no },
-			{ fieldtype: "Section Break", label: ac ? __("Installation day of the new delivery") : __("Day and time of the new delivery") },
-			{ fieldtype: "Date", fieldname: "date", label: ac ? __("Installation day") : __("Delivery day"), reqd: 1,
-				change: () => loadDay() },
-			{ fieldtype: "Column Break" },
-			ac ? { fieldtype: "HTML", fieldname: "day_status" }
-				: { fieldtype: "Select", fieldname: "time", label: __("Time slot"), reqd: 1, options: [] },
+			...(ac ? [
+				{ fieldtype: "Section Break", label: __("Installation day of the new delivery") },
+				{ fieldtype: "Date", fieldname: "date", label: __("Installation day"), reqd: 1, change: () => loadDay() },
+				{ fieldtype: "Column Break" },
+				{ fieldtype: "HTML", fieldname: "day_status" },
+			] : [{ fieldtype: "HTML", fieldname: "time_hint", options: `<p class="text-muted">${__("After the split you choose the car and the time of the new delivery.")}</p>` }]),
 		],
 		primary_action_label: __("Split delivery"),
 		primary_action: async (values) => {
@@ -130,12 +131,17 @@ async function dm_split_delivery(frm) {
 				const r = await frappe.xcall(DM_SPLIT_API + "split_delivery", {
 					delivery_note: frm.doc.name, moves,
 					address: Object.fromEntries(Object.keys(info.address).map((f) => [f, values[f] || ""])),
-					...(ac ? { ac_date: values.date } : { delivery_date: values.date, delivery_time: values.time }),
+					...(ac ? { ac_date: values.date } : {}),
 				});
 				d.hide();
-				frappe.show_alert({ message: __("New delivery {0} made. Assign its driver on the Driver Assignment page.",
-					[`<a href="/desk/delivery-note/${encodeURIComponent(r.delivery_note)}">${esc(r.delivery_note)}</a>`]), indicator: "green" }, 8);
+				frappe.show_alert({ message: ac
+					? __("New delivery {0} made. Assign its AC Tech on the Driver Assignment page.",
+						[`<a href="/desk/delivery-note/${encodeURIComponent(r.delivery_note)}">${esc(r.delivery_note)}</a>`])
+					: __("New delivery {0} made. Choose its car and time now.", [esc(r.delivery_note)]), indicator: "green" }, 8);
 				frm.reload_doc();
+				const samePlace = Object.keys(info.address).every((f) => (values[f] || "") === (info.address[f] || ""));
+				if (!ac) dm_routes.pick_for("Delivery Note", r.delivery_note, { title: __("Car and time of {0}", [r.delivery_note]),
+					lat: samePlace ? frm.doc.dm_latitude : null, lng: samePlace ? frm.doc.dm_longitude : null });
 			} catch (e) {
 				d.get_primary_btn().prop("disabled", false);
 			}
@@ -152,26 +158,11 @@ async function dm_split_delivery(frm) {
 
 	async function loadDay() {
 		const date = d.get_value("date");
-		if (!date) return;
-		if (ac) {
-			const [day] = await frappe.xcall(DM_SPLIT_API + "get_ac_days", { start_date: date });
-			d.fields_dict.day_status.$wrapper.html(day ? `<div class="small" style="margin-top:28px">
-				<span class="indicator-pill ${day.available ? "green" : "red"}">${day.available
-					? __("{0} of {1} units free", [day.remaining, day.capacity]) : __("Closed or full")}</span></div>` : "");
-			return;
-		}
-		const area = d.get_value("dm_delivery_area");
-		if (!area) {
-			d.set_df_property("time", "options", []);
-			d.set_df_property("time", "description", __("Choose the Delivery Area first."));
-			return;
-		}
-		const slots = await frappe.xcall(DM_SPLIT_API + "get_slots", { area, date });
-		const open = slots.filter((s) => s.available);
-		d.set_df_property("time", "options", open.map((s) => ({ value: s.delivery_time,
-			label: __("{0} · {1} of {2} free", [s.time, s.remaining, s.capacity]) })));
-		d.set_df_property("time", "description", open.length ? "" : __("No free slot on this day in {0}.", [esc(area)]));
-		d.set_value("time", open.length ? open[0].delivery_time : "");
+		if (!date || !ac) return;
+		const [day] = await frappe.xcall(DM_SPLIT_API + "get_ac_days", { start_date: date });
+		d.fields_dict.day_status.$wrapper.html(day ? `<div class="small" style="margin-top:28px">
+			<span class="indicator-pill ${day.available ? "green" : "red"}">${day.available
+				? __("{0} of {1} units free", [day.remaining, day.capacity]) : __("Closed or full")}</span></div>` : "");
 	}
 	d.show();
 }
@@ -220,4 +211,30 @@ async function dm_change_driver(frm) {
 		},
 	});
 	d.show();
+}
+
+// TV / other goods: the note's car stop. Managers give it a time (or move it); everyone sees it.
+function dm_car_time(frm, manager, in_store) {
+	const esc = frappe.utils.escape_html;
+	if (frm.doc.dm_car && frm.doc.dm_delivery_time) {
+		const t = String(frm.doc.dm_delivery_time).slice(0, 5);
+		frm.dashboard.add_comment(__("Car {0} · {1} at {2} (driver {3}).", [`<b>${esc(frm.doc.dm_car)}</b>`,
+			frappe.datetime.str_to_user(frm.doc.dm_delivery_date), t, esc(frm.doc.dm_driver || "")]), "green", true);
+	} else if (frm.doc.docstatus === 0 && !frm.doc.dm_delivery_status) {
+		frm.dashboard.add_comment(__("No car and time yet. {0}", [manager
+			? __("Use <b>Delivery Time</b> to give it one, or submit the note as it is.")
+			: __("A Delivery Manager gives it a time on the Car Routes page.")]), "orange", true);
+	}
+	if (!manager || !in_store) return;
+	const pick = () => dm_routes.pick_for("Delivery Note", frm.doc.name, {
+		title: __("Car and time of {0}", [frm.doc.name]), what: frm.doc.customer_name,
+		lat: frm.doc.dm_latitude, lng: frm.doc.dm_longitude, date: frm.doc.dm_delivery_date, own_time: true,
+		after: () => frm.reload_doc(),
+	});
+	if (!frm.doc.dm_stop) {
+		frm.add_custom_button(__("Delivery Time"), pick).addClass("btn-primary");
+	} else {
+		// The old time is freed only when the new one is booked (one step on the server).
+		frm.add_custom_button(__("Move Delivery Time"), pick);
+	}
 }

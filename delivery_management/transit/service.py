@@ -149,28 +149,34 @@ def _transfer(dn, lines, source: str, target: str, remark: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def dispatch(delivery_note: str, scans: dict) -> str:
-	"""The stock keeper hands the goods of a draft note to its driver. ``scans``:
-	``{line key: [serials]}`` for every serialised line. Returns the Delivery Transit."""
+def dispatch(delivery_note: str, scans: dict, branches: set[str] | None = None) -> str:
+	"""The goods of a draft note leave the store with its driver. ``scans``: ``{line key:
+	[serials]}`` for every serialised line. The Stock Keeper sends out of the main store;
+	``branches`` (warehouses): a branch hands over a same-day load from its own store (Branch
+	Send Out). Returns the Delivery Transit."""
 	main, transit = stores()
 	dn = frappe.get_doc(DN, delivery_note, for_update=True)
 	if dn.docstatus != 0 or cint(dn.is_return):
 		frappe.throw(_("{0} is not a draft Delivery Note.").format(dn.name))
 	if dn.get("dm_delivery_status"):
 		frappe.throw(_("The goods of {0} already left the store ({1}).").format(dn.name, _(dn.dm_delivery_status)))
-	if not dn.get("dm_driver"):
-		frappe.throw(_("Assign a driver / AC Tech to {0} before the goods leave.").format(dn.name))
+	if dn.get("dm_delivery_type") == asg.TYPE_AC and not dn.get("dm_driver"):
+		frappe.throw(_("Assign an AC Tech to {0} before the goods leave.").format(dn.name))
+	if dn.get("dm_delivery_type") != asg.TYPE_AC and not (dn.get("dm_stop") and dn.get("dm_driver")):
+		frappe.throw(_("Give {0} a delivery time (a car) on the Car Routes page before its goods leave.").format(dn.name))
 	lines = stock_lines(dn)
 	if not lines:
 		frappe.throw(_("{0} has no stock items to send out.").format(dn.name))
-	away = [line for line in lines if line.warehouse != main]
-	if away:
-		frappe.throw(_("{0} is to leave from {1}; the Stock Keeper sends goods out of the Main Store ({2}) only.")
-			.format(away[0].item_code, away[0].warehouse, main))
+	source = note_store(lines)
+	if branches is None and source != main:
+		frappe.throw(_("{0} is loaded at {1}: that branch sends it out (Branch Send Out), not the Main Store.")
+			.format(dn.name, source))
+	if branches is not None and source not in branches:
+		frappe.throw(_("{0} does not leave from your branch.").format(dn.name), frappe.PermissionError)
 	from delivery_management.returns.service import check_not_returned, unreserve
 
 	check_not_returned(dn)
-	serials = _check_out_scans(lines, scans or {}, main)
+	serials = _check_out_scans(lines, scans or {}, source)
 	for line in lines:
 		line.serials = serials.get(line.key, [])
 
@@ -181,7 +187,7 @@ def dispatch(delivery_note: str, scans: dict) -> str:
 	for so_detail in {r.so_detail for r in dn.items if r.get("so_detail")}:
 		unreserve(so_detail, flt(frappe.db.get_value("Sales Order Item", so_detail, "qty")))
 	driver = get_fullname(dn.dm_driver)
-	entry = _transfer(dn, lines, main, transit, _("{0}: out with {1}").format(dn.name, driver))
+	entry = _transfer(dn, lines, source, transit, _("{0}: out with {1}").format(dn.name, driver))
 	_set_rows(dn, transit, serials)
 	dn.dm_delivery_status = ON_THE_WAY
 	_save(dn)
@@ -201,6 +207,15 @@ def dispatch(delivery_note: str, scans: dict) -> str:
 	log.add("Sent out", delivery_note=dn.name, driver=dn.dm_driver, reference=("Stock Entry", entry),
 		items=[{"item_name": line.item_name, "qty": line.qty, "serials": line.serials} for line in lines])
 	return doc.name
+
+
+def note_store(lines) -> str:
+	"""The one store a note's goods leave from (all its stock lines are in it)."""
+	warehouses = {line.warehouse for line in lines}
+	if len(warehouses) != 1 or not next(iter(warehouses)):
+		frappe.throw(_("The goods of one delivery must leave from one store ({0}).").format(
+			", ".join(sorted(w or "?" for w in warehouses))))
+	return warehouses.pop()
 
 
 def reserve_rest(dn, warehouse: str, other_notes_only: bool = False) -> None:
@@ -370,6 +385,10 @@ def bring_back_all(delivery_note: str) -> None:
 		frappe.throw(_("Only an order On the way can come back."))
 	dn.db_set("dm_delivery_status", RETURNED)
 	frappe.db.set_value(TRANSIT, dn.name, "status", COMING_BACK)
+	if dn.get("dm_delivery_type") != asg.TYPE_AC:
+		from delivery_management.routes import orders as route_orders
+
+		route_orders.missed(dn.name)  # the stop stays as history; the note needs a new time
 	log.add("Customer not available", delivery_note=dn.name, driver=dn.dm_driver,
 		note=_("Whole order coming back to the store, to be sent again"))
 

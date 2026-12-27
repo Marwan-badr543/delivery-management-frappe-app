@@ -1,4 +1,7 @@
-"""Delivery Note hooks: schedule copied from the order, Order Type, driver, permissions."""
+"""Delivery Note hooks: schedule copied from the order, Order Type, driver.
+
+Everyone who may read Delivery Notes sees all of them (drivers too); who may act on an order
+is decided by the pages (the car's staff, the AC Tech, managers)."""
 
 import frappe
 from frappe import _
@@ -101,16 +104,25 @@ def validate(doc, method=None):
 			_("This order has AC and non-AC items. Choose its <b>Order Type</b> (AC or Non AC) in the Delivery Schedule section."),
 			title=_("Order Type required"),
 		)
-	if doc.get("dm_driver") and doc.has_value_changed("dm_delivery_type"):
-		if asg.ROLE_FOR_TYPE[doc.dm_delivery_type] not in frappe.get_roles(doc.dm_driver):
-			frappe.msgprint(
-				_("Driver {0} was removed: he does not serve {1} orders. Assign a new one on the Driver Assignment page.").format(
-					doc.dm_driver, doc.dm_delivery_type),
-				indicator="orange", alert=True,
-			)
-			doc.dm_driver = None
-	if doc.get("dm_driver") and doc.has_value_changed("dm_driver"):
-		asg.check_assignable(doc, doc.dm_driver)
+	if doc.has_value_changed("dm_delivery_type"):
+		_type_changed(doc)
+	if doc.get("dm_driver") and doc.has_value_changed("dm_driver") and doc.dm_delivery_type == asg.TYPE_AC:
+		asg.check_assignable(doc, doc.dm_driver)  # other orders: the car's main driver (routes)
+
+
+def _type_changed(doc) -> None:
+	"""AC and other orders are planned apart: a note changing type leaves the other plan.
+	To AC: its car time is freed (routes.orders.on_update), an AC Tech is assigned. To Non AC: the
+	AC Tech is dropped, it waits in "Needs a time" for a car."""
+	if doc.dm_delivery_type == asg.TYPE_AC and doc.get("dm_car"):
+		doc.update({"dm_car": None, "dm_stop": None, "dm_driver": None, "dm_delivery_time": None,
+			"dm_pickup_store": None})
+		frappe.msgprint(_("Now an AC order: its car time was freed. Assign an AC Tech on the Driver Assignment page."),
+			indicator="orange", alert=True)
+	elif doc.dm_delivery_type != asg.TYPE_AC and doc.get("dm_driver") and not doc.get("dm_car"):
+		frappe.msgprint(_("Now a Non AC order: AC Tech {0} was removed. Give it a time on Car Routes.").format(
+			doc.dm_driver), indicator="orange", alert=True)
+		doc.dm_driver = None
 
 
 def before_submit(doc, method=None):
@@ -123,7 +135,10 @@ def before_submit(doc, method=None):
 
 
 def on_update(doc, method=None):
-	asg.sync_assignment(doc)
+	if doc.get("dm_delivery_type") == asg.TYPE_AC:
+		asg.sync_assignment(doc)  # the AC Tech's Driver Schedule row
+	else:
+		asg.remove_assignment(doc.name)
 
 
 def on_cancel(doc, method=None):
@@ -135,35 +150,3 @@ def on_cancel(doc, method=None):
 
 def on_trash(doc, method=None):
 	asg.remove_assignment(doc.name)
-
-
-# ---------------------------------------------------------------------------
-# Permissions: a driver sees only his own Delivery Notes.
-# ---------------------------------------------------------------------------
-
-# Roles that already see Delivery Notes for their normal work; they are never limited.
-_FULL_ACCESS_ROLES = {"System Manager", "Delivery Manager", "Stock User", "Stock Manager", "Sales User",
-	"Sales Manager", "Accounts User", "Accounts Manager"}
-
-
-def only_own_orders(user: str | None = None) -> bool:
-	user = user or frappe.session.user
-	if user == "Administrator":
-		return False
-	roles = set(frappe.get_roles(user))
-	return bool(roles & set(asg.DRIVER_ROLES)) and not roles & _FULL_ACCESS_ROLES
-
-
-def get_permission_query_conditions(user=None):
-	user = user or frappe.session.user
-	if only_own_orders(user):
-		return f"`tabDelivery Note`.`dm_driver` = {frappe.db.escape(user)}"
-	return ""
-
-
-def has_permission(doc, ptype=None, user=None):
-	user = user or frappe.session.user
-	if only_own_orders(user):
-		return doc.get("dm_driver") == user
-	# Frappe treats any falsy answer as "denied", so say yes and let the DocPerms decide.
-	return True

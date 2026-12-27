@@ -3,20 +3,20 @@
 The journey (``sm_step``; the trips, stock moves and steps are in ``flow.py``):
 
 1. **Customer Service** (role Support Team) opens the ticket: customer by phone, item,
-   address (area, block, road, building). If the call does not solve it, *Assign to Tech*
-   books a delivery slot (date, area, time; the TV slots) -> **Pickup**.
-2. The delivery office gives the visit a TV Driver (Driver Assignment, with the TV orders).
-3. The driver (Technician Issues) writes his report, then resolves it at the customer (-> **Closed**), or
+   address (area, block, road, building) and its pin on the map. If the call does not solve
+   it, *Assign to Tech* picks one of the suggested car times (a stop on a car's route,
+   ``routes.trips``) -> **Pickup**.
+2. The car's main driver makes the visit (Delivery Schedule, Maintenance tab).
+3. The driver (Delivery Schedule) writes his report, then resolves it at the customer (-> **Closed**), or
    fetches the item: it enters the transit store with its serial -> **To Workshop**.
 4. The workshop (Maintenance Issues, role Maintenance Technician) receives it into the
    workshop store (**Under Repair**), repairs it with a photo / video as proof
    (**Ready for Return**).
-5. Customer Service books the return slot (**Return**), the office gives it a TV Driver,
-   the workshop sends the item out to the transit store (**Out for Return**).
+5. Customer Service picks a car time for the return (**Return**), the workshop sends the item out to the transit store (**Out for Return**).
 6. The driver (Delivery Schedule, Maintenance tab) hands it over with the customer's
    signature and a photo / video: the item leaves the transit store -> **Closed**.
    Customer not home: the driver brings it back (**Back to Store**); the stock keeper scans
-   it into the main store (**Ready for Return** again). Customer service books a new slot
+   it into the main store (**Ready for Return** again). Customer service picks a new time
    and, on the next trip, the stock keeper sends it out from the main store.
 
 Every step is in the Order Log (Order Control page). A serialised item never moves without
@@ -112,14 +112,14 @@ def get_ticket(name: str, for_update: bool = False):
 
 
 def can_view(ticket, user: str | None = None) -> bool:
-	"""Office: all. Customer service: the tickets they opened. Technician: his trips.
+	"""Office: all. Customer service: the tickets they opened. Drivers: all.
 	Workshop: every ticket that reached it."""
 	user = user or frappe.session.user
 	if is_office(user):
 		return True
 	if has_role(ROLE_CS, user) and ticket.sm_cs_user == user:
 		return True
-	if has_role(ROLE_TECH, user) and user in (ticket.sm_driver, ticket.sm_technician):
+	if has_role(ROLE_TECH, user):  # the car staff: every ticket (they act only on their cars' trips)
 		return True
 	step = ticket.get("sm_step") or STEP_CS
 	if step in (STEP_BACK, STEP_READY, STEP_RETURN, STEP_OUT) and bool(
@@ -189,14 +189,15 @@ def find_customer(phone: str) -> str | None:
 
 
 def last_address(customer: str | None) -> dict:
-	"""Area, block, road and building of the customer's last order that has them."""
+	"""Area, block, road, building and map pin of the customer's last order that has them."""
 	if not customer:
 		return {}
 	row = {}
 	for doctype in ("Sales Invoice", "Sales Order"):
 		row = frappe.db.get_value(doctype, {"customer": customer, "docstatus": 1, "dm_delivery_area": ["is", "set"]},
 			["dm_delivery_area as area", "dm_block_no as block_no", "dm_road_no as road_no",
-				"dm_building_no as building_no"], as_dict=True, order_by="creation desc") or {}
+				"dm_building_no as building_no", "dm_latitude as latitude", "dm_longitude as longitude"], as_dict=True,
+			order_by="creation desc") or {}
 		if row:
 			break
 	row = dict(row)

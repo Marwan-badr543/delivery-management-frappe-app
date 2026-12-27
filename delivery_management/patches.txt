@@ -17,3 +17,4 @@ delivery_management.patches.customer_return_notes
 delivery_management.patches.submit_unpaid_order_drafts
 delivery_management.patches.release_closed_order_reservations
 delivery_management.patches.sales_invoice_line_units
+delivery_management.patches.car_routes_replace_tv_slots
