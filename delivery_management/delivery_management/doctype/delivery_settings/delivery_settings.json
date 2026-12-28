@@ -88,7 +88,8 @@
   {
    "fieldname": "capacity_section",
    "fieldtype": "Section Break",
-   "label": "Capacity"
+   "label": "Capacity",
+   "description": "AC installation capacity per day and how far ahead orders can be booked."
   },
   {
    "default": "20",
@@ -120,7 +121,8 @@
   {
    "fieldname": "stock_section",
    "fieldtype": "Section Break",
-   "label": "Stores"
+   "label": "Stores",
+   "description": "Where delivery orders take their goods, and where goods wait while a driver has them."
   },
   {
    "description": "Warehouse that serves delivery Orders. Serials and stock for Orders are taken from here.",
@@ -140,7 +142,8 @@
   {
    "fieldname": "sales_tax_section",
    "fieldtype": "Section Break",
-   "label": "Sales Tax"
+   "label": "Sales Tax",
+   "description": "VAT added to POS and delivery documents."
   },
   {
    "fieldname": "sales_taxes_template",
@@ -152,7 +155,8 @@
   {
    "fieldname": "delivery_note_section",
    "fieldtype": "Section Break",
-   "label": "Delivery Note"
+   "label": "Delivery Note",
+   "description": "Automatic Delivery Notes for submitted Sales Orders."
   },
   {
    "fieldname": "auto_create_delivery_note",
@@ -181,7 +185,8 @@
   {
    "fieldname": "classification_section",
    "fieldtype": "Section Break",
-   "label": "AC Classification"
+   "label": "AC Classification",
+   "description": "Which items are AC units (booked on AC Days and installed by an AC Tech)."
   },
   {
    "description": "An item is an AC when its Item Group is one of these groups or any group under them.",
@@ -218,21 +223,22 @@
   {
    "fieldname": "tv_classification_section",
    "fieldtype": "Section Break",
-   "label": "TV Classification"
+   "label": "TV Classification",
+   "description": "Which items are TVs: they get a TV account in POS and can use wall install time."
   },
   {
    "fieldname": "tv_items",
    "fieldtype": "Table MultiSelect",
    "label": "TV Items",
    "options": "Delivery TV Item",
-   "description": "Items that always count as TV (car space)."
+   "description": "Items that count as TV: they get a TV account when sold in POS, and use their Wall Install Minutes when a Wall Installation Item is in the cart."
   },
   {
    "fieldname": "tv_item_groups",
    "fieldtype": "Table MultiSelect",
    "label": "TV Item Groups",
    "options": "Delivery TV Item Group",
-   "description": "Every item in these groups counts as TV."
+   "description": "Every item in these groups counts as TV (TV account, wall install time)."
   },
   {
    "fieldname": "column_break_tv",
@@ -243,13 +249,13 @@
    "fieldtype": "Table MultiSelect",
    "label": "Excluded Items (from TV Item Groups)",
    "options": "Delivery TV Item",
-   "description": "Items in the TV groups that do not count as TV."
+   "description": "Items in the TV groups that do not count as TV (no TV account, always table install time)."
   },
   {
    "fieldname": "tv_rule_note",
    "fieldtype": "HTML",
    "label": "TV Rule Note",
-   "options": "<p class='text-muted small'>A <b>TV</b> is a <b>TV Item</b>, or an item in a <b>TV Item Group</b> (sub-groups included) that is not an <b>Excluded Item</b>. TVs and AC units are the only items that take space in a car. A POS sale also gets one TV account per TV unit.</p>"
+   "options": "<p class='text-muted small'>A <b>TV</b> is a <b>TV Item</b>, or an item in a <b>TV Item Group</b> (sub-groups included) that is not an <b>Excluded Item</b>. A POS sale gets one TV account per TV unit, and a TV uses its Wall Install Minutes when the order has a Wall Installation Item. Car space does not come from here: it comes from each Item Group (Car Units).</p>"
   },
   {
    "fieldname": "routes_tab",
@@ -267,7 +273,7 @@
    "fieldtype": "Int",
    "label": "Default Car Units",
    "default": "12",
-   "description": "TV and AC units a car carries at once, when the car has no limit of its own."
+   "description": "How many car units a car carries at once when the car has no limit of its own. The space of each item comes from its Item Group (Car Units)."
   },
   {
    "fieldname": "far_order_minutes",
@@ -320,7 +326,7 @@
    "fieldtype": "Table MultiSelect",
    "label": "Wall Installation Items",
    "options": "Delivery TV Item",
-   "description": "Service items that mean a wall installation. In an order with one, that many TVs take their Wall Install Minutes instead of their Table Install Minutes."
+   "description": "Service items that mean a wall installation (e.g. wall bracket). In an order with one, that many TVs (TV Items / TV Item Groups) take their Wall Install Minutes instead of their Table Install Minutes."
   },
   {
    "fieldname": "workshop_section",
@@ -333,7 +339,7 @@
    "fieldtype": "Float",
    "label": "Workshop Latitude",
    "precision": "7",
-   "description": "Where the workshop is on the map (pickups go there)."
+   "description": "Workshop position on the map. Ticket pickups drive the item here; returns load it here."
   },
   {
    "fieldname": "column_break_ws",
@@ -344,7 +350,7 @@
    "fieldtype": "Float",
    "label": "Workshop Longitude",
    "precision": "7",
-   "description": "Where the workshop is on the map (pickups go there)."
+   "description": "Workshop position on the map. Ticket pickups drive the item here; returns load it here."
   },
   {
    "fieldname": "drivers_tab",
@@ -354,7 +360,8 @@
   {
    "fieldname": "drivers_section",
    "fieldtype": "Section Break",
-   "label": "Drivers and Delivery Charge"
+   "label": "Drivers and Delivery Charge",
+   "description": "AC Tech daily limits and the delivery charge added in POS."
   },
   {
    "fieldname": "ac_tech_max_orders_per_day",
@@ -378,14 +385,15 @@
    "fieldname": "ac_tech_day_limits_section",
    "fieldtype": "Section Break",
    "label": "AC Tech Day Limits",
-   "collapsible": 0
+   "collapsible": 0,
+   "description": "Exceptions to the AC Tech daily limit for one technician on one day."
   },
   {
    "fieldname": "ac_tech_day_limits",
    "fieldtype": "Table",
    "options": "AC Tech Day Limit",
    "label": "AC Tech Day Limits",
-   "description": "A different limit for one AC Tech on one day, instead of AC Tech Max Orders per Day. 0 = day off. Also editable from the Driver Assignment page (AC tab)."
+   "description": "A different limit for one AC Tech on one day, instead of AC Tech Max AC Units per Day. 0 = day off. Also editable from the Driver Assignment page (AC tab)."
   },
   {
    "fieldname": "support_tab",
@@ -395,7 +403,8 @@
   {
    "fieldname": "support_section",
    "fieldtype": "Section Break",
-   "label": "Support"
+   "label": "Support",
+   "description": "Stores used by support tickets and the workshop. Customer items always stay apart from our own stock."
   },
   {
    "fieldname": "support_workshop_warehouse",
@@ -441,7 +450,7 @@
    "fieldtype": "Link",
    "options": "Sales Person",
    "label": "Default Service Person",
-   "description": "Service Person on Maintenance Visits made from the Technician page, when the technician has no Sales Person of his own."
+   "description": "Service Person put on the Maintenance Visit made when a driver logs a ticket visit, when the driver has no Sales Person of his own."
   },
   {
    "fieldname": "tv_tab",
@@ -451,7 +460,8 @@
   {
    "fieldname": "tv_accounts_section",
    "fieldtype": "Section Break",
-   "label": "TV Accounts (POS)"
+   "label": "TV Accounts (POS)",
+   "description": "The external accounts server. A POS sale gets one TV account per TV unit; leave the host empty to make none."
   },
   {
    "fieldname": "column_break_6",
@@ -460,41 +470,47 @@
   {
    "fieldname": "tv_account_host",
    "fieldtype": "Data",
-   "label": "Accounts DB Host"
+   "label": "Accounts DB Host",
+   "description": "Address of the accounts database server. Empty = no TV accounts are created."
   },
   {
    "fieldname": "tv_account_port",
    "fieldtype": "Int",
    "label": "Accounts DB Port",
-   "default": "3306"
+   "default": "3306",
+   "description": "Database port (3306 when empty)."
   },
   {
    "fieldname": "tv_account_database",
    "fieldtype": "Data",
-   "label": "Accounts DB Name"
+   "label": "Accounts DB Name",
+   "description": "Name of the accounts database (it has the table lines)."
   },
   {
    "fieldname": "tv_account_user",
    "fieldtype": "Data",
-   "label": "Accounts DB User"
+   "label": "Accounts DB User",
+   "description": "Database user that can add and delete accounts."
   },
   {
    "fieldname": "tv_account_password",
    "fieldtype": "Password",
-   "label": "Accounts DB Password"
+   "label": "Accounts DB Password",
+   "description": "Password of that database user."
   },
   {
    "fieldname": "tv_account_member_id",
    "fieldtype": "Int",
    "label": "Member ID",
-   "default": "1410"
+   "default": "1410",
+   "description": "Reseller / member ID the new accounts belong to. Usernames continue its ERP-<number> series."
   },
   {
    "fieldname": "tv_account_valid_days",
    "fieldtype": "Int",
    "label": "Account Valid (Days)",
    "default": "365",
-   "description": "How long a new TV account stays valid."
+   "description": "How many days a new TV account stays valid (365 when empty)."
   },
   {
    "fieldname": "tv_account_note",
@@ -531,7 +547,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-28 14:00:00.000000",
+ "modified": "2026-12-28 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Settings",

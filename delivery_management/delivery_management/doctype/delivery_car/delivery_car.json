@@ -67,7 +67,7 @@
    "fieldname": "max_units",
    "fieldtype": "Int",
    "label": "Max Units in the Car",
-   "description": "TV and AC units the car can carry at once. Empty = the default in Delivery Settings (12)."
+   "description": "How many car units this car carries at once. The space of each item comes from its Item Group (Car Units). Empty = Default Car Units in Delivery Settings."
   },
   {
    "fieldname": "people_section",
@@ -101,7 +101,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-28 14:00:00.000000",
+ "modified": "2026-12-28 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Car",

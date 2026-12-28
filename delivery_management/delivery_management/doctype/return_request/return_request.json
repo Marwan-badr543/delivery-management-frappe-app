@@ -80,7 +80,7 @@
    "search_index": 1,
    "bold": 1,
    "read_only": 1,
-   "description": "New → Booked → Assigned → Collected → Done."
+   "description": "Goods: Assigned (to the driver of the booked car) → Collected → Done. AC: Booked → Assigned (AC Tech) → Collected → Done. New = no time yet (e.g. customer not home). Cancelled only before collection."
   },
   {
    "fieldname": "kind",
@@ -89,7 +89,7 @@
    "options": "Goods\nAC",
    "default": "Goods",
    "in_list_view": 1,
-   "description": "AC: an AC Tech uninstalls; the day's AC units are used.",
+   "description": "Goods: a driver collects it in a car stop. AC: an AC Tech uninstalls it; the day's AC units are used.",
    "read_only": 1
   },
   {
@@ -272,7 +272,7 @@
    "in_standard_filter": 1,
    "search_index": 1,
    "read_only": 1,
-   "description": "Who collects the goods. Set in Driver Assignment."
+   "description": "Goods: the main driver of the booked car. AC: the AC Tech, set on the Driver Assignment page."
   },
   {
    "fieldname": "driver_name",
@@ -313,7 +313,7 @@
    "fieldtype": "Check",
    "label": "Customer Took the Money",
    "read_only": 1,
-   "description": "Ticked when the driver paid the customer in cash."
+   "description": "Ticked when the customer got the refund at the door (by the Refund By mode)."
   },
   {
    "fieldname": "refund_signature",
@@ -407,7 +407,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-28 14:00:00.000000",
+ "modified": "2026-12-28 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Return Request",

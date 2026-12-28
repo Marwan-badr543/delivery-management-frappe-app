@@ -218,7 +218,7 @@ def get_custom_fields() -> dict:
 			{"fieldname": "dm_column_install", "fieldtype": "Column Break", "insert_after": "dm_table_minutes"},
 			{"fieldname": "dm_wall_minutes", "fieldtype": "Int", "label": "Wall Install Minutes",
 				"insert_after": "dm_column_install", "non_negative": 1,
-				"description": "Minutes for one unit hung on the wall (the order has a Wall Installation Item, Delivery Settings)."},
+				"description": "Minutes for one unit hung on the wall: used when the item counts as TV (Delivery Settings) and the order has a Wall Installation Item."},
 		],
 		"Delivery Note": _delivery_note_fields(),
 		# Frozen when the invoice is saved (stats/units.py); Sales Statistics sums them.

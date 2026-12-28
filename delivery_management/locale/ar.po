@@ -11923,3 +11923,114 @@ msgstr "🚚 تخطيط التوصيل"
 msgid "🛒 Sell & follow orders"
 msgstr "🛒 البيع ومتابعة الطلبات"
 
+msgid "Items that count as TV: they get a TV account when sold in POS, and use their Wall Install Minutes when a Wall Installation Item is in the cart."
+msgstr "أصناف تُحسب تلفزيونًا: يُنشأ لها حساب تلفزيون عند بيعها في نقطة البيع، وتستخدم دقائق التركيب على الحائط عند وجود صنف تركيب حائط في السلة."
+
+msgid "Every item in these groups counts as TV (TV account, wall install time)."
+msgstr "كل صنف في هذه المجموعات يُحسب تلفزيونًا (حساب تلفزيون، وقت التركيب على الحائط)."
+
+msgid "Items in the TV groups that do not count as TV (no TV account, always table install time)."
+msgstr "أصناف في مجموعات التلفزيون لا تُحسب تلفزيونًا (بدون حساب تلفزيون، ووقت التركيب على الطاولة دائمًا)."
+
+msgid "AC installation capacity per day and how far ahead orders can be booked."
+msgstr "سعة تركيب المكيفات في اليوم، وكم يومًا مقدمًا يمكن الحجز."
+
+msgid "Where delivery orders take their goods, and where goods wait while a driver has them."
+msgstr "من أين تُؤخذ بضاعة طلبات التوصيل، وأين تبقى البضاعة وهي مع السائق."
+
+msgid "VAT added to POS and delivery documents."
+msgstr "ضريبة القيمة المضافة على مستندات نقطة البيع والتوصيل."
+
+msgid "Automatic Delivery Notes for submitted Sales Orders."
+msgstr "إنشاء إذن تسليم تلقائيًا لأوامر البيع المعتمدة."
+
+msgid "Which items are AC units (booked on AC Days and installed by an AC Tech)."
+msgstr "أي الأصناف تُعد وحدات تكييف (تُحجز في أيام المكيفات ويركبها فني التكييف)."
+
+msgid "Which items are TVs: they get a TV account in POS and can use wall install time."
+msgstr "أي الأصناف تُعد تلفزيونات: يُنشأ لها حساب تلفزيون في نقطة البيع ويمكنها استخدام وقت التركيب على الحائط."
+
+msgid "AC Tech daily limits and the delivery charge added in POS."
+msgstr "الحد اليومي لفنيي التكييف ورسوم التوصيل المضافة في نقطة البيع."
+
+msgid "Exceptions to the AC Tech daily limit for one technician on one day."
+msgstr "استثناءات من الحد اليومي لفني تكييف واحد في يوم واحد."
+
+msgid "Support tickets and the workshop. Customer items always stay apart from our own stock."
+msgstr "تذاكر الدعم والورشة. أغراض العملاء تبقى دائمًا منفصلة عن مخزوننا."
+
+msgid "Stores used by support tickets and the workshop. Customer items always stay apart from our own stock."
+msgstr "المخازن التي تستخدمها تذاكر الدعم والورشة. أغراض العملاء تبقى دائمًا منفصلة عن مخزوننا."
+
+msgid "The external accounts server. A POS sale gets one TV account per TV unit; leave the host empty to make none."
+msgstr "خادم الحسابات الخارجي. كل بيع في نقطة البيع يحصل على حساب تلفزيون لكل وحدة تلفزيون؛ اترك العنوان فارغًا لعدم إنشاء أي حساب."
+
+msgid "Address of the accounts database server. Empty = no TV accounts are created."
+msgstr "عنوان خادم قاعدة بيانات الحسابات. فارغ = لا تُنشأ حسابات تلفزيون."
+
+msgid "Database port (3306 when empty)."
+msgstr "منفذ قاعدة البيانات (3306 إذا كان فارغًا)."
+
+msgid "Name of the accounts database (it has the table lines)."
+msgstr "اسم قاعدة بيانات الحسابات (فيها جدول lines)."
+
+msgid "Database user that can add and delete accounts."
+msgstr "مستخدم قاعدة البيانات الذي يمكنه إضافة الحسابات وحذفها."
+
+msgid "Password of that database user."
+msgstr "كلمة مرور مستخدم قاعدة البيانات."
+
+msgid "Reseller / member ID the new accounts belong to. Usernames continue its ERP-<number> series."
+msgstr "رقم الموزع / العضو الذي تتبعه الحسابات الجديدة. أسماء المستخدمين تكمل سلسلة ERP-<رقم> الخاصة به."
+
+msgid "How many days a new TV account stays valid (365 when empty)."
+msgstr "عدد الأيام التي يبقى فيها حساب التلفزيون الجديد صالحًا (365 إذا كان فارغًا)."
+
+msgid "How many car units a car carries at once when the car has no limit of its own. The space of each item comes from its Item Group (Car Units)."
+msgstr "كم وحدة تحملها السيارة في المرة الواحدة إذا لم يكن لها حد خاص. مساحة كل صنف تأتي من مجموعة الصنف (وحدات السيارة)."
+
+msgid "A different limit for one AC Tech on one day, instead of AC Tech Max AC Units per Day. 0 = day off. Also editable from the Driver Assignment page (AC tab)."
+msgstr "حد مختلف لفني تكييف واحد في يوم واحد بدلًا من الحد الأقصى اليومي لوحدات فني التكييف. 0 = يوم إجازة. يمكن تعديله أيضًا من صفحة تعيين السائقين (تبويب المكيفات)."
+
+msgid "Service Person put on the Maintenance Visit made when a driver logs a ticket visit, when the driver has no Sales Person of his own."
+msgstr "مسؤول الخدمة الذي يوضع في زيارة الصيانة عند تسجيل السائق زيارة لتذكرة، إذا لم يكن للسائق مندوب مبيعات خاص به."
+
+msgid "Service items that mean a wall installation (e.g. wall bracket). In an order with one, that many TVs (TV Items / TV Item Groups) take their Wall Install Minutes instead of their Table Install Minutes."
+msgstr "أصناف خدمة تعني التركيب على الحائط (مثل حامل الحائط). في الطلب الذي فيه أحدها، يأخذ نفس العدد من التلفزيونات (أصناف / مجموعات التلفزيون) دقائق التركيب على الحائط بدل دقائق التركيب على الطاولة."
+
+msgid "Workshop position on the map. Ticket pickups drive the item here; returns load it here."
+msgstr "موقع الورشة على الخريطة. استلام التذاكر يوصل الجهاز إلى هنا، والإرجاع يحمّله من هنا."
+
+msgid "How many car units this car carries at once. The space of each item comes from its Item Group (Car Units). Empty = Default Car Units in Delivery Settings."
+msgstr "كم وحدة تحملها هذه السيارة في المرة الواحدة. مساحة كل صنف تأتي من مجموعة الصنف (وحدات السيارة). فارغ = وحدات السيارة الافتراضية في إعدادات التوصيل."
+
+msgid "Goods: Assigned (to the driver of the booked car) → Collected → Done. AC: Booked → Assigned (AC Tech) → Collected → Done. New = no time yet (e.g. customer not home). Cancelled only before collection."
+msgstr "البضائع: معيّن (لسائق السيارة المحجوزة) ← تم الاستلام ← منتهي. المكيفات: محجوز ← معيّن (فني تكييف) ← تم الاستلام ← منتهي. جديد = بدون موعد بعد (مثلًا العميل غير موجود). الإلغاء فقط قبل الاستلام."
+
+msgid "Goods: a driver collects it in a car stop. AC: an AC Tech uninstalls it; the day's AC units are used."
+msgstr "البضائع: يستلمها سائق في محطة للسيارة. المكيفات: يفكها فني تكييف وتُستخدم وحدات المكيفات لذلك اليوم."
+
+msgid "Goods: the main driver of the booked car. AC: the AC Tech, set on the Driver Assignment page."
+msgstr "البضائع: السائق الرئيسي للسيارة المحجوزة. المكيفات: فني التكييف، ويُحدد في صفحة تعيين السائقين."
+
+msgid "Ticked when the customer got the refund at the door (by the Refund By mode)."
+msgstr "يُحدد عندما يستلم العميل المبلغ المسترد عند الباب (بطريقة الاسترداد المختارة)."
+
+msgid "Cash a driver or AC Tech collected from a customer and has not handed to the accountant yet. The Accountant receives (and removes) it on the Goods in Transit page, Cash tab."
+msgstr "نقد جمعه سائق أو فني تكييف من عميل ولم يسلمه للمحاسب بعد. يستلمه المحاسب (ويُحذف) في صفحة البضائع في الطريق، تبويب النقد."
+
+msgid "Minutes for one unit hung on the wall: used when the item counts as TV (Delivery Settings) and the order has a Wall Installation Item."
+msgstr "دقائق تركيب وحدة واحدة على الحائط: تُستخدم عندما يُعد الصنف تلفزيونًا (إعدادات التوصيل) وفي الطلب صنف تركيب على الحائط."
+
+msgid "Upload a photo, write what you did and mark it repaired: customer service then books the return."
+msgstr "ارفع صورة، واكتب ما قمت به وحدده كمُصلح: ثم تحجز خدمة العملاء موعد الإرجاع."
+
+msgid "Customer refuses some items? Press 'Items not delivered': they come back to the store and a credit note is made."
+msgstr "العميل رفض بعض الأصناف؟ اضغط 'أصناف لم تُسلَّم': تعود إلى المخزن ويُنشأ إشعار دائن."
+
+msgid "Device must go to the workshop? Book a pickup: a driver brings it to the workshop (Maintenance Issues)."
+msgstr "الجهاز يحتاج إلى الورشة؟ احجز استلامًا: يوصله سائق إلى الورشة (أعطال الصيانة)."
+
+msgid "<p class='text-muted small'>A <b>TV</b> is a <b>TV Item</b>, or an item in a <b>TV Item Group</b> (sub-groups included) that is not an <b>Excluded Item</b>. A POS sale gets one TV account per TV unit, and a TV uses its Wall Install Minutes when the order has a Wall Installation Item. Car space does not come from here: it comes from each Item Group (Car Units).</p>"
+msgstr "<p class='text-muted small'><b>التلفزيون</b> هو <b>صنف تلفزيون</b>، أو صنف في <b>مجموعة تلفزيون</b> (مع المجموعات الفرعية) وليس <b>صنفًا مستثنى</b>. كل بيع في نقطة البيع يحصل على حساب تلفزيون لكل وحدة، ويستخدم التلفزيون دقائق التركيب على الحائط عندما يكون في الطلب صنف تركيب على الحائط. مساحة السيارة لا تأتي من هنا: بل من كل مجموعة صنف (وحدات السيارة).</p>"
+

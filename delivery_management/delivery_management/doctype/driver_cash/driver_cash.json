@@ -4,7 +4,7 @@
  "creation": "2026-11-09 14:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
- "description": "Cash a driver or AC Tech collected from a customer and has not handed to the office yet. Received (and removed) on the Goods in Transit page.",
+ "description": "Cash a driver or AC Tech collected from a customer and has not handed to the accountant yet. The Accountant receives (and removes) it on the Goods in Transit page, Cash tab.",
  "field_order": [
   "driver",
   "driver_name",
@@ -157,7 +157,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-28 18:00:00.000000",
+ "modified": "2026-12-28 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Driver Cash",
