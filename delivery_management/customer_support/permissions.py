@@ -1,7 +1,7 @@
 """The workshop sees only the tickets that reached it, in the desk too (the same rule as
 ``tickets.can_view``). Drivers see every ticket.
 
-A user with a full-access role (System Manager, Support Team, ...) is not limited.
+A user with a full-access role (System Manager, Customer Service, ...) is not limited.
 """
 
 import frappe
@@ -10,7 +10,8 @@ from delivery_management.customer_support.tickets import ROLE_MAINT, ROLE_TECH
 
 LIMITED_ROLES = {ROLE_MAINT}
 # Roles that see every Issue anyway (ERPNext's own Issue permissions, the car staff).
-FULL_ROLES = {"System Manager", "Support Team", "Administrator", "Projects User", "HR User", "HR Manager", ROLE_TECH}
+FULL_ROLES = {"System Manager", "Customer Service", "Support Team", "Administrator", "Projects User", "HR User",
+	"HR Manager", ROLE_TECH}
 
 
 def only_own_tickets(user: str | None = None) -> bool:

@@ -392,5 +392,5 @@ def tv_driver(email):
 	if not frappe.db.exists("User", email):
 		frappe.get_doc({"doctype": "User", "email": email, "first_name": email.split("@")[0],
 			"send_welcome_email": 0, "user_type": "System User"}).insert(ignore_permissions=True)
-	frappe.get_doc("User", email).add_roles("TV Driver")
+	frappe.get_doc("User", email).add_roles("Driver")
 	return email

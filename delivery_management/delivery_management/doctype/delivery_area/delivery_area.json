@@ -27,7 +27,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-26 15:25:14.504357",
+ "modified": "2026-12-28 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Area",
@@ -61,7 +61,7 @@
   {
    "read": 1,
    "report": 1,
-   "role": "Sales User"
+   "role": "Sales"
   }
  ],
  "search_fields": "area_name",

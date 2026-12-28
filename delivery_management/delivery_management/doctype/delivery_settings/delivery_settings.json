@@ -224,13 +224,15 @@
    "fieldname": "tv_items",
    "fieldtype": "Table MultiSelect",
    "label": "TV Items",
-   "options": "Delivery TV Item"
+   "options": "Delivery TV Item",
+   "description": "Items that always count as TV (car space)."
   },
   {
    "fieldname": "tv_item_groups",
    "fieldtype": "Table MultiSelect",
    "label": "TV Item Groups",
-   "options": "Delivery TV Item Group"
+   "options": "Delivery TV Item Group",
+   "description": "Every item in these groups counts as TV."
   },
   {
    "fieldname": "column_break_tv",
@@ -240,7 +242,8 @@
    "fieldname": "tv_excluded_items",
    "fieldtype": "Table MultiSelect",
    "label": "Excluded Items (from TV Item Groups)",
-   "options": "Delivery TV Item"
+   "options": "Delivery TV Item",
+   "description": "Items in the TV groups that do not count as TV."
   },
   {
    "fieldname": "tv_rule_note",
@@ -284,7 +287,8 @@
    "fieldname": "suggestions_count",
    "fieldtype": "Int",
    "label": "Times Suggested",
-   "default": "10"
+   "default": "10",
+   "description": "How many free times are offered when booking a car."
   },
   {
    "fieldname": "column_break_routes",
@@ -308,7 +312,8 @@
    "fieldname": "goods_return_minutes",
    "fieldtype": "Int",
    "label": "Goods Return Pickup Minutes",
-   "default": "15"
+   "default": "15",
+   "description": "Minutes a car stays at the customer to collect a return."
   },
   {
    "fieldname": "wall_installation_items",
@@ -327,7 +332,8 @@
    "fieldname": "workshop_latitude",
    "fieldtype": "Float",
    "label": "Workshop Latitude",
-   "precision": "7"
+   "precision": "7",
+   "description": "Where the workshop is on the map (pickups go there)."
   },
   {
    "fieldname": "column_break_ws",
@@ -337,7 +343,8 @@
    "fieldname": "workshop_longitude",
    "fieldtype": "Float",
    "label": "Workshop Longitude",
-   "precision": "7"
+   "precision": "7",
+   "description": "Where the workshop is on the map (pickups go there)."
   },
   {
    "fieldname": "drivers_tab",
@@ -486,7 +493,8 @@
    "fieldname": "tv_account_valid_days",
    "fieldtype": "Int",
    "label": "Account Valid (Days)",
-   "default": "365"
+   "default": "365",
+   "description": "How long a new TV account stays valid."
   },
   {
    "fieldname": "tv_account_note",
@@ -517,13 +525,13 @@
    "fieldname": "commission_rule_note",
    "fieldtype": "HTML",
    "label": "Commission Rule",
-   "options": "<div class='text-muted small'><p>Commission is worked out <b>month by month</b>, with the salesman's Commission Rule of that month (on the User), or the closest one.</p><p><b>Commission %</b> = Min + (Small items sold in the month \u00f7 Small Items Target) \u00d7 (Max \u2212 Min), at most Max. With no target, it is Max.</p><p><b>Commission</b> = Sales \u00d7 Commission % \u00d7 (75% + 25% \u00d7 the Sales Evaluation overlapping the month, or else the closest one). With no evaluation at all, the 25% part is 0.</p></div>"
+   "options": "<div class='text-muted small'><p>Commission is worked out <b>month by month</b>, with the salesman's Commission Rule of that month (on the User), or the closest one.</p><p><b>Commission %</b> = Min + (Small items sold in the month ÷ Small Items Target) × (Max − Min), at most Max. With no target, it is Max.</p><p><b>Commission</b> = Sales × Commission % × (75% + 25% × the Sales Evaluation overlapping the month, or else the closest one). With no evaluation at all, the 25% part is 0.</p></div>"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-28 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Settings",
@@ -546,7 +554,7 @@
   },
   {
    "read": 1,
-   "role": "Sales User"
+   "role": "Sales"
   }
  ],
  "sort_field": "modified",

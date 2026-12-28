@@ -272,18 +272,16 @@ def _delivery(log):
 # delivery-charge + bundle samples of phase 3.
 DEV_DRIVER_PASSWORD = "Driver@12345"
 DEV_DRIVERS = [
-	("tv.driver1@showsatellite.test", "Ahmed TV Driver", "TV Driver"),
-	("tv.driver2@showsatellite.test", "Hassan TV Driver", "TV Driver"),
+	("tv.driver1@showsatellite.test", "Ahmed TV Driver", "Driver"),
+	("tv.driver2@showsatellite.test", "Hassan TV Driver", "Driver"),
 	("ac.tech1@showsatellite.test", "Ali AC Tech", "AC Tech"),
 	("ac.tech2@showsatellite.test", "Yousef AC Tech", "AC Tech"),
 ]
 DELIVERY_CHARGE_ITEM = "DELIVERY CHARGE"
 # Support pages: customer service, on-site technicians and the workshop (same dev password).
 DEV_SUPPORT_USERS = [
-	("cs.agent1@showsatellite.test", "CS Agent One", "Support Team"),
-	("tech1@showsatellite.test", "Tech One", "Technician"),
-	("tech2@showsatellite.test", "Tech Two", "Technician"),
-	("maint1@showsatellite.test", "Workshop One", "Maintenance Technician"),
+	("cs.agent1@showsatellite.test", "CS Agent One", "Customer Service"),
+	("maint1@showsatellite.test", "Workshop One", "Maintenance Tech"),
 ]
 # Issue types used on production (read-only snapshot).
 SUPPORT_ISSUE_TYPES = ["Black Screen", "Screen Line", "No Power", "Keeps Restarting", "Sound Problem", "TV Stuck",

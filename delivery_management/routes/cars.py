@@ -18,7 +18,7 @@ from frappe.utils import cint, get_fullname, get_time
 from delivery_management.slots.settings import get_settings
 
 CAR = "Delivery Car"
-ROLE_STAFF = "TV Driver"
+ROLE_STAFF = "Driver"
 MANAGER_ROLES = ("System Manager", "Delivery Manager")
 # Map colours given to a car that has none (in order of creation).
 PALETTE = ("#2e6f8e", "#e3120b", "#1f7a4d", "#8e44ad", "#d35400", "#16a085", "#c0392b", "#2c3e50", "#b7950b", "#7f8c8d")

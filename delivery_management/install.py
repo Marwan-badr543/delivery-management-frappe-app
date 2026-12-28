@@ -1,4 +1,4 @@
-"""Install/migrate setup. Idempotent and safe on production: it adds a role, custom
+"""Install/migrate setup. Idempotent and safe on production: it adds roles, role profiles, custom
 fields and default settings only. It never creates business data."""
 
 import frappe
@@ -309,8 +309,10 @@ def ensure_delivery_note_print_format():
 
 
 def ensure_role():
-	if not frappe.db.exists("Role", ROLE):
-		frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 1}).insert(ignore_permissions=True)
+	"""The workflow's roles and role profiles (``delivery_management.roles``)."""
+	from delivery_management import roles
+
+	roles.ensure()
 
 
 def ensure_default_settings():
@@ -373,32 +375,27 @@ def ensure_indexes():
 	frappe.db.add_index("Contact Phone", ["phone"], index_name="dm_phone_index")
 
 
-DRIVER_ROLES = ("AC Tech", "TV Driver")
+DRIVER_ROLES = ("AC Tech", "Driver")
 
 
 def ensure_driver_roles():
-	"""The roles also ship as fixtures; this covers a fresh install before fixtures sync,
-	and gives them read/print on Delivery Note (they see every order: Delivery Schedule)."""
+	"""Gives the car staff read/print on Delivery Note (they see every order: Delivery Schedule)."""
 	from frappe.permissions import add_permission, update_permission_property
 
 	for role in DRIVER_ROLES:
-		if not frappe.db.exists("Role", role):
-			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)
 		if not frappe.db.exists("Custom DocPerm", {"parent": "Delivery Note", "role": role, "permlevel": 0}):
 			add_permission("Delivery Note", role, 0)
 			update_permission_property("Delivery Note", role, 0, "print", 1)
 
 
 def ensure_support_roles():
-	"""Technician / Maintenance Technician (fixtures too). They read Issue (only their own
-	tickets, ``customer_support.permissions``); customer service uses ERPNext's Support Team."""
+	"""Driver / Maintenance Tech read Issue (the workshop only its own tickets,
+	``customer_support.permissions``); Customer Service also has ERPNext's Support Team."""
 	from frappe.permissions import add_permission
 
 	from delivery_management.customer_support.tickets import ROLE_MAINT, ROLE_TECH
 
 	for role in (ROLE_TECH, ROLE_MAINT):
-		if not frappe.db.exists("Role", role):
-			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)
 		if not frappe.db.exists("Custom DocPerm", {"parent": "Issue", "role": role}):
 			add_permission("Issue", role, 0)
 

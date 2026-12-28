@@ -66,7 +66,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "The sale the goods come from."
   },
   {
    "fieldname": "status",
@@ -78,7 +79,8 @@
    "in_standard_filter": 1,
    "search_index": 1,
    "bold": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "New → Booked → Assigned → Collected → Done."
   },
   {
    "fieldname": "kind",
@@ -222,7 +224,8 @@
    "label": "Pickup Date",
    "in_list_view": 1,
    "search_index": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "The day the driver collects the goods."
   },
   {
    "fieldname": "delivery_time",
@@ -252,7 +255,8 @@
    "fieldtype": "Date",
    "label": "Uninstall Day",
    "search_index": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "For AC: the day the AC Tech uninstalls the unit."
   },
   {
    "fieldname": "ac_units",
@@ -267,7 +271,8 @@
    "options": "User",
    "in_standard_filter": 1,
    "search_index": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "Who collects the goods. Set in Driver Assignment."
   },
   {
    "fieldname": "driver_name",
@@ -279,7 +284,8 @@
    "fieldname": "not_home_count",
    "fieldtype": "Int",
    "label": "Not Home",
-   "read_only": 1
+   "read_only": 1,
+   "description": "How many times the customer was not home."
   },
   {
    "fieldname": "section_money",
@@ -299,13 +305,15 @@
    "fieldtype": "Currency",
    "label": "Refund Amount",
    "options": "currency",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Money given back. Can be changed until the goods are collected."
   },
   {
    "fieldname": "customer_took_money",
    "fieldtype": "Check",
    "label": "Customer Took the Money",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Ticked when the driver paid the customer in cash."
   },
   {
    "fieldname": "refund_signature",
@@ -322,7 +330,8 @@
    "fieldtype": "Currency",
    "label": "Return Value",
    "options": "currency",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Value of the returned items."
   },
   {
    "fieldname": "max_refund",
@@ -342,7 +351,8 @@
    "fieldtype": "Link",
    "label": "Credit Note",
    "options": "Sales Invoice",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Made by the system when the goods are collected."
   },
   {
    "fieldname": "return_notes",
@@ -359,13 +369,15 @@
    "fieldtype": "Link",
    "label": "Refund Payment",
    "options": "Payment Entry",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Made by the system for the refund."
   },
   {
    "fieldname": "receive_entries",
    "fieldtype": "Small Text",
    "label": "Received Into Store",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Made when the stock keeper receives the goods."
   },
   {
    "fieldname": "collected_on",
@@ -390,11 +402,12 @@
    "fieldname": "cancel_reason",
    "fieldtype": "Small Text",
    "label": "Cancel Reason",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Only before the goods are collected."
   }
  ],
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-28 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Return Request",
@@ -416,28 +429,21 @@
    "print": 1
   },
   {
-   "role": "Support Team",
+   "role": "Customer Service",
    "read": 1,
    "report": 1,
    "export": 1,
    "print": 1
   },
   {
-   "role": "Stock Manager",
+   "role": "Stock Keeper",
    "read": 1,
    "report": 1,
    "export": 1,
    "print": 1
   },
   {
-   "role": "Stock User",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
-  },
-  {
-   "role": "TV Driver",
+   "role": "Driver",
    "read": 1,
    "report": 1,
    "export": 1,

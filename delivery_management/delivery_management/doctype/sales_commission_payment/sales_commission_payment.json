@@ -44,7 +44,8 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "search_index": 1
+   "search_index": 1,
+   "description": "The salesman you are paying."
   },
   {
    "fieldname": "salesman_name",
@@ -93,13 +94,15 @@
    "label": "Commission On",
    "reqd": 1,
    "options": "Net Total (excl. VAT)\nTotal (incl. VAT)",
-   "default": "Net Total (excl. VAT)"
+   "default": "Net Total (excl. VAT)",
+   "description": "What the commission is calculated on."
   },
   {
    "fieldname": "exclude_services",
    "fieldtype": "Check",
    "label": "Exclude services",
-   "default": "1"
+   "default": "1",
+   "description": "Leave out service items (installation, delivery)."
   },
   {
    "fieldname": "currency",
@@ -184,7 +187,8 @@
    "options": "currency",
    "read_only": 1,
    "bold": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "Earned − returns. This is what you pay."
   },
   {
    "fieldname": "invoices_section",
@@ -198,7 +202,8 @@
    "label": "Invoices",
    "options": "Sales Commission Payment Invoice",
    "reqd": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "The sales and returns counted. Filled by the system."
   },
   {
    "fieldname": "more_section",
@@ -220,7 +225,8 @@
    "label": "Journal Entry",
    "options": "Journal Entry",
    "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "description": "Made by the system when you submit."
   },
   {
    "fieldname": "amended_from",
@@ -233,7 +239,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-05 16:00:00.000000",
+ "modified": "2026-12-28 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Sales Commission Payment",
@@ -253,7 +259,7 @@
    "export": 1
   },
   {
-   "role": "Accounts Manager",
+   "role": "Accountant",
    "read": 1,
    "write": 1,
    "create": 1,

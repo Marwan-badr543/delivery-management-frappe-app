@@ -367,7 +367,7 @@ class TestOrderFlow(OrdersTestCase):
 	def test_salesman_is_the_logged_in_user(self):
 		user = frappe.get_doc({"doctype": "User", "email": "_dm_cashier@example.com", "first_name": "Cashier",
 			"send_welcome_email": 0, "roles": [{"role": "Sales User"}, {"role": "Accounts User"},
-			{"role": "Stock User"}, {"role": "Sales Manager"}]}).insert(ignore_permissions=True)
+			{"role": "Stock User"}, {"role": "Sales Manager"}, {"role": "Sales"}]}).insert(ignore_permissions=True)
 		employee = frappe.get_doc({"doctype": "Employee", "first_name": "_DM Cashier", "company": self.w.company.name,
 			"gender": frappe.db.get_value("Gender", {}, "name"), "date_of_birth": "1990-01-01",
 			"date_of_joining": "2020-01-01", "user_id": user.name, "status": "Active"}).insert(ignore_permissions=True)

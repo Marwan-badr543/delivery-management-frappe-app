@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Delivery Management VERSION\n"
 "Report-Msgid-Bugs-To: marwanbadr514@gmail.com\n"
-"POT-Creation-Date: 2026-12-27 15:55+0205\n"
+"POT-Creation-Date: 2026-12-28 13:01+0205\n"
 "PO-Revision-Date: 2026-12-27 15:55+0205\n"
 "Last-Translator: marwanbadr514@gmail.com\n"
 "Language: ar\n"
@@ -22,6 +22,14 @@ msgstr ""
 #: delivery_management/customer_support/flow.py:463
 msgid " and "
 msgstr " و "
+
+#: delivery_management/public/js/page_help.bundle.js:24
+msgid "'Needs a time' stops were booked without an hour: press 'Give a time' and put the map pin."
+msgstr "التوقفات «تحتاج وقتًا» حُجزت بدون ساعة: اضغط «حدّد وقتًا» وضع الدبوس على الخريطة."
+
+#: delivery_management/public/js/page_help.bundle.js:112
+msgid "'Unpaid' = installations not paid to the AC Tech yet."
+msgstr "«غير مدفوع» = تركيبات لم تُدفع لفني التكييف بعد."
 
 #. Description of the 'Cost' (Currency) field in DocType 'Spare Part Request
 #. Item'
@@ -52,6 +60,11 @@ msgstr "1 لموعد التوصيل؛ عدد وحدات المكيف ليوم ا
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:356
 msgid "1 job"
 msgstr "مهمة واحدة"
+
+#. Paragraph text in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "1. Sell (POS) &nbsp;→&nbsp; 2. Book the day: <a href=\"/desk/car-routes\">Car Routes</a> / <a href=\"/desk/ac-days\">AC Days</a> &nbsp;→&nbsp; 3. Assign: <a href=\"/desk/driver-assignment\">Driver Assignment</a> &nbsp;→&nbsp; 4. Load: <a href=\"/desk/stock-keeper\">Stock Keeper</a> / <a href=\"/desk/branch-send-out\">Branch Send Out</a> &nbsp;→&nbsp; 5. Deliver &amp; collect: <a href=\"/desk/delivery-schedule\">Delivery Schedule</a> &nbsp;→&nbsp; 6. Cash &amp; returns back: <a href=\"/desk/goods-in-transit\">Goods in Transit</a> &nbsp;→&nbsp; 7. Pay: <a href=\"/desk/sales-statistics\">Commission</a> / <a href=\"/desk/ac-tech-payment\">AC Techs</a>"
+msgstr "1. البيع (نقطة البيع) &nbsp;←&nbsp; 2. حجز اليوم: <a href=\"/desk/car-routes\">مسارات السيارات</a> / <a href=\"/desk/ac-days\">أيام التكييف</a> &nbsp;←&nbsp; 3. التعيين: <a href=\"/desk/driver-assignment\">تعيين السائقين</a> &nbsp;←&nbsp; 4. التحميل: <a href=\"/desk/stock-keeper\">أمين المخزن</a> / <a href=\"/desk/branch-send-out\">إرسال من الفرع</a> &nbsp;←&nbsp; 5. التوصيل والتحصيل: <a href=\"/desk/delivery-schedule\">جدول التوصيل</a> &nbsp;←&nbsp; 6. إرجاع النقد والبضاعة: <a href=\"/desk/goods-in-transit\">بضاعة في الطريق</a> &nbsp;←&nbsp; 7. الدفع: <a href=\"/desk/sales-statistics\">العمولة</a> / <a href=\"/desk/ac-tech-payment\">فنيو التكييف</a>"
 
 #: delivery_management/delivery_management/page/order_control/order_control.js:126
 msgid "30 days"
@@ -87,8 +100,13 @@ msgstr "<p class='text-muted small'>قاعدة بيانات الحسابات (ج
 
 #. Header text in the Delivery Management Workspace
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
-msgid "<span class=\"h4\"><b>Masters &amp; Setup</b></span>"
-msgstr "<span class=\"h4\"><b>البيانات الأساسية والإعدادات</b></span>"
+msgid "<span class=\"h4\"><b>Everything, by job</b></span>"
+msgstr "<span class=\"h4\"><b>كل شيء، حسب العمل</b></span>"
+
+#. Header text in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "<span class=\"h4\"><b>How the work flows</b></span>"
+msgstr "<span class=\"h4\"><b>كيف يسير العمل</b></span>"
 
 #. Header text in the Delivery Management Workspace
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
@@ -112,6 +130,10 @@ msgstr "مدير النظام يقرر. سيصلك إشعار."
 msgid "A TV order goes with the main driver of its car: change its time on the map (Car Routes)."
 msgstr "طلب التلفزيون يذهب مع السائق الرئيسي لسيارته: غيّر وقته على الخريطة (مسارات السيارات)."
 
+#: delivery_management/public/js/page_help.bundle.js:126
+msgid "A booking of delivery space or AC units for an order. Made by the system."
+msgstr "حجز مساحة توصيل أو وحدات تكييف لطلب. ينشئه النظام."
+
 #. Description of a DocType
 #: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
 msgid "A car that delivers TV / non-AC orders and makes the maintenance and return trips. Its staff see and work its stops in Delivery Schedule."
@@ -128,6 +150,10 @@ msgstr "تقرير خدمة العملاء مطلوب قبل المتابعة."
 #: delivery_management/routes/blocks.py:18
 msgid "A day in the past cannot be blocked."
 msgstr "لا يمكن حجب يوم في الماضي."
+
+#: delivery_management/public/js/page_help.bundle.js:119
+msgid "A delivery car: its driver, staff, working hours and how many units it carries."
+msgstr "سيارة توصيل: سائقها وطاقمها وساعات عملها وعدد الوحدات التي تحملها."
 
 #. Description of the 'AC Tech Day Limits' (Table) field in DocType 'Delivery
 #. Settings'
@@ -161,6 +187,10 @@ msgstr "شخص مكرر في قائمة الطاقم."
 msgid "A place where a car loads goods: the main store or a branch. Every car starts and ends its day at the main store."
 msgstr "مكان تحمّل منه السيارة البضاعة: المخزن الرئيسي أو فرع. كل سيارة تبدأ يومها وتنهيه في المخزن الرئيسي."
 
+#: delivery_management/public/js/page_help.bundle.js:120
+msgid "A place where cars load goods: the main store or a branch."
+msgstr "مكان تُحمّل منه السيارات البضاعة: المخزن الرئيسي أو فرع."
+
 #. Description of the 'Return Request' (Link) field in DocType 'Driver Cash'
 #: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
 msgid "A refund the driver paid at the door (negative amount)."
@@ -171,6 +201,10 @@ msgstr "مبلغ مسترد دفعه السائق عند الباب (مبلغ س
 #: delivery_management/delivery_management/doctype/sales_commission_payment_invoice/sales_commission_payment_invoice.json
 msgid "A return of a sale whose commission was already paid: the commission paid for it is taken back."
 msgstr "إرجاع بيع دُفعت عمولته مسبقًا: تُسترد العمولة المدفوعة عنه."
+
+#: delivery_management/public/js/page_help.bundle.js:132
+msgid "A return or exchange done at the branch POS when the customer brings the item."
+msgstr "إرجاع أو استبدال في نقطة بيع الفرع عندما يحضر العميل القطعة."
 
 #. Description of a DocType
 #: delivery_management/delivery_management/doctype/customer_return/customer_return.json
@@ -187,6 +221,11 @@ msgstr "طلب الإرجاع لا يُحذف أبدًا: ألغِه بدلًا 
 msgid "A sales manager's rating of a salesman for a period. The latest one that overlaps the Sales Statistics period sets 25% of the commission."
 msgstr "تقييم مدير المبيعات للبائع عن فترة. آخر تقييم يتداخل مع فترة إحصائيات المبيعات يحدد 25% من العمولة."
 
+#: delivery_management/public/js/page_help.bundle.js:137
+#, python-format
+msgid "A sales manager's rating of a salesman. It changes 25% of his commission."
+msgstr "تقييم مدير المبيعات للبائع. يؤثر على 25% من عمولته."
+
 #. Description of a DocType
 #: delivery_management/delivery_management/doctype/sales_commission_rule/sales_commission_rule.json
 msgid "A salesman's targets and commission range from this month on, until the next rule. A month without a rule uses the closest one."
@@ -196,9 +235,17 @@ msgstr "أهداف البائع ونطاق عمولته من هذا الشهر �
 msgid "A spare parts request is still waiting or approved. Take the parts or cancel the request first."
 msgstr "طلب قطع غيار ما زال قيد الانتظار أو تمت الموافقة عليه. خذ القطع أو ألغِ الطلب أولًا."
 
+#: delivery_management/public/js/page_help.bundle.js:122
+msgid "A special AC capacity for one date. Other days use Delivery Settings."
+msgstr "سعة تكييف خاصة ليوم واحد. باقي الأيام تتبع إعدادات التوصيل."
+
 #: delivery_management/customer_support/tickets.py:359
 msgid "A technician report is required."
 msgstr "تقرير الفني مطلوب."
+
+#: delivery_management/public/js/page_help.bundle.js:123
+msgid "A time when a car takes no stops: break, day off or repair."
+msgstr "وقت لا تأخذ فيه السيارة أي توقف: استراحة أو إجازة أو صيانة."
 
 #: delivery_management/customer_support/flow.py:401
 msgid "A workshop report is required."
@@ -235,6 +282,7 @@ msgstr "سعة يوم المكيفات"
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:11
+#: delivery_management/delivery_management/page/start_here/start_here.js:24
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "AC Days"
@@ -268,7 +316,6 @@ msgstr "ملاحظة قاعدة المكيفات"
 
 #. Name of a DocType
 #. Label of a Link in the Delivery Management Workspace
-#. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
@@ -300,6 +347,7 @@ msgstr "غرفة معاينة موقع المكيف"
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:95
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:176
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:253
+#: delivery_management/delivery_management/page/start_here/start_here.js:20
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:216
 #: delivery_management/drivers/assignment.py:241
 #: delivery_management/public/js/delivery_note.js:201
@@ -335,6 +383,8 @@ msgstr "اسم فني المكيفات"
 #. Name of a DocType
 #. Label of a Link in the Delivery Management Workspace
 #: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:26
+#: delivery_management/delivery_management/page/start_here/start_here.js:38
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 msgid "AC Tech Payment"
 msgstr "دفعة فني المكيفات"
@@ -390,6 +440,10 @@ msgstr "يوم المكيفات مغلق"
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:192
 msgid "AC day reopened"
 msgstr "أُعيد فتح يوم المكيفات"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:39
+msgid "AC day: Close this day"
+msgstr "يوم التكييف: أغلق هذا اليوم"
 
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:175
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:248
@@ -452,6 +506,17 @@ msgstr "وحدات المكيف"
 msgid "AC units allowed on this day"
 msgstr "وحدات المكيف المسموحة في هذا اليوم"
 
+#. Description of the 'Reserved AC Units' (Int) field in DocType 'AC Day
+#. Capacity'
+#: delivery_management/delivery_management/doctype/ac_day_capacity/ac_day_capacity.json
+msgid "AC units already booked on this day."
+msgstr "وحدات التكييف المحجوزة في هذا اليوم."
+
+#. Description of the 'Total AC Units' (Int) field in DocType 'AC Tech Payment'
+#: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
+msgid "AC units in this payment."
+msgstr "وحدات التكييف في هذه الدفعة."
+
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:116
 msgid "AC units installed"
 msgstr "وحدات المكيف المركبة"
@@ -473,6 +538,10 @@ msgstr "وحدات المكيف التي يمكن لهذا الفني تركيب
 msgid "AC units to reserve must be greater than zero."
 msgstr "وحدات المكيف المراد حجزها يجب أن تكون أكبر من صفر."
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:36
+msgid "AC: AC Days"
+msgstr "التكييف: أيام التكييف"
+
 #: delivery_management/public/js/return_tickets.bundle.js:172
 msgid "AC: AC Tech"
 msgstr "مكيفات: فني المكيفات"
@@ -487,6 +556,15 @@ msgstr "مكيفات: يقوم فني المكيفات بالفك؛ وتُستخ
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 msgid "Account Valid (Days)"
 msgstr "صلاحية الحساب (أيام)"
+
+#. Name of a role
+#: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
+#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
+#: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
+#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:26
+msgid "Accountant"
+msgstr "محاسب"
 
 #. Label of the accounts_section (Section Break) field in DocType 'AC Tech
 #. Payment'
@@ -525,18 +603,6 @@ msgstr "منفذ قاعدة بيانات الحسابات"
 msgid "Accounts DB User"
 msgstr "مستخدم قاعدة بيانات الحسابات"
 
-#. Name of a role
-#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
-#: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
-#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
-msgid "Accounts Manager"
-msgstr "مدير الحسابات"
-
-#. Name of a role
-#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
-msgid "Accounts User"
-msgstr "مستخدم الحسابات"
-
 #. Description of the 'TV Accounts Deleted' (Small Text) field in DocType
 #. 'Customer Return'
 #: delivery_management/delivery_management/doctype/customer_return/customer_return.json
@@ -566,6 +632,10 @@ msgstr "إضافة سيارة"
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:205
 msgid "Add a stop"
 msgstr "إضافة محطة"
+
+#: delivery_management/public/js/page_help.bundle.js:22
+msgid "Add a stop: for a Delivery Note, or a manual task (bank, pickup)."
+msgstr "أضف توقفًا: لإذن تسليم، أو لمهمة يدوية (بنك، استلام)."
 
 #: delivery_management/customer_support/spare_parts.py:103
 #: delivery_management/public/js/spare_parts.bundle.js:119
@@ -637,8 +707,8 @@ msgstr "بعد التقسيم تختار السيارة ووقت التوصيل 
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:67
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:145
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:111
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:96
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:99
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:102
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:105
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:167
 msgid "All"
 msgstr "الكل"
@@ -668,7 +738,7 @@ msgstr "كل السيارات"
 msgid "All done"
 msgstr "تم الكل"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:194
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:200
 msgid "All goods are in the store or with the customers."
 msgstr "كل البضاعة في المخزن أو عند العملاء."
 
@@ -683,6 +753,10 @@ msgstr "كل الطلبات"
 #: delivery_management/public/js/spare_parts.bundle.js:24
 msgid "All returned"
 msgstr "تم إرجاع الكل"
+
+#: delivery_management/public/js/page_help.bundle.js:118
+msgid "All rules of the app: stores, AC capacity, item groups and tech limits. Change with care."
+msgstr "كل قواعد التطبيق: المخازن وسعة التكييف ومجموعات الأصناف وحدود الفنيين. غيّرها بحذر."
 
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:102
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:601
@@ -723,7 +797,7 @@ msgstr "تم مسبقًا"
 msgid "Already paid: {0}."
 msgstr "مدفوع مسبقًا: {0}."
 
-#: delivery_management/transit/cash.py:95
+#: delivery_management/transit/cash.py:98
 msgid "Already received"
 msgstr "تم الاستلام مسبقًا"
 
@@ -749,7 +823,7 @@ msgstr "معدل من"
 #: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
 #: delivery_management/delivery_management/doctype/sales_commission_payment_invoice/sales_commission_payment_invoice.json
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:292
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:298
 #: delivery_management/public/js/support_pages.bundle.js:250
 msgid "Amount"
 msgstr "المبلغ"
@@ -766,6 +840,14 @@ msgstr "المبلغ المستلم"
 #: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
 msgid "An AC Tech visits the customer's house to check the site and recommend the suitable AC type and capacity per room."
 msgstr "يزور فني المكيفات منزل العميل لمعاينة الموقع واقتراح نوع المكيف والسعة المناسبة لكل غرفة."
+
+#: delivery_management/public/js/page_help.bundle.js:133
+msgid "An AC Tech visits the house to check the rooms and recommend the right AC."
+msgstr "يزور فني التكييف المنزل لفحص الغرف واقتراح المكيف المناسب."
+
+#: delivery_management/public/js/page_help.bundle.js:121
+msgid "An area customers live in, used to plan routes and filter jobs."
+msgstr "منطقة يسكنها العملاء، تُستخدم لتخطيط المسارات وتصفية المهام."
 
 #. Description of the 'Customer Phone' (Data) field in DocType 'AC Site Check'
 #: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
@@ -794,6 +876,10 @@ msgstr "تطبيق"
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:20
 msgid "Approvals"
 msgstr "الموافقات"
+
+#: delivery_management/public/js/page_help.bundle.js:90
+msgid "Approvals: approve or reject waiting requests. Rejecting frees the parts."
+msgstr "الموافقات: وافق على الطلبات المنتظرة أو ارفضها. الرفض يحرّر القطع."
 
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:131
 #: delivery_management/public/js/spare_parts.bundle.js:292
@@ -896,6 +982,10 @@ msgstr "اطلب من مكتب التوصيل إضافة مخزنك."
 msgid "Asked"
 msgstr "مطلوب"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:9
+msgid "Assign"
+msgstr "التعيين"
+
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:255
 #: delivery_management/public/js/delivery_note.js:40
 #: delivery_management/public/js/return_tickets.bundle.js:555
@@ -909,6 +999,10 @@ msgstr "تعيين سائق"
 #: delivery_management/transit/service.py:164
 msgid "Assign an AC Tech to {0} before the goods leave."
 msgstr "عيّن فني مكيفات لـ {0} قبل خروج البضاعة."
+
+#: delivery_management/public/js/page_help.bundle.js:34
+msgid "Assign an AC Tech: Driver Assignment"
+msgstr "عيّن فني تكييف: تعيين السائقين"
 
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:255
 #: delivery_management/public/js/return_tickets.bundle.js:305
@@ -944,6 +1038,10 @@ msgstr "في"
 msgid "At the customer: {0} min · Space in the car: {1} unit(s)"
 msgstr "عند العميل: {0} دقيقة · المساحة في السيارة: {1} وحدة"
 
+#: delivery_management/public/js/page_help.bundle.js:13
+msgid "At the door: customer signature, collect the money, press Delivered."
+msgstr "عند الباب: توقيع العميل، حصّل المبلغ، اضغط «تم التوصيل»."
+
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:476
 msgid "Attached to this delivery"
 msgstr "مرفق بهذا التوصيل"
@@ -968,6 +1066,10 @@ msgstr "متاح · {0}"
 msgid "Back in Store"
 msgstr "رجع إلى المخزن"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:35
+msgid "Back to customer"
+msgstr "إعادة للعميل"
+
 #: delivery_management/public/js/return_tickets.bundle.js:348
 msgid "Back to customer service to book a new time"
 msgstr "العودة لخدمة العملاء لحجز وقت جديد"
@@ -980,7 +1082,7 @@ msgstr "العودة لخدمة العملاء للحجز مجددًا"
 msgid "Back to default"
 msgstr "العودة للافتراضي"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:147
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:153
 #: delivery_management/public/js/pos_returns.bundle.js:290
 msgid "Back to the customer"
 msgstr "العودة إلى العميل"
@@ -998,6 +1100,10 @@ msgstr "قبل شهر البداية: مبيعات دفعها العميل بع�
 #: delivery_management/public/js/car_routes.bundle.js:573
 msgid "Best"
 msgstr "الأفضل"
+
+#: delivery_management/public/js/page_help.bundle.js:99
+msgid "Best-selling items, sales by area and order status."
+msgstr "الأصناف الأكثر مبيعًا، والمبيعات حسب المنطقة وحالة الطلب."
 
 #. Label of the block_no (Data) field in DocType 'Return Request'
 #: delivery_management/api/drivers.py:109
@@ -1022,6 +1128,10 @@ msgstr "رقم المجمع"
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:257
 msgid "Block a time"
 msgstr "حجب وقت"
+
+#: delivery_management/public/js/page_help.bundle.js:23
+msgid "Block a time: break, day off or repair. Nothing is booked there."
+msgstr "احجب وقتًا: استراحة أو إجازة أو صيانة. لا يُحجز فيه شيء."
 
 #: delivery_management/api/support.py:53
 #: delivery_management/routes/orders.py:172
@@ -1059,9 +1169,21 @@ msgstr "حجز وقت جديد"
 msgid "Book a time"
 msgstr "حجز وقت"
 
+#: delivery_management/public/js/page_help.bundle.js:76
+msgid "Book a visit: the technician (driver) goes to the customer."
+msgstr "احجز زيارة: يذهب الفني (السائق) إلى العميل."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:31
+msgid "Book again"
+msgstr "احجز مجددًا"
+
 #: delivery_management/public/js/support_pages.bundle.js:33
 msgid "Book return"
 msgstr "حجز إرجاع"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:8
+msgid "Book the day"
+msgstr "احجز اليوم"
 
 #: delivery_management/public/js/support_pages.bundle.js:85
 msgid "Book the return of {0}"
@@ -1133,10 +1255,15 @@ msgstr "ملف نقطة بيع الفرع"
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/page/branch_send_out/branch_send_out.js:6
+#: delivery_management/delivery_management/page/start_here/start_here.js:18
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Branch Send Out"
 msgstr "إرسال من الفرع"
+
+#: delivery_management/public/js/page_help.bundle.js:55
+msgid "Branch missing? Ask the delivery office to add it as a Delivery Store."
+msgstr "الفرع غير موجود؟ اطلب من مكتب التوصيل إضافته كمخزن توصيل."
 
 #: delivery_management/public/js/pos_reload_qty.bundle.js:27
 msgid "Branch qty reloaded"
@@ -1154,6 +1281,10 @@ msgstr "بيع فرع: لم يسلّم السائق شيئًا."
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:292
 msgid "Branch sales"
 msgstr "مبيعات الفروع"
+
+#: delivery_management/public/js/page_help.bundle.js:51
+msgid "Branch salesman, Stock Keeper"
+msgstr "بائع الفرع، أمين المخزن"
 
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:518
 msgid "Bring all its goods back to the store; they stay <b>reserved for this order</b>."
@@ -1234,7 +1365,11 @@ msgstr "اتصل بالعميل واحجز الإرجاع."
 msgid "Came back to the store"
 msgstr "رجع إلى المخزن"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:338
+#: delivery_management/delivery_management/page/start_here/start_here.js:44
+msgid "Can still be cancelled"
+msgstr "يمكن إلغاؤه"
+
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:344
 #: delivery_management/public/js/pos_returns.bundle.js:206
 msgid "Cancel"
 msgstr "إلغاء"
@@ -1247,6 +1382,10 @@ msgstr "إلغاء (لم يُسلَّم)"
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
 msgid "Cancel Reason"
 msgstr "سبب الإلغاء"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:34
+msgid "Cancel an order"
+msgstr "إلغاء طلب"
 
 #: delivery_management/public/js/spare_parts.bundle.js:51
 #: delivery_management/public/js/spare_parts.bundle.js:277
@@ -1292,10 +1431,8 @@ msgstr "لا يمكن إعادة الفتح"
 
 #. Label of the capacity_section (Section Break) field in DocType 'Delivery
 #. Settings'
-#. Label of a Card Break in the Delivery Management Workspace
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:169
-#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 msgid "Capacity"
 msgstr "السعة"
 
@@ -1323,14 +1460,16 @@ msgstr "تم تحديث السعة"
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:364
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:377
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:432
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:214
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:220
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:110
 #: delivery_management/routes/orders.py:60
 msgid "Car"
 msgstr "السيارة"
 
 #. Name of a DocType
+#. Label of a Link in the Delivery Management Workspace
 #: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 msgid "Car Blocked Time"
 msgstr "وقت حجب السيارة"
 
@@ -1344,7 +1483,9 @@ msgid "Car Name"
 msgstr "اسم السيارة"
 
 #. Name of a DocType
+#. Label of a Link in the Delivery Management Workspace
 #: delivery_management/delivery_management/doctype/car_route/car_route.json
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 msgid "Car Route"
 msgstr "مسار السيارة"
 
@@ -1357,6 +1498,8 @@ msgstr "مسار السيارة"
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:87
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:39
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:50
+#: delivery_management/delivery_management/page/start_here/start_here.js:8
+#: delivery_management/delivery_management/page/start_here/start_here.js:24
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Car Routes"
@@ -1368,8 +1511,10 @@ msgstr "مسارات السيارات (تلفزيون / أخرى)"
 
 #. Name of a DocType
 #. Label of the stop (Link) field in DocType 'Return Request'
+#. Label of a Link in the Delivery Management Workspace
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 msgid "Car Stop"
 msgstr "محطة السيارة"
 
@@ -1377,6 +1522,10 @@ msgstr "محطة السيارة"
 #: delivery_management/public/js/delivery_note.js:230
 msgid "Car and time of {0}"
 msgstr "سيارة ووقت {0}"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:39
+msgid "Car off or holiday"
+msgstr "سيارة متوقفة أو عطلة"
 
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:214
 msgid "Car routes of {0}"
@@ -1390,6 +1539,10 @@ msgstr "مسارات السيارات ليوم {0} (أول يوم معروض)"
 msgid "Car {0} · {1} at {2} (driver {3})."
 msgstr "السيارة {0} · {1} الساعة {2} (السائق {3})."
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:39
+msgid "Car: Block a time"
+msgstr "السيارة: احجب وقتًا"
+
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:58
 #: delivery_management/public/js/car_routes.bundle.js:306
 msgid "Cars"
@@ -1400,12 +1553,16 @@ msgstr "السيارات"
 msgid "Cash Refunded"
 msgstr "النقد المسترد"
 
+#: delivery_management/public/js/page_help.bundle.js:129
+msgid "Cash a driver collected and has not handed to the accountant yet. Only the Accountant and System Manager see it."
+msgstr "نقد حصّله السائق ولم يسلّمه للمحاسب بعد. لا يراه إلا المحاسب ومدير النظام."
+
 #. Description of a DocType
 #: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
 msgid "Cash a driver or AC Tech collected from a customer and has not handed to the office yet. Received (and removed) on the Goods in Transit page."
 msgstr "نقد حصّله سائق أو فني مكيفات من عميل ولم يسلّمه للمكتب بعد. يُستلم (ويُزال) في صفحة البضاعة قيد النقل."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:83
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:89
 msgid "Cash collected on delivery. It stays here until you count it and receive it from the driver."
 msgstr "نقد محصّل عند التوصيل. يبقى هنا حتى تعدّه وتستلمه من السائق."
 
@@ -1426,7 +1583,7 @@ msgstr "نقد مُعاد من وردية الكاشير (في إشعار الد
 msgid "Cash handed over"
 msgstr "تم تسليم النقد"
 
-#: delivery_management/transit/cash.py:106
+#: delivery_management/transit/cash.py:109
 msgid "Cash handed over by {0}: {1}"
 msgstr "النقد المسلّم من {0}: {1}"
 
@@ -1434,18 +1591,30 @@ msgstr "النقد المسلّم من {0}: {1}"
 msgid "Cash now (the rest stays as credit)"
 msgstr "نقدًا الآن (والباقي يبقى رصيدًا)"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:254
+#: delivery_management/public/js/page_help.bundle.js:61
+msgid "Cash tab (Accountant, System Manager): what each driver / AC Tech holds and since when."
+msgstr "تبويب النقد (المحاسب، مدير النظام): ما يحمله كل سائق / فني تكييف ومنذ متى."
+
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:260
 msgid "Cash taken on delivery shows here until you receive it. Card and transfer payments do not."
 msgstr "النقد المحصّل عند التوصيل يظهر هنا حتى تستلمه. الدفع بالبطاقة والتحويل لا يظهر."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:69
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:267
+#: delivery_management/delivery_management/page/start_here/start_here.js:12
+msgid "Cash to the accountant, returned goods to the store"
+msgstr "النقد للمحاسب، والبضاعة المرتجعة للمخزن"
+
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:71
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:273
 msgid "Cash with drivers"
 msgstr "النقد مع السائقين"
 
 #: delivery_management/public/js/delivery_note.js:46
 msgid "Change Driver"
 msgstr "تغيير السائق"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:36
+msgid "Change a delivery day"
+msgstr "تغيير يوم التوصيل"
 
 #: delivery_management/public/js/pos_returns.bundle.js:256
 msgid "Change customer"
@@ -1458,6 +1627,10 @@ msgstr "تغيير السائق"
 #: delivery_management/public/js/pos_returns.bundle.js:184
 msgid "Change sale"
 msgstr "تغيير البيع"
+
+#: delivery_management/public/js/page_help.bundle.js:31
+msgid "Change the capacity of one date, or close the day (holiday)."
+msgstr "غيّر سعة تاريخ واحد، أو أغلق اليوم (عطلة)."
 
 #: delivery_management/public/js/support_pages.bundle.js:552
 msgid "Change the tab or the filters."
@@ -1509,6 +1682,10 @@ msgstr "اختر \"تم الإصلاح\" أو \"غير قابل للإصلاح\"
 #: delivery_management/api/sales_stats.py:48
 msgid "Choose a company."
 msgstr "اختر شركة."
+
+#: delivery_management/public/js/page_help.bundle.js:21
+msgid "Choose a date. Each car is a column of stops."
+msgstr "اختر تاريخًا. كل سيارة عمود من التوقفات."
 
 #: delivery_management/routes/stores.py:36
 msgid "Choose a ledger warehouse, not a group."
@@ -1605,13 +1782,17 @@ msgstr "اختر نوع الطلب لـ {0} أولًا."
 msgid "Choose the Salesman, Company and To Month first."
 msgstr "اختر البائع والشركة وشهر النهاية أولًا."
 
-#: delivery_management/transit/cash.py:91
+#: delivery_management/transit/cash.py:94
 msgid "Choose the cash to receive."
 msgstr "اختر النقد المراد استلامه."
 
 #: delivery_management/customer_support/tickets.py:361
 msgid "Choose the completion status."
 msgstr "اختر حالة الإنجاز."
+
+#: delivery_management/public/js/page_help.bundle.js:104
+msgid "Choose the dates and press Show."
+msgstr "اختر التواريخ واضغط «عرض»."
 
 #: delivery_management/public/js/car_routes.bundle.js:468
 msgid "Choose the day"
@@ -1625,6 +1806,14 @@ msgstr "اختر يوم تركيب التوصيل الجديد."
 #: delivery_management/public/js/return_tickets.bundle.js:156
 msgid "Choose the items first."
 msgstr "اختر الأصناف أولًا."
+
+#: delivery_management/public/js/page_help.bundle.js:97
+msgid "Choose the period and press Refresh."
+msgstr "اختر الفترة واضغط «تحديث»."
+
+#: delivery_management/public/js/page_help.bundle.js:111
+msgid "Choose the period, the technician and the unit type."
+msgstr "اختر الفترة والفني ونوع الوحدة."
 
 #: delivery_management/public/js/return_tickets.bundle.js:263
 msgid "Choose the pickup day and time for the goods."
@@ -1696,6 +1885,14 @@ msgstr "يسدد ما زال على العميل"
 msgid "Click Show first."
 msgstr "اضغط \"عرض\" أولًا."
 
+#: delivery_management/public/js/page_help.bundle.js:105
+msgid "Click a commission to see how it was calculated, step by step."
+msgstr "اضغط على عمولة لترى كيف حُسبت خطوة بخطوة."
+
+#: delivery_management/public/js/page_help.bundle.js:40
+msgid "Click a technician to change his limit for that day, or give him a day off."
+msgstr "اضغط على فني لتغيير حده لذلك اليوم، أو امنحه إجازة."
+
 #: delivery_management/public/js/car_routes.bundle.js:477
 msgid "Click the map or drag the red pin to the exact building."
 msgstr "اضغط على الخريطة أو اسحب الدبوس الأحمر إلى المبنى بالضبط."
@@ -1742,7 +1939,7 @@ msgstr "تحصيل"
 msgid "Collect from {0}"
 msgstr "استلام من {0}"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:270
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:276
 msgid "Collect it today"
 msgstr "استلمه اليوم"
 
@@ -1758,8 +1955,8 @@ msgstr "تحصيل {0}"
 #. Label of the collected_qty (Float) field in DocType 'Return Request Item'
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
 #: delivery_management/delivery_management/doctype/return_request_item/return_request_item.json
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:169
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:291
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:175
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:297
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:126
 #: delivery_management/public/js/return_tickets.bundle.js:40
 msgid "Collected"
@@ -1775,7 +1972,7 @@ msgstr "وقت التحصيل"
 msgid "Collected On"
 msgstr "تاريخ التحصيل"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:167
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:173
 msgid "Collected from the customer: credited, in the Transit store until the stock keeper scans them in."
 msgstr "تم استلامها من العميل: أُضيفت للرصيد، وهي في مخزن النقل حتى يمسحها أمين المخزن للإدخال."
 
@@ -1783,7 +1980,7 @@ msgstr "تم استلامها من العميل: أُضيفت للرصيد، و�
 msgid "Collected on delivery of {0} by {1}"
 msgstr "حُصّل عند توصيل {0} بواسطة {1}"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:270
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:276
 msgid "Collected today"
 msgstr "المحصّل اليوم"
 
@@ -1798,8 +1995,9 @@ msgstr "تم الاستلام. دفعت {0} عن طريق {1}. أحضر البض
 #. Option for the 'Status' (Select) field in DocType 'Delivery Transit'
 #: delivery_management/delivery_management/doctype/delivery_transit/delivery_transit.json
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:146
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:101
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:201
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:107
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:207
+#: delivery_management/delivery_management/page/start_here/start_here.js:47
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:87
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:119
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:127
@@ -1819,6 +2017,10 @@ msgstr "توقفت العودة: في الطريق مجددًا مع السائ�
 msgid "Coming back to the store"
 msgstr "في طريق العودة إلى المخزن"
 
+#: delivery_management/public/js/page_help.bundle.js:46
+msgid "Coming back: scan what the customer did not take and 'Receive' it into the store."
+msgstr "راجع: امسح ما لم يأخذه العميل و«استلمه» في المخزن."
+
 #. Label of the commission_tab (Tab Break) field in DocType 'Delivery Settings'
 #. Label of the commission (Currency) field in DocType 'Sales Commission
 #. Payment Invoice'
@@ -1827,6 +2029,7 @@ msgstr "في طريق العودة إلى المخزن"
 #: delivery_management/delivery_management/doctype/sales_commission_payment_invoice/sales_commission_payment_invoice.json
 #: delivery_management/delivery_management/doctype/sales_commission_payment_month/sales_commission_payment_month.json
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:368
+#: delivery_management/delivery_management/page/start_here/start_here.js:13
 msgid "Commission"
 msgstr "العمولة"
 
@@ -1879,6 +2082,11 @@ msgstr "العمولة على"
 msgid "Commission On The Sale"
 msgstr "العمولة على البيع"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:26
+#: delivery_management/delivery_management/page/start_here/start_here.js:37
+msgid "Commission Payment"
+msgstr "دفع العمولة"
+
 #. Label of the commission_rule_note (HTML) field in DocType 'Delivery
 #. Settings'
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
@@ -1914,6 +2122,10 @@ msgstr "عمولة مدفوعة مسبقًا على مبيعات أرجعها ا
 #: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.py:91
 msgid "Commission already paid: {0}."
 msgstr "العمولة المدفوعة مسبقًا: {0}."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:13
+msgid "Commission and AC Tech payments"
+msgstr "دفع العمولات وفنيي التكييف"
 
 #. Label of the months_section (Section Break) field in DocType 'Sales
 #. Commission Payment'
@@ -2026,9 +2238,13 @@ msgstr "تعذّر قفل {0} {1}."
 msgid "Could not read the file."
 msgstr "تعذّرت قراءة الملف."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:342
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:348
 msgid "Count the money first"
 msgstr "عُدّ المال أولًا"
+
+#: delivery_management/public/js/page_help.bundle.js:62
+msgid "Count the money, then press 'I received'."
+msgstr "عدّ المبلغ، ثم اضغط «استلمت»."
 
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:45
 msgid "Count the store"
@@ -2052,6 +2268,10 @@ msgstr "إنشاء تذكرة"
 msgid "Create a Sales Person (or set Delivery Settings > Default Service Person) first: a Maintenance Visit needs a service person."
 msgstr "أنشئ مندوب مبيعات (أو حدد إعدادات التوصيل > مندوب الخدمة الافتراضي) أولًا: زيارة الصيانة تحتاج مندوب خدمة."
 
+#: delivery_management/public/js/page_help.bundle.js:75
+msgid "Create a ticket: customer, item / serial, the problem and the address."
+msgstr "أنشئ تذكرة: العميل، الصنف / الرقم التسلسلي، المشكلة والعنوان."
+
 #. Label of the created (Datetime) field in DocType 'Sales Commission Payment
 #. Invoice'
 #: delivery_management/delivery_management/doctype/sales_commission_payment_invoice/sales_commission_payment_invoice.json
@@ -2062,7 +2282,7 @@ msgstr "أنشئ مندوب مبيعات (أو حدد إعدادات التوص�
 msgid "Created"
 msgstr "تم الإنشاء"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:178
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:184
 #: delivery_management/public/js/pos_returns.bundle.js:234
 #: delivery_management/public/js/return_tickets.bundle.js:559
 msgid "Credit"
@@ -2091,6 +2311,7 @@ msgstr "تم إنشاء إشعار الدائن {0}"
 
 #. Option for the 'Event' (Select) field in DocType 'Order Log'
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:32
 msgid "Credit note"
 msgstr "إشعار دائن"
 
@@ -2159,10 +2380,10 @@ msgstr "مخصص"
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:245
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:304
 #: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:41
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:137
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:168
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:211
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:291
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:143
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:174
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:217
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:297
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:632
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:689
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:84
@@ -2249,9 +2470,16 @@ msgstr "بند مرتجع عميل"
 msgid "Customer Returns"
 msgstr "مرتجعات العملاء"
 
-#. Label of a Card Break in the Delivery Management Workspace
+#. Name of a role
 #. Label of a Workspace Sidebar Item
-#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+#: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
+#: delivery_management/delivery_management/doctype/car_route/car_route.json
+#: delivery_management/delivery_management/doctype/car_stop/car_stop.json
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:22
+#: delivery_management/public/js/page_help.bundle.js:74
 #: delivery_management/public/js/support_pages.bundle.js:61
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Customer Service"
@@ -2280,11 +2508,23 @@ msgstr "العميل استلم المال"
 msgid "Customer changed mind"
 msgstr "العميل غيّر رأيه"
 
+#: delivery_management/public/js/page_help.bundle.js:73
+msgid "Customer complaints and repairs, from the first call until the device is back."
+msgstr "شكاوى العملاء والإصلاحات، من أول اتصال حتى عودة الجهاز."
+
+#: delivery_management/public/js/page_help.bundle.js:47
+msgid "Customer devices for repair are received and sent out here too."
+msgstr "أجهزة العملاء للإصلاح تُستلم وتُرسل من هنا أيضًا."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:47
+msgid "Customer did not take it"
+msgstr "لم يأخذه العميل"
+
 #: delivery_management/public/js/pos_returns.bundle.js:198
 msgid "Customer gets"
 msgstr "العميل يحصل على"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:136
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:142
 msgid "Customer items (support tickets)"
 msgstr "أصناف العملاء (تذاكر الدعم)"
 
@@ -2324,6 +2564,7 @@ msgstr "العميل غير متاح: التوصيل لاحقًا"
 
 #. Option for the 'Event' (Select) field in DocType 'Order Log'
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:31
 #: delivery_management/public/js/return_tickets.bundle.js:304
 #: delivery_management/public/js/return_tickets.bundle.js:349
 #: delivery_management/public/js/support_pages.bundle.js:268
@@ -2334,9 +2575,13 @@ msgstr "العميل ليس في المنزل"
 msgid "Customer not home ({0})"
 msgstr "العميل ليس في المنزل ({0})"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:146
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:152
 msgid "Customer not home: back to the Customer Items Store"
 msgstr "العميل ليس في المنزل: العودة إلى مخزن أصناف العملاء"
+
+#: delivery_management/public/js/page_help.bundle.js:14
+msgid "Customer not home? Press 'Customer not available: deliver later'. The goods go back to the store."
+msgstr "العميل غير موجود؟ اضغط «العميل غير متاح: التوصيل لاحقًا». تعود البضاعة إلى المخزن."
 
 #: delivery_management/public/js/spare_parts.bundle.js:81
 msgid "Customer pays"
@@ -2400,7 +2645,7 @@ msgstr "العملاء"
 msgid "DN number, customer, phone"
 msgstr "رقم مذكرة التسليم، العميل، الهاتف"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:93
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:99
 msgid "DN number, customer, phone, driver"
 msgstr "رقم مذكرة التسليم، العميل، الهاتف، السائق"
 
@@ -2455,6 +2700,12 @@ msgstr "التواريخ"
 msgid "Day"
 msgstr "اليوم"
 
+#. Description of the 'Manually Disabled' (Check) field in DocType 'AC Day
+#. Capacity'
+#: delivery_management/delivery_management/doctype/ac_day_capacity/ac_day_capacity.json
+msgid "Day closed: nothing can be booked."
+msgstr "اليوم مغلق: لا يمكن حجز شيء."
+
 #. Label of the cleared_amount (Currency) field in DocType 'Customer Return'
 #: delivery_management/delivery_management/doctype/customer_return/customer_return.json
 msgid "Debt Cleared"
@@ -2494,6 +2745,10 @@ msgstr "الحد الأقصى الافتراضي لتركيبات المكيفا
 msgid "Defective"
 msgstr "معيب"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:11
+msgid "Deliver"
+msgstr "التوصيل"
+
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:502
 msgid "Deliver {0} on another day?"
 msgstr "توصيل {0} في يوم آخر؟"
@@ -2504,6 +2759,7 @@ msgstr "توصيل {0} في يوم آخر؟"
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:146
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:489
+#: delivery_management/delivery_management/page/start_here/start_here.js:46
 #: delivery_management/public/js/drivers_common.bundle.js:48
 #: delivery_management/public/js/pos_returns.bundle.js:118
 msgid "Delivered"
@@ -2521,7 +2777,6 @@ msgstr "تاريخ التسليم"
 #. Option for the 'Stop Type' (Select) field in DocType 'Car Stop'
 #. Option for the 'Slot Type' (Select) field in DocType 'Delivery Slot
 #. Reservation'
-#. Label of a Card Break in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
 #: delivery_management/delivery_management/doctype/delivery_slot_reservation/delivery_slot_reservation.json
@@ -2530,7 +2785,6 @@ msgstr "تاريخ التسليم"
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:175
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:248
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:305
-#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/public/js/car_routes.bundle.js:86
 #: delivery_management/public/js/pos_returns.bundle.js:86
 #: delivery_management/routes/orders.py:155
@@ -2640,12 +2894,19 @@ msgstr "إدارة التوصيل"
 #: delivery_management/delivery_management/doctype/delivery_slot_reservation/delivery_slot_reservation.json
 #: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
 #: delivery_management/delivery_management/doctype/delivery_transit/delivery_transit.json
-#: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
 #: delivery_management/delivery_management/doctype/driver_schedule/driver_schedule.json
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:24
+#: delivery_management/public/js/page_help.bundle.js:20
+#: delivery_management/public/js/page_help.bundle.js:29
+#: delivery_management/public/js/page_help.bundle.js:37
 msgid "Delivery Manager"
 msgstr "مدير التوصيل"
+
+#: delivery_management/public/js/page_help.bundle.js:67
+msgid "Delivery Manager, Customer Service"
+msgstr "مدير التوصيل، خدمة العملاء"
 
 #. Label of the delivery_note (Link) field in DocType 'AC Tech Payment Item'
 #. Label of the delivery_note_section (Section Break) field in DocType
@@ -2655,7 +2916,6 @@ msgstr "مدير التوصيل"
 #. Label of the delivery_note (Link) field in DocType 'Driver Schedule'
 #. Label of the delivery_note (Link) field in DocType 'Order Log'
 #. Label of a Link in the Delivery Management Workspace
-#. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/doctype/ac_tech_payment_item/ac_tech_payment_item.json
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
@@ -2670,7 +2930,7 @@ msgstr "مدير التوصيل"
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:174
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:243
 #: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:41
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:207
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:213
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:84
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:86
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:104
@@ -2710,6 +2970,9 @@ msgstr "طلبات التوصيل"
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:10
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:51
+#: delivery_management/delivery_management/page/start_here/start_here.js:11
+#: delivery_management/delivery_management/page/start_here/start_here.js:19
+#: delivery_management/delivery_management/page/start_here/start_here.js:20
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Delivery Schedule"
@@ -2722,7 +2985,6 @@ msgstr "مجموعة أصناف خدمات التوصيل"
 
 #. Name of a DocType
 #. Label of a Link in the Delivery Management Workspace
-#. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:17
@@ -2859,6 +3121,14 @@ msgstr "المستودع"
 msgid "Describe the problem in detail..."
 msgstr "صف المشكلة بالتفصيل..."
 
+#: delivery_management/public/js/page_help.bundle.js:77
+msgid "Device must go to the workshop? Book a pickup; it moves to Maintenance Issues."
+msgstr "الجهاز يحتاج الورشة؟ احجز استلامًا؛ ينتقل إلى أعطال الصيانة."
+
+#: delivery_management/public/js/page_help.bundle.js:81
+msgid "Devices in the workshop waiting for repair."
+msgstr "أجهزة في الورشة تنتظر الإصلاح."
+
 #. Label of the documents_section (Section Break) field in DocType 'Customer
 #. Return'
 #. Label of the section_docs (Section Break) field in DocType 'Return Request'
@@ -2913,18 +3183,27 @@ msgstr "مسودات مذكرات التسليم (لم تُسلَّم)"
 msgid "Drive Minutes"
 msgstr "دقائق القيادة"
 
+#. Name of a role
 #. Label of the driver_section (Section Break) field in DocType 'Delivery
 #. Transit'
+#: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
+#: delivery_management/delivery_management/doctype/car_route/car_route.json
+#: delivery_management/delivery_management/doctype/car_stop/car_stop.json
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
 #: delivery_management/delivery_management/doctype/delivery_transit/delivery_transit.json
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:433
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:95
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:176
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:253
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:138
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:144
+#: delivery_management/delivery_management/page/start_here/start_here.js:19
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:151
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:163
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:216
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:242
+#: delivery_management/drivers/assignment.py:241
 #: delivery_management/printing.py:34
 #: delivery_management/public/js/delivery_note.js:201
 #: delivery_management/public/js/delivery_note.js:202
@@ -2945,9 +3224,9 @@ msgstr "السائق"
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
 #: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:41
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:94
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:169
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:213
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:100
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:175
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:219
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:85
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:86
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:109
@@ -2960,7 +3239,10 @@ msgstr "السائق / فني المكيفات"
 #. Label of a Link in the Delivery Management Workspace
 #. Label of a shortcut in the Delivery Management Workspace
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:6
+#: delivery_management/delivery_management/page/start_here/start_here.js:9
+#: delivery_management/delivery_management/page/start_here/start_here.js:24
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+#: delivery_management/public/js/page_help.bundle.js:26
 msgid "Driver Assignment"
 msgstr "تعيين السائقين"
 
@@ -3025,6 +3307,10 @@ msgstr "تم تغيير السائق"
 msgid "Driver for {0}"
 msgstr "السائق لـ {0}"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:33
+msgid "Driver picks up"
+msgstr "السائق يستلم"
+
 #. Option for the 'Event' (Select) field in DocType 'Order Log'
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
 msgid "Driver removed"
@@ -3054,6 +3340,18 @@ msgstr "السائق {0}: سلّمه (توقيع + صورة)، أو العميل
 msgid "Driver {0}: visit the customer, write the report, then Resolve or Fetch Item."
 msgstr "السائق {0}: زُر العميل، اكتب التقرير، ثم حل أو جلب الصنف."
 
+#: delivery_management/public/js/page_help.bundle.js:10
+msgid "Driver, AC Tech, Delivery Manager"
+msgstr "السائق، فني التكييف، مدير التوصيل"
+
+#: delivery_management/public/js/page_help.bundle.js:110
+msgid "Driver, AC Tech, System Manager"
+msgstr "السائق، فني التكييف، مدير النظام"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:31
+msgid "Driver: Deliver later"
+msgstr "السائق: التوصيل لاحقًا"
+
 #. Label of the drivers_tab (Tab Break) field in DocType 'Delivery Settings'
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 msgid "Drivers"
@@ -3065,13 +3363,18 @@ msgstr "السائقون"
 msgid "Drivers and Delivery Charge"
 msgstr "السائقون ورسوم التوصيل"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:268
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:274
 msgid "Drivers holding cash"
 msgstr "سائقون يحملون نقدًا"
 
 #: delivery_management/public/js/drivers_common.bundle.js:37
 msgid "Due"
 msgstr "المستحق"
+
+#. Description of the 'Reason' (Data) field in DocType 'Car Blocked Time'
+#: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
+msgid "E.g. lunch break, day off, repair."
+msgstr "مثل: استراحة غداء، إجازة، صيانة."
 
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:294
 msgid "Each AC Tech can install {0} AC units a day (per-day limits on this page). This order: {1} units."
@@ -3081,9 +3384,19 @@ msgstr "كل فني مكيفات يمكنه تركيب {0} وحدة مكيف ف�
 msgid "Each month uses the evaluation overlapping it (the latest), or else the closest one."
 msgstr "كل شهر يستخدم التقييم المتداخل معه (الأحدث)، وإلا أقرب تقييم."
 
+#: delivery_management/public/js/page_help.bundle.js:102
+msgid "Each salesman's sales, targets and commission."
+msgstr "مبيعات كل بائع وأهدافه وعمولته."
+
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:487
 msgid "Earned {0} − returns {1}"
 msgstr "المكتسب {0} − المرتجعات {1}"
+
+#. Description of the 'Commission To Pay' (Currency) field in DocType 'Sales
+#. Commission Payment'
+#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
+msgid "Earned − returns. This is what you pay."
+msgstr "المستحق − المرتجعات. هذا ما تدفعه."
 
 #: delivery_management/public/js/support_pages.bundle.js:165
 msgid "Edit Report"
@@ -3144,6 +3457,10 @@ msgstr "أصناف البيع المفعّلة"
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:62
 msgid "End date"
 msgstr "تاريخ النهاية"
+
+#: delivery_management/public/js/page_help.bundle.js:16
+msgid "End of the day: give the cash you collected to the accountant."
+msgstr "نهاية اليوم: سلّم النقد الذي حصّلته للمحاسب."
 
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:203
 msgid "Enter a capacity of 0 or more."
@@ -3220,9 +3537,19 @@ msgstr "جزء التقييم (25%)"
 msgid "Event"
 msgstr "الحدث"
 
+#. Description of the 'TV Item Groups' (Table MultiSelect) field in DocType
+#. 'Delivery Settings'
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+msgid "Every item in these groups counts as TV."
+msgstr "كل صنف في هذه المجموعات يُحسب تلفزيونًا."
+
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:61
 msgid "Every request, newest first."
 msgstr "كل الطلبات، الأحدث أولًا."
+
+#: delivery_management/public/js/page_help.bundle.js:130
+msgid "Every step of an order, written by the system. Shown on Order Control."
+msgstr "كل خطوة في الطلب، يكتبها النظام. تظهر في متابعة الطلبات."
 
 #. Description of the 'Staff' (Table) field in DocType 'Delivery Car'
 #: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
@@ -3236,6 +3563,10 @@ msgstr "الجميع"
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:174
 msgid "Everything has a time."
 msgstr "لكل شيء وقت."
+
+#: delivery_management/public/js/page_help.bundle.js:58
+msgid "Everything outside the store right now: goods with drivers, and cash not handed in yet."
+msgstr "كل ما هو خارج المخزن الآن: بضاعة مع السائقين، ونقد لم يُسلّم بعد."
 
 #. Option for the 'Reason' (Select) field in DocType 'Customer Return'
 #. Option for the 'Reason' (Select) field in DocType 'Return Request'
@@ -3304,6 +3635,11 @@ msgstr "جلب الصنف"
 msgid "Fill the address: area, block, road and building."
 msgstr "املأ العنوان: المنطقة والمجمع والطريق والمبنى."
 
+#. Description of the 'Main Driver Name' (Data) field in DocType 'Delivery Car'
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+msgid "Filled from the main driver."
+msgstr "يُملأ من السائق الرئيسي."
+
 #: delivery_management/public/js/support_pages.bundle.js:607
 msgid "Filled from the order"
 msgstr "معبأ من الطلب"
@@ -3326,6 +3662,10 @@ msgstr "معبأ بتاريخ آخر دفعة. التركيبات قبله لا 
 msgid "Filled with the month after the last payment. Unpaid sales of earlier months (paid late by the customer) are still brought, marked Late."
 msgstr "معبأ بالشهر التالي لآخر دفعة. المبيعات غير المدفوعة من الأشهر السابقة (التي دفعها العميل متأخرًا) تُجلب أيضًا، مع علامة متأخر."
 
+#: delivery_management/public/js/page_help.bundle.js:38
+msgid "Filter by day and area."
+msgstr "صفِّ حسب اليوم والمنطقة."
+
 #: delivery_management/delivery_management/page/order_control/order_control.js:129
 msgid "Find a ticket"
 msgstr "ابحث عن تذكرة"
@@ -3333,6 +3673,10 @@ msgstr "ابحث عن تذكرة"
 #: delivery_management/delivery_management/page/order_control/order_control.js:129
 msgid "Find an order"
 msgstr "ابحث عن طلب"
+
+#: delivery_management/public/js/page_help.bundle.js:66
+msgid "Find any order or ticket and see its full story: every step, who did it and when."
+msgstr "ابحث عن أي طلب أو تذكرة وشاهد قصته كاملة: كل خطوة، ومن قام بها ومتى."
 
 #: delivery_management/public/js/pos_returns.bundle.js:238
 msgid "Find the customer"
@@ -3366,11 +3710,20 @@ msgstr "الشقة، الطابق، معلم قريب..."
 msgid "Flat, floor, landmark…"
 msgstr "الشقة، الطابق، معلم قريب…"
 
+#: delivery_management/public/js/page_help.bundle.js:78
+msgid "Follow the stage of every ticket and close it when solved."
+msgstr "تابع مرحلة كل تذكرة وأغلقها عند الحل."
+
 #. Label of the supervisor_instructions (Int) field in DocType 'Sales
 #. Evaluation'
 #: delivery_management/delivery_management/doctype/sales_evaluation/sales_evaluation.json
 msgid "Following the Supervisor's Instructions"
 msgstr "اتباع تعليمات المشرف"
+
+#. Description of the 'Uninstall Day' (Date) field in DocType 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "For AC: the day the AC Tech uninstalls the unit."
+msgstr "للتكييف: اليوم الذي يفك فيه فني التكييف الوحدة."
 
 #. Description of the 'Far Stop (Drive Minutes)' (Int) field in DocType
 #. 'Delivery Settings'
@@ -3464,6 +3817,10 @@ msgstr "العنوان الكامل"
 msgid "Full Name"
 msgstr "الاسم الكامل"
 
+#: delivery_management/public/js/page_help.bundle.js:169
+msgid "Full guide"
+msgstr "الدليل الكامل"
+
 #. Option for the 'Completion Status' (Select) field in DocType 'Support
 #. Technician Visit'
 #: delivery_management/customer_support/doctype/support_technician_visit/support_technician_visit.json
@@ -3501,10 +3858,23 @@ msgstr "تحديد وقت"
 msgid "Give back cash"
 msgstr "إعادة نقد"
 
+#: delivery_management/public/js/page_help.bundle.js:36
+msgid "Give each order to a driver (TV and other goods) or an AC Tech (AC installations)."
+msgstr "أعطِ كل طلب لسائق (تلفزيونات وبضائع أخرى) أو لفني تكييف (تركيب مكيفات)."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:19
+#: delivery_management/delivery_management/page/start_here/start_here.js:20
+msgid "Give the cash to the accountant"
+msgstr "سلّم النقد للمحاسب"
+
 #: delivery_management/public/js/pos_returns.bundle.js:217
 #: delivery_management/public/js/pos_returns.bundle.js:284
 msgid "Give the customer {0} from the drawer"
 msgstr "أعطِ العميل {0} من الدرج"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:9
+msgid "Give the job to a driver or AC Tech"
+msgstr "أعطِ المهمة لسائق أو فني تكييف"
 
 #: delivery_management/transit/service.py:166
 msgid "Give {0} a delivery time (a car) on the Car Routes page before its goods leave."
@@ -3530,7 +3900,7 @@ msgstr "رجوع"
 
 #. Option for the 'Kind' (Select) field in DocType 'Return Request'
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:68
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:70
 msgid "Goods"
 msgstr "البضاعة"
 
@@ -3543,15 +3913,31 @@ msgstr "دقائق استلام البضاعة المرتجعة"
 msgid "Goods are out"
 msgstr "البضاعة خارجة"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:31
+msgid "Goods come back"
+msgstr "البضاعة تعود"
+
+#: delivery_management/public/js/page_help.bundle.js:43
+msgid "Goods going out of the main store with a driver, and goods coming back."
+msgstr "بضاعة تخرج من المخزن الرئيسي مع سائق، وبضاعة راجعة."
+
 #. Label of a Link in the Delivery Management Workspace
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:9
+#: delivery_management/delivery_management/page/start_here/start_here.js:12
+#: delivery_management/delivery_management/page/start_here/start_here.js:21
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:47
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+#: delivery_management/public/js/page_help.bundle.js:48
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Goods in Transit"
 msgstr "البضاعة قيد النقل"
+
+#. Label of a Link in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "Goods in Transit (cash)"
+msgstr "بضاعة في الطريق (النقد)"
 
 #: delivery_management/orders/guards.py:143
 msgid "Goods left the store"
@@ -3561,7 +3947,7 @@ msgstr "البضاعة خرجت من المخزن"
 msgid "Goods never delivered are cancelled at the POS, not picked up."
 msgstr "البضاعة التي لم تُسلَّم أبدًا تُلغى في نقطة البيع، ولا تُستلم."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:291
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:297
 msgid "Goods now"
 msgstr "البضاعة الآن"
 
@@ -3570,12 +3956,16 @@ msgstr "البضاعة الآن"
 msgid "Goods of a Delivery Note out of the main store, in the transit store: with the driver or AC Tech, or coming back. Made and removed by the Stock Keeper page."
 msgstr "بضاعة مذكرة تسليم خارج المخزن الرئيسي، في مخزن النقل: مع السائق أو فني المكيفات، أو في طريق العودة. تُنشأ وتُزال من صفحة أمين المخزن."
 
+#: delivery_management/public/js/page_help.bundle.js:128
+msgid "Goods of one delivery note outside the store (on the way or coming back)."
+msgstr "بضاعة إذن تسليم واحد خارج المخزن (في الطريق أو راجعة)."
+
 #: delivery_management/transit/service.py:428
 msgid "Goods out"
 msgstr "البضاعة الخارجة"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:82
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:104
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:88
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:110
 msgid "Goods out of the Main Store. An order leaves this list when all its goods are delivered or back in the store."
 msgstr "البضاعة الخارجة من المخزن الرئيسي. يخرج الطلب من هذه القائمة عند تسليم كل بضاعته أو رجوعها للمخزن."
 
@@ -3587,17 +3977,37 @@ msgstr "البضاعة الخارجة مع السائقين وهي في طريق
 msgid "Goods return"
 msgstr "إرجاع بضاعة"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:34
+msgid "Goods still in store?"
+msgstr "البضاعة ما زالت في المخزن؟"
+
+#: delivery_management/public/js/page_help.bundle.js:59
+msgid "Goods tab: Stock Keeper, Delivery Manager. Cash tab: Accountant, System Manager only"
+msgstr "تبويب البضاعة: أمين المخزن، مدير التوصيل. تبويب النقد: المحاسب ومدير النظام فقط"
+
+#: delivery_management/public/js/page_help.bundle.js:60
+msgid "Goods tab: on the way, coming back, customer items. Receive what came back."
+msgstr "تبويب البضاعة: في الطريق، راجعة، أغراض العملاء. استلم ما رجع."
+
 #. Description of the 'Returned (in hand)' (Float) field in DocType 'Customer
 #. Return Item'
 #: delivery_management/delivery_management/doctype/customer_return_item/customer_return_item.json
 msgid "Goods the customer brought back."
 msgstr "البضاعة التي أعادها العميل."
 
+#: delivery_management/public/js/page_help.bundle.js:30
+msgid "Green = free, orange = partly booked, red = full or closed."
+msgstr "أخضر = متاح، برتقالي = محجوز جزئيًا، أحمر = ممتلئ أو مغلق."
+
 #. Description of the 'Excluded Item Groups' (Table MultiSelect) field in
 #. DocType 'Delivery Settings'
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 msgid "Groups (and their children) under an AC group that must NOT consume AC installation capacity, e.g. accessories."
 msgstr "مجموعات (وفروعها) تحت مجموعة مكيفات لا يجب أن تستهلك سعة تركيب المكيفات، مثل الملحقات."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:12
+msgid "Hand back"
+msgstr "الإرجاع"
 
 #: delivery_management/delivery_management/page/branch_send_out/branch_send_out.js:97
 msgid "Hand the goods of {0} to car {1}?"
@@ -3643,7 +4053,7 @@ msgstr "سُلّم للسائق"
 msgid "Handling Work Pressure"
 msgstr "التعامل مع ضغط العمل"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:286
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:292
 msgid "Has"
 msgstr "لديه"
 
@@ -3671,6 +4081,10 @@ msgstr "محجوزة في {0}: خذها وأكّد."
 msgid "Hide all"
 msgstr "إخفاء الكل"
 
+#: delivery_management/public/js/page_help.bundle.js:172
+msgid "Hide ▴"
+msgstr "إخفاء ▴"
+
 #: delivery_management/public/js/support_pages.bundle.js:594
 msgid "High"
 msgstr "عالي"
@@ -3679,6 +4093,10 @@ msgstr "عالي"
 #: delivery_management/public/js/return_tickets.bundle.js:340
 msgid "History"
 msgstr "السجل"
+
+#: delivery_management/public/js/page_help.bundle.js:92
+msgid "History: every request, newest first."
+msgstr "السجل: كل الطلبات، الأحدث أولًا."
 
 #. Description of the 'Main Driver' (Link) field in DocType 'Delivery Car'
 #: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
@@ -3689,6 +4107,20 @@ msgstr "يحمل أموال وبضاعة طلبات السيارة ويظهر ف
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Home"
 msgstr "الرئيسية"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:127
+msgid "How do I…?"
+msgstr "كيف أقوم بـ…؟"
+
+#. Description of the 'Account Valid (Days)' (Int) field in DocType 'Delivery
+#. Settings'
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+msgid "How long a new TV account stays valid."
+msgstr "مدة صلاحية حساب التلفزيون الجديد."
+
+#: delivery_management/public/js/page_help.bundle.js:28
+msgid "How many AC units can be installed each day, and how many are already booked."
+msgstr "كم وحدة تكييف يمكن تركيبها كل يوم، وكم منها محجوز."
 
 #. Description of the 'AC Tech Max AC Units per Day' (Int) field in DocType
 #. 'Delivery Settings'
@@ -3702,11 +4134,35 @@ msgstr "كم وحدة مكيف يستطيع فني مكيفات واحد ترك�
 msgid "How many days ahead the POS offers delivery dates."
 msgstr "كم يومًا مقدمًا تعرض نقطة البيع تواريخ التوصيل."
 
+#. Description of the 'Times Suggested' (Int) field in DocType 'Delivery
+#. Settings'
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+msgid "How many free times are offered when booking a car."
+msgstr "عدد الأوقات المتاحة المقترحة عند حجز سيارة."
+
+#. Description of the 'Not Home' (Int) field in DocType 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "How many times the customer was not home."
+msgstr "عدد المرات التي لم يكن فيها العميل في المنزل."
+
+#: delivery_management/public/js/page_help.bundle.js:109
+msgid "How many units each technician delivered or installed, and what is not paid yet."
+msgstr "كم وحدة وصّلها أو ركّبها كل فني، وما لم يُدفع بعد."
+
+#. Description of the 'Refund Mode' (Link) field in DocType 'Customer Return'
+#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
+msgid "How the cash refund was paid."
+msgstr "طريقة دفع المبلغ المسترد نقدًا."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:120
+msgid "How the work flows"
+msgstr "كيف يسير العمل"
+
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:490
 msgid "How {0}'s commission is calculated. Each month is worked out on its own with that month's rule, then the months are added."
 msgstr "كيف تُحسب عمولة {0}. كل شهر يُحسب وحده بقاعدة ذلك الشهر، ثم تُجمع الأشهر."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:325
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:331
 msgid "I received {0}"
 msgstr "استلمت {0}"
 
@@ -3721,6 +4177,7 @@ msgstr "إذا رفض العميل بعض الأصناف، ارجع واستخد
 
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:165
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:176
+#: delivery_management/delivery_management/page/start_here/start_here.js:44
 #: delivery_management/public/js/return_tickets.bundle.js:40
 msgid "In store"
 msgstr "في المخزن"
@@ -3767,6 +4224,7 @@ msgstr "تاريخ التركيب"
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:92
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:52
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:6
+#: delivery_management/delivery_management/page/start_here/start_here.js:38
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Installation Statistics"
@@ -3797,6 +4255,12 @@ msgstr "يوم تركيب التوصيل الجديد"
 msgid "Installations"
 msgstr "التركيبات"
 
+#. Description of the 'Installations' (Table) field in DocType 'AC Tech
+#. Payment'
+#: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
+msgid "Installations not paid yet in the chosen dates. Each one is paid once."
+msgstr "التركيبات غير المدفوعة في التواريخ المختارة. كل تركيب يُدفع مرة واحدة."
+
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:146
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:489
 #: delivery_management/public/js/drivers_common.bundle.js:48
@@ -3816,6 +4280,11 @@ msgstr "\"مُركّب من\" محدد بتاريخ آخر دفعة ({0}). ال�
 #: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
 msgid "Installed Up To"
 msgstr "مُركّب حتى"
+
+#. Description of the 'Request ID' (Data) field in DocType 'Customer Return'
+#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
+msgid "Internal: stops the same return being made twice."
+msgstr "داخلي: يمنع تكرار نفس الإرجاع مرتين."
 
 #: delivery_management/slots/timeutils.py:26
 #: delivery_management/slots/timeutils.py:43
@@ -3929,7 +4398,7 @@ msgstr "يتداخل مع وقت حجب آخر لهذه السيارة ({0} - {1
 #: delivery_management/delivery_management/doctype/delivery_tv_item/delivery_tv_item.json
 #: delivery_management/delivery_management/doctype/return_request_item/return_request_item.json
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:367
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:138
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:144
 #: delivery_management/delivery_management/page/order_control/order_control.js:261
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:41
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:185
@@ -4018,8 +4487,8 @@ msgstr "الصنف {0} غير موجود."
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:440
 #: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:42
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:169
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:218
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:175
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:224
 #: delivery_management/public/js/return_tickets.bundle.js:327
 #: delivery_management/public/js/return_tickets.bundle.js:591
 msgid "Items"
@@ -4028,6 +4497,12 @@ msgstr "الأصناف"
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:116
 msgid "Items in the AC item groups"
 msgstr "الأصناف في مجموعات أصناف المكيفات"
+
+#. Description of the 'Excluded Items (from TV Item Groups)' (Table
+#. MultiSelect) field in DocType 'Delivery Settings'
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+msgid "Items in the TV groups that do not count as TV."
+msgstr "أصناف في مجموعات التلفزيون لا تُحسب تلفزيونًا."
 
 #. Description of the 'Service Item Groups' (Table MultiSelect) field in
 #. DocType 'Delivery Settings'
@@ -4044,6 +4519,12 @@ msgstr "أصناف لم تُسلَّم"
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:521
 msgid "Items not installed"
 msgstr "أصناف لم تُركَّب"
+
+#. Description of the 'TV Items' (Table MultiSelect) field in DocType 'Delivery
+#. Settings'
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+msgid "Items that always count as TV (car space)."
+msgstr "أصناف تُحسب دائمًا تلفزيونًا (مساحة السيارة)."
 
 #. Label of the journal_entry (Link) field in DocType 'AC Tech Payment'
 #. Label of the journal_entry (Link) field in DocType 'Sales Commission
@@ -4128,6 +4609,12 @@ msgstr "اترك صنفًا واحدًا على الأقل في {0}. لتوصي�
 msgid "Leave empty for a stop that is not an order. An order's space in the car comes from its items."
 msgstr "اتركه فارغًا لمحطة ليست طلبًا. مساحة الطلب في السيارة تأتي من أصنافه."
 
+#. Description of the 'Exclude services' (Check) field in DocType 'Sales
+#. Commission Payment'
+#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
+msgid "Leave out service items (installation, delivery)."
+msgstr "استبعد أصناف الخدمات (التركيب، التوصيل)."
+
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:292
 msgid "Leaves with {0}/{1}"
 msgstr "يغادر بـ {0}/{1}"
@@ -4148,7 +4635,7 @@ msgid "Left the Store"
 msgstr "غادر المخزن"
 
 #: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:42
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:216
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:222
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:87
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:118
 #: delivery_management/public/js/pos_returns.bundle.js:128
@@ -4175,6 +4662,7 @@ msgstr "مرتبط بالفاتورة {0}"
 
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:8
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:264
+#: delivery_management/delivery_management/page/start_here/start_here.js:10
 #: delivery_management/public/js/car_routes.bundle.js:86
 msgid "Load"
 msgstr "تحميل"
@@ -4209,7 +4697,7 @@ msgstr "جارٍ تحميل الخريطة…"
 msgid "Loading ticket…"
 msgstr "جارٍ تحميل التذكرة…"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:227
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:233
 #: delivery_management/delivery_management/page/order_control/order_control.js:174
 #: delivery_management/delivery_management/page/order_control/order_control.js:213
 #: delivery_management/public/js/return_tickets.bundle.js:287
@@ -4267,6 +4755,40 @@ msgstr "أنشأه"
 msgid "Made by a return"
 msgstr "ناتج عن إرجاع"
 
+#. Description of the 'Refund Payment' (Link) field in DocType 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Made by the system for the refund."
+msgstr "ينشئه النظام للمبلغ المسترد."
+
+#: delivery_management/public/js/page_help.bundle.js:124
+#: delivery_management/public/js/page_help.bundle.js:125
+msgid "Made by the system from bookings. Do not edit here; use the Car Routes page."
+msgstr "ينشئه النظام من الحجوزات. لا تعدّل هنا؛ استخدم صفحة مسارات السيارات."
+
+#. Description of the 'Credit Note' (Link) field in DocType 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Made by the system when the goods are collected."
+msgstr "ينشئه النظام عند استلام البضاعة."
+
+#. Description of the 'Journal Entry' (Link) field in DocType 'AC Tech Payment'
+#. Description of the 'Journal Entry' (Link) field in DocType 'Sales Commission
+#. Payment'
+#: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
+#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
+msgid "Made by the system when you submit."
+msgstr "ينشئه النظام عند الاعتماد."
+
+#. Description of the 'Credit Note' (Link) field in DocType 'Customer Return'
+#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
+msgid "Made by the system."
+msgstr "ينشئه النظام."
+
+#. Description of the 'Received Into Store' (Small Text) field in DocType
+#. 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Made when the stock keeper receives the goods."
+msgstr "يُنشأ عندما يستلم أمين المخزن البضاعة."
+
 #. Label of the main_driver (Link) field in DocType 'Delivery Car'
 #: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
 msgid "Main Driver"
@@ -4315,7 +4837,9 @@ msgstr "الصيانة"
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:47
+#: delivery_management/delivery_management/page/start_here/start_here.js:23
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+#: delivery_management/public/js/page_help.bundle.js:79
 #: delivery_management/public/js/support_pages.bundle.js:416
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Maintenance Issues"
@@ -4328,8 +4852,14 @@ msgstr "تذاكر الصيانة"
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
 #: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
 #: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
-msgid "Maintenance Technician"
+#: delivery_management/delivery_management/page/start_here/start_here.js:23
+#: delivery_management/public/js/page_help.bundle.js:82
+msgid "Maintenance Tech"
 msgstr "فني الصيانة"
+
+#: delivery_management/public/js/page_help.bundle.js:89
+msgid "Maintenance Tech, System Manager (approves)"
+msgstr "فني الصيانة، مدير النظام (يوافق)"
 
 #. Label of the maintenance_visit (Link) field in DocType 'Support Technician
 #. Visit'
@@ -4447,6 +4977,12 @@ msgstr "الدقائق المتاحة"
 msgid "Minutes a car needs to load at a store or the workshop (and to unload at the workshop)."
 msgstr "الدقائق التي تحتاجها السيارة للتحميل من مخزن أو الورشة (وللتنزيل في الورشة)."
 
+#. Description of the 'Goods Return Pickup Minutes' (Int) field in DocType
+#. 'Delivery Settings'
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+msgid "Minutes a car stays at the customer to collect a return."
+msgstr "الدقائق التي تبقاها السيارة عند العميل لاستلام مرتجع."
+
 #. Label of the minutes (Int) field in DocType 'Car Stop'
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
 msgid "Minutes at the Stop"
@@ -4504,7 +5040,7 @@ msgstr "طريقة الدفع"
 msgid "Money"
 msgstr "المال"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:169
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:175
 #: delivery_management/public/js/return_tickets.bundle.js:553
 msgid "Money back"
 msgstr "استرداد المال"
@@ -4512,6 +5048,12 @@ msgstr "استرداد المال"
 #: delivery_management/public/js/return_tickets.bundle.js:420
 msgid "Money back to the customer"
 msgstr "إعادة المال للعميل"
+
+#. Description of the 'Refund Amount' (Currency) field in DocType 'Return
+#. Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Money given back. Can be changed until the goods are collected."
+msgstr "المبلغ المُعاد. يمكن تغييره حتى استلام البضاعة."
 
 #. Label of the month (Date) field in DocType 'Sales Commission Payment
 #. Invoice'
@@ -4599,9 +5141,21 @@ msgstr "فروعي"
 msgid "My cars"
 msgstr "سياراتي"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:122
+msgid "My day: pick your job"
+msgstr "يومي: اختر وظيفتك"
+
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:135
 msgid "My jobs"
 msgstr "مهامي"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:19
+msgid "My statistics"
+msgstr "إحصائياتي"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:20
+msgid "My unpaid units"
+msgstr "وحداتي غير المدفوعة"
 
 #: delivery_management/public/js/support_pages.bundle.js:413
 msgid "My visits"
@@ -4611,6 +5165,10 @@ msgstr "زياراتي"
 #: delivery_management/public/js/support_pages.bundle.js:142
 msgid "Name"
 msgstr "الاسم"
+
+#: delivery_management/public/js/page_help.bundle.js:84
+msgid "Need parts? Ask for them; they go to Spare Parts for approval."
+msgstr "تحتاج قطعًا؟ اطلبها؛ تذهب إلى قطع الغيار للموافقة."
 
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:41
 msgid "Needs a time"
@@ -4677,7 +5235,13 @@ msgstr "إرجاع جديد"
 msgid "New sale for this customer"
 msgstr "بيع جديد لهذا العميل"
 
+#. Description of the 'Status' (Select) field in DocType 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "New → Booked → Assigned → Collected → Done."
+msgstr "جديد ← محجوز ← معيّن ← مُستلم ← منتهي."
+
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:660
+#: delivery_management/public/js/page_help.bundle.js:168
 #: delivery_management/public/js/return_tickets.bundle.js:311
 #: delivery_management/public/js/support_pages.bundle.js:137
 #: delivery_management/public/js/support_pages.bundle.js:451
@@ -4766,7 +5330,7 @@ msgstr "لا توجد سيارة بعد"
 msgid "No car yet: customer service moves the trip to a car time (or the delivery office, on Car Routes)."
 msgstr "لا توجد سيارة بعد: تنقل خدمة العملاء الرحلة إلى وقت سيارة (أو مكتب التوصيل، في مسارات السيارات)."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:253
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:259
 msgid "No cash with the drivers"
 msgstr "لا يوجد نقد مع السائقين"
 
@@ -4851,12 +5415,12 @@ msgid "No order history found for this phone."
 msgstr "لا يوجد سجل طلبات لهذا الهاتف."
 
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:352
-msgid "No order or maintenance visit is booked or out in this date range."
-msgstr "لا يوجد طلب أو زيارة صيانة محجوزة أو خارجة في هذه الفترة."
+msgid "No order or maintenance visit is booked or out in this date range. Jobs appear here after a delivery day is booked and a driver is assigned."
+msgstr "لا يوجد طلب أو زيارة صيانة محجوزة أو خارجة في هذه الفترة. تظهر المهام هنا بعد حجز يوم التوصيل وتعيين سائق."
 
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:99
-msgid "No order with a driver is waiting in the store."
-msgstr "لا يوجد طلب مع سائق ينتظر في المخزن."
+msgid "No order with a driver is waiting in the store. Orders appear here once Driver Assignment gives them a driver."
+msgstr "لا يوجد طلب له سائق ينتظر في المخزن. تظهر الطلبات هنا بعد أن يُعيَّن لها سائق في تعيين السائقين."
 
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:216
 msgid "No orders"
@@ -4876,8 +5440,8 @@ msgid "No part found in the Spare Parts Store."
 msgstr "لم يتم العثور على قطعة في مخزن قطع الغيار."
 
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:172
-msgid "No part in the Spare Parts Store."
-msgstr "لا توجد قطعة في مخزن قطع الغيار."
+msgid "No part in the Spare Parts Store. Use 'Add parts to the store' to add some."
+msgstr "لا توجد قطع في مخزن قطع الغيار. استخدم «إضافة قطع للمخزن» لإضافتها."
 
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:422
 msgid "No phone"
@@ -4968,6 +5532,11 @@ msgstr "لم يُختر وقت بعد."
 msgid "No time could be suggested. Look at the message, then try again."
 msgstr "تعذّر اقتراح وقت. اقرأ الرسالة ثم حاول مرة أخرى."
 
+#. Description of the 'Is Full' (Check) field in DocType 'AC Day Capacity'
+#: delivery_management/delivery_management/doctype/ac_day_capacity/ac_day_capacity.json
+msgid "No units left on this day."
+msgstr "لا توجد وحدات متبقية في هذا اليوم."
+
 #: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.js:92
 msgid "No unpaid commission for this salesman."
 msgstr "لا توجد عمولة غير مدفوعة لهذا البائع."
@@ -4987,6 +5556,10 @@ msgstr "لا يوجد مستخدم لديه دور سائق التلفزيون. 
 #: delivery_management/public/js/support_pages.bundle.js:64
 msgid "No warranty"
 msgstr "بدون ضمان"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:34
+msgid "No: make a return"
+msgstr "لا: أنشئ مرتجعًا"
 
 #. Option for the 'Order Type' (Select) field in DocType 'Driver Schedule'
 #: delivery_management/delivery_management/doctype/driver_schedule/driver_schedule.json
@@ -5085,7 +5658,7 @@ msgstr "ليس في المنزل ({0})"
 msgid "Not known yet"
 msgstr "غير معروف بعد"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:136
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:142
 msgid "Not our stock: repairs on their way."
 msgstr "ليس مخزوننا: إصلاحات في الطريق."
 
@@ -5185,13 +5758,13 @@ msgstr "لم يتم العثور على شيء. حرّك الدبوس يدويً
 msgid "Nothing here"
 msgstr "لا يوجد شيء هنا"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:194
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:200
 msgid "Nothing in transit"
 msgstr "لا يوجد شيء قيد النقل"
 
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:99
-msgid "Nothing is coming back."
-msgstr "لا يوجد شيء في طريق العودة."
+msgid "Nothing is coming back. Goods appear here when a customer does not take them."
+msgstr "لا شيء راجع. تظهر البضاعة هنا عندما لا يأخذها العميل."
 
 #: delivery_management/public/js/return_tickets.bundle.js:491
 msgid "Nothing is taken: the return goes back to customer service."
@@ -5265,15 +5838,20 @@ msgstr "أصبح طلب غير مكيفات: تمت إزالة فني المكي
 msgid "Now an AC order: its car time was freed. Assign an AC Tech on the Driver Assignment page."
 msgstr "أصبح طلب مكيفات: تم تحرير وقت سيارته. عيّن فني مكيفات في صفحة تعيين السائقين."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:269
+#: delivery_management/public/js/page_help.bundle.js:63
+msgid "Old items are shown in red: follow them up the same day."
+msgstr "العناصر القديمة تظهر بالأحمر: تابعها في نفس اليوم."
+
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:275
 msgid "Oldest not handed over"
 msgstr "الأقدم غير المُسلّم"
 
 #. Option for the 'Status' (Select) field in DocType 'Delivery Transit'
 #: delivery_management/delivery_management/doctype/delivery_transit/delivery_transit.json
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:145
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:100
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:200
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:106
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:206
+#: delivery_management/delivery_management/page/start_here/start_here.js:45
 #: delivery_management/public/js/drivers_common.bundle.js:44
 #: delivery_management/public/js/support_pages.bundle.js:34
 msgid "On the way"
@@ -5299,6 +5877,11 @@ msgstr "في {0}، من {1} إلى {2}. كل شهر يستخدم قاعدته؛ 
 #: delivery_management/delivery_management/doctype/driver_schedule/driver_schedule.json
 msgid "One row per assigned Delivery Note (the old driver_schedule table). Kept in sync by the app; the driver availability check reads it."
 msgstr "صف لكل مذكرة تسليم معيّنة (جدول driver_schedule القديم). يحدّثه التطبيق؛ ويقرؤه فحص توفر السائق."
+
+#. Description of the 'Rooms' (Table) field in DocType 'AC Site Check'
+#: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
+msgid "One row per room: size and the AC recommended."
+msgstr "صف لكل غرفة: المساحة والمكيف المقترح."
 
 #. Description of a DocType
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
@@ -5345,6 +5928,10 @@ msgstr "مدير النظام فقط يرفض قطع الغيار."
 msgid "Only a draft order note can get a delivery time."
 msgstr "مسودة مذكرة الطلب فقط يمكن أن تحصل على وقت توصيل."
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:46
+msgid "Only a return now"
+msgstr "الآن مرتجع فقط"
+
 #: delivery_management/transit/service.py:385
 msgid "Only an order On the way can come back."
 msgstr "الطلب الذي في الطريق فقط يمكن أن يعود."
@@ -5352,6 +5939,12 @@ msgstr "الطلب الذي في الطريق فقط يمكن أن يعود."
 #: delivery_management/api/drivers.py:618
 msgid "Only an order that is On the way can be marked as delivered."
 msgstr "الطلب الذي في الطريق فقط يمكن تعيينه كمُسلّم."
+
+#. Description of the 'Cancel Reason' (Small Text) field in DocType 'Return
+#. Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Only before the goods are collected."
+msgstr "فقط قبل استلام البضاعة."
 
 #: delivery_management/customer_support/flow.py:85
 msgid "Only customer service can book a visit."
@@ -5376,6 +5969,11 @@ msgstr "فني المكيفات الخاص به أو مكتب التوصيل ف�
 msgid "Only one store is the main store."
 msgstr "مخزن واحد فقط هو المخزن الرئيسي."
 
+#: delivery_management/api/stock_keeper.py:27
+#: delivery_management/transit/cash.py:91
+msgid "Only the Accountant or the System Manager can see and receive drivers' cash."
+msgstr "فقط المحاسب أو مدير النظام يمكنه رؤية نقد السائقين واستلامه."
+
 #: delivery_management/returns/pickup.py:303
 msgid "Only the delivery office can assign drivers."
 msgstr "مكتب التوصيل فقط يمكنه تعيين السائقين."
@@ -5387,10 +5985,6 @@ msgstr "مكتب التوصيل فقط يمكنه رؤية متابعة الطل
 #: delivery_management/orders/split.py:45
 msgid "Only the delivery office can split or merge a delivery."
 msgstr "مكتب التوصيل فقط يمكنه تقسيم أو دمج توصيل."
-
-#: delivery_management/api/stock_keeper.py:26
-msgid "Only the delivery office or the accounts can receive drivers' cash."
-msgstr "مكتب التوصيل أو الحسابات فقط يمكنهم استلام نقد السائقين."
 
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:481
 msgid "Only the staff of car {0} or the delivery office can act on this order."
@@ -5412,7 +6006,7 @@ msgstr "طاقم {0} فقط يمكنهم فعل ذلك."
 msgid "Only the stock keeper can receive returns."
 msgstr "أمين المخزن فقط يمكنه استلام المرتجعات."
 
-#: delivery_management/api/stock_keeper.py:31
+#: delivery_management/api/stock_keeper.py:32
 #: delivery_management/api/support.py:529
 msgid "Only the stock keeper or the delivery office can do this."
 msgstr "أمين المخزن أو مكتب التوصيل فقط يمكنهم فعل ذلك."
@@ -5471,6 +6065,18 @@ msgstr "تذاكر دعم مفتوحة"
 msgid "Open a POS shift first: the money goes in the cashier's shift."
 msgstr "افتح وردية نقطة البيع أولًا: المال يدخل في وردية الكاشير."
 
+#: delivery_management/public/js/page_help.bundle.js:32
+msgid "Open a day to see its bookings; move or release one."
+msgstr "افتح يومًا لترى حجوزاته؛ انقل حجزًا أو ألغِه."
+
+#: delivery_management/public/js/page_help.bundle.js:12
+msgid "Open a job: customer, address, items and the amount to collect."
+msgstr "افتح مهمة: العميل، العنوان، الأصناف والمبلغ المطلوب تحصيله."
+
+#: delivery_management/public/js/page_help.bundle.js:83
+msgid "Open an issue to see the device and the problem."
+msgstr "افتح عطلًا لترى الجهاز والمشكلة."
+
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:227
 msgid "Open each one and choose AC or Non AC (Non AC orders then get a car on Car Routes):"
 msgstr "افتح كل واحد واختر مكيفات أو غير مكيفات (طلبات غير المكيفات تحصل بعدها على سيارة في مسارات السيارات):"
@@ -5489,6 +6095,11 @@ msgstr "فتح في صفحة الدعم"
 msgid "Open the POS first."
 msgstr "افتح نقطة البيع أولًا."
 
+#. Description of the 'Status' (Select) field in DocType 'AC Site Check'
+#: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
+msgid "Open until the AC Tech has visited."
+msgstr "مفتوح حتى يزور فني التكييف."
+
 #. Description of the 'Spare Parts Expense Account' (Link) field in DocType
 #. 'Delivery Settings'
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
@@ -5502,7 +6113,7 @@ msgstr "أو وقتك الخاص"
 #. Label of the sales_order (Link) field in DocType 'Return Request'
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:228
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:291
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:297
 msgid "Order"
 msgstr "الطلب"
 
@@ -5510,6 +6121,8 @@ msgstr "الطلب"
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/page/order_control/order_control.js:6
+#: delivery_management/delivery_management/page/start_here/start_here.js:22
+#: delivery_management/delivery_management/page/start_here/start_here.js:24
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Order Control"
@@ -5596,6 +6209,10 @@ msgstr "طلبات تحمّلها سيارة من هنا اليوم. عند وص
 msgid "Orders and store sales"
 msgstr "الطلبات ومبيعات المخزن"
 
+#: delivery_management/public/js/page_help.bundle.js:25
+msgid "Orders booked in POS appear here by themselves."
+msgstr "الطلبات المحجوزة في نقطة البيع تظهر هنا تلقائيًا."
+
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:34
 msgid "Orders by area"
 msgstr "الطلبات حسب المنطقة"
@@ -5603,6 +6220,10 @@ msgstr "الطلبات حسب المنطقة"
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:122
 msgid "Orders waiting for delivery, earliest first. Click an order to open its Delivery Note."
 msgstr "طلبات تنتظر التوصيل، الأقدم أولًا. اضغط على طلب لفتح مذكرة تسليمه."
+
+#: delivery_management/public/js/page_help.bundle.js:33
+msgid "Orders with AC items book a day here automatically."
+msgstr "الطلبات التي فيها مكيفات تحجز يومًا هنا تلقائيًا."
 
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:222
 msgid "Orders with AC units book this day automatically."
@@ -5676,6 +6297,11 @@ msgstr "توصيلات متأخرة"
 msgid "Owes"
 msgstr "عليه"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:7
+#: delivery_management/delivery_management/page/start_here/start_here.js:18
+msgid "POS"
+msgstr "نقطة البيع"
+
 #. Label of the pos_opening_shift (Link) field in DocType 'Customer Return'
 #: delivery_management/delivery_management/doctype/customer_return/customer_return.json
 msgid "POS Opening Shift"
@@ -5704,6 +6330,10 @@ msgstr "ملف نقطة البيع {0} ليس له مستودع."
 #: delivery_management/stats/branches.py:20
 msgid "POS Profile {0} is listed twice."
 msgstr "ملف نقطة البيع {0} مكرر."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:32
+msgid "POS Return / Exchange"
+msgstr "إرجاع / استبدال في نقطة البيع"
 
 #. Option for the 'Event' (Select) field in DocType 'Order Log'
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
@@ -5822,10 +6452,20 @@ msgstr "القطع"
 msgid "Parts Cost"
 msgstr "تكلفة القطع"
 
+#: delivery_management/public/js/page_help.bundle.js:134
+msgid "Parts a technician needs for a repair. Approved on the Spare Parts page."
+msgstr "قطع يحتاجها الفني للإصلاح. تُعتمد في صفحة قطع الغيار."
+
 #. Option for the 'Event' (Select) field in DocType 'Order Log'
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
 msgid "Parts approved"
 msgstr "تمت الموافقة على القطع"
+
+#. Description of the 'Spare Parts Store' (Link) field in DocType 'Spare Part
+#. Request'
+#: delivery_management/customer_support/doctype/spare_part_request/spare_part_request.json
+msgid "Parts are taken from this store."
+msgstr "تؤخذ القطع من هذا المخزن."
 
 #: delivery_management/customer_support/spare_parts.py:511
 msgid "Parts leave {0} only through a Spare Part Request approved by a System Manager."
@@ -5867,6 +6507,26 @@ msgstr "القطع التي طلبتها الورشة. وافق (اضغط على
 #: delivery_management/public/js/slot_move.bundle.js:7
 msgid "Past date"
 msgstr "تاريخ ماضٍ"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:13
+msgid "Pay"
+msgstr "الدفع"
+
+#: delivery_management/public/js/page_help.bundle.js:113
+msgid "Pay AC Techs: AC Tech Payment"
+msgstr "ادفع لفنيي التكييف: دفع فني التكييف"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:37
+msgid "Pay a salesman"
+msgstr "الدفع لبائع"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:38
+msgid "Pay an AC Tech"
+msgstr "الدفع لفني تكييف"
+
+#: delivery_management/public/js/page_help.bundle.js:107
+msgid "Pay it: Sales Commission Payment"
+msgstr "ادفعها: دفع عمولة المبيعات"
 
 #: delivery_management/public/js/pos_returns.bundle.js:275
 msgid "Pay out credit"
@@ -5911,20 +6571,23 @@ msgstr "تم تسجيل الدفعة {0}"
 msgid "Payment {0} recorded. You hold {1} in cash: hand it to the office."
 msgstr "تم تسجيل الدفعة {0}. معك {1} نقدًا: سلّمه للمكتب."
 
-#. Label of a Card Break in the Delivery Management Workspace
-#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
-msgid "Payments"
-msgstr "المدفوعات"
-
 #. Description of a DocType
 #: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
 msgid "Pays a salesman his commission month by month (same calculation as Sales Statistics). Each invoice's commission is paid once. Submitting posts the expense (Journal Entry)."
 msgstr "يدفع للبائع عمولته شهرًا بشهر (نفس حساب إحصائيات المبيعات). عمولة كل فاتورة تُدفع مرة واحدة. الاعتماد يرحّل المصروف (قيد يومية)."
 
+#: delivery_management/public/js/page_help.bundle.js:136
+msgid "Pays a salesman his commission month by month, less returns."
+msgstr "يدفع للبائع عمولته شهرًا بشهر، بعد خصم المرتجعات."
+
 #. Description of a DocType
 #: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
 msgid "Pays an AC Tech for AC units installed: each delivered installation is paid once, at the cost per unit it was paid at. Submitting posts the expense (Journal Entry)."
 msgstr "يدفع لفني المكيفات عن وحدات المكيف المركبة: كل تركيب مُسلّم يُدفع مرة واحدة، بتكلفة الوحدة التي دُفع بها. الاعتماد يرحّل المصروف (قيد يومية)."
+
+#: delivery_management/public/js/page_help.bundle.js:135
+msgid "Pays an AC Tech for installed units. Each installation is paid once."
+msgstr "يدفع لفني التكييف عن الوحدات المركّبة. كل تركيب يُدفع مرة واحدة."
 
 #. Description of the 'To Month' (Date) field in DocType 'Sales Commission
 #. Payment'
@@ -5950,6 +6613,11 @@ msgstr "بانتظار التركيب"
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:150
 msgid "Pending orders"
 msgstr "الطلبات المعلقة"
+
+#. Description of the 'Status' (Select) field in DocType 'Spare Part Request'
+#: delivery_management/customer_support/doctype/spare_part_request/spare_part_request.json
+msgid "Pending → Approved → Taken. Or Rejected / Returned / Cancelled."
+msgstr "قيد الانتظار ← موافق عليه ← مأخوذ. أو مرفوض / مُرجع / ملغى."
 
 #. Label of the people_section (Section Break) field in DocType 'Delivery Car'
 #: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
@@ -5993,6 +6661,14 @@ msgstr "اختر تاريخًا لترى حمل كل فني مكيفات وتح�
 #: delivery_management/public/js/support_pages.bundle.js:627
 msgid "Pick it from the orders, or type it"
 msgstr "اختره من الطلبات، أو اكتبه"
+
+#: delivery_management/public/js/page_help.bundle.js:11
+msgid "Pick the day (and the car or AC Tech) at the top."
+msgstr "اختر اليوم (والسيارة أو فني التكييف) من الأعلى."
+
+#: delivery_management/public/js/page_help.bundle.js:52
+msgid "Pick your branch and the day."
+msgstr "اختر فرعك واليوم."
 
 #. Option for the 'Stop Type' (Select) field in DocType 'Car Stop'
 #. Label of the section_trip (Section Break) field in DocType 'Return Request'
@@ -6082,6 +6758,14 @@ msgstr "تاريخ الترحيل"
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:631
 msgid "Posting date"
 msgstr "تاريخ الترحيل"
+
+#: delivery_management/public/js/page_help.bundle.js:39
+msgid "Press 'Assign driver' or 'Assign AC Tech'. You see who is free and how much each one has."
+msgstr "اضغط «تعيين سائق» أو «تعيين فني تكييف». سترى من هو متاح وكم لدى كل واحد."
+
+#: delivery_management/public/js/page_help.bundle.js:54
+msgid "Press 'Send out': the goods leave the branch with the car."
+msgstr "اضغط «إرسال»: تخرج البضاعة من الفرع مع السيارة."
 
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:659
 #: delivery_management/public/js/support_pages.bundle.js:450
@@ -6244,7 +6928,7 @@ msgstr "جاهز للإرجاع"
 msgid "Reason"
 msgstr "السبب"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:310
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:316
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:187
 #: delivery_management/public/js/return_tickets.bundle.js:530
 #: delivery_management/public/js/support_pages.bundle.js:240
@@ -6252,6 +6936,7 @@ msgstr "السبب"
 msgid "Receive"
 msgstr "استلام"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:21
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:30
 msgid "Receive back"
 msgstr "استلام مرتجع"
@@ -6260,7 +6945,11 @@ msgstr "استلام مرتجع"
 msgid "Receive back {0}"
 msgstr "استلام مرتجع {0}"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:323
+#: delivery_management/delivery_management/page/start_here/start_here.js:26
+msgid "Receive cash"
+msgstr "استلام النقد"
+
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:329
 msgid "Receive cash from {0}"
 msgstr "استلام النقد من {0}"
 
@@ -6297,7 +6986,7 @@ msgstr "استلام الصنف في مخزن الورشة؟"
 msgid "Receive these goods into {0}?"
 msgstr "استلام هذه البضاعة في {0}؟"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:288
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:294
 msgid "Receive {0}"
 msgstr "استلام {0}"
 
@@ -6371,7 +7060,7 @@ msgstr "تم الاستلام في المخزن"
 msgid "Received into {0}"
 msgstr "تم الاستلام في {0}"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:331
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:337
 msgid "Received {0} from {1} ({2})."
 msgstr "تم استلام {0} من {1} ({2})."
 
@@ -6578,6 +7267,10 @@ msgstr "إعادة فتح هذا اليوم"
 msgid "Repair"
 msgstr "إصلاح"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:35
+msgid "Repair a device"
+msgstr "إصلاح جهاز"
+
 #: delivery_management/public/js/spare_parts.bundle.js:69
 #: delivery_management/public/js/spare_parts.bundle.js:72
 msgid "Repair cost"
@@ -6612,7 +7305,7 @@ msgstr "إصلاح {0} (تذكرة الدعم {1})"
 msgid "Repair of {0}, ticket {1}: spare parts {2} + repair {3}"
 msgstr "إصلاح {0}، التذكرة {1}: قطع غيار {2} + إصلاح {3}"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:296
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:302
 msgid "Repair paid"
 msgstr "تم دفع الإصلاح"
 
@@ -6648,11 +7341,6 @@ msgstr "تم تحديث التقرير"
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Reports"
 msgstr "التقارير"
-
-#. Label of a Card Break in the Delivery Management Workspace
-#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
-msgid "Reports & Setup"
-msgstr "التقارير والإعدادات"
 
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:115
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:123
@@ -6762,7 +7450,7 @@ msgstr "النتيجة"
 #. Label of the is_return (Check) field in DocType 'Sales Commission Payment
 #. Invoice'
 #: delivery_management/delivery_management/doctype/sales_commission_payment_invoice/sales_commission_payment_invoice.json
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:168
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:174
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:123
 #: delivery_management/orders/guards.py:131
 #: delivery_management/orders/service.py:79
@@ -6813,6 +7501,8 @@ msgstr "مذكرات الإرجاع"
 #. Label of a Link in the Delivery Management Workspace
 #: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:22
+#: delivery_management/delivery_management/page/start_here/start_here.js:33
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 msgid "Return Request"
 msgstr "طلب إرجاع"
@@ -6833,6 +7523,14 @@ msgstr "طلبات الإرجاع"
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
 msgid "Return Value"
 msgstr "قيمة الإرجاع"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:32
+msgid "Return an item (customer at branch)"
+msgstr "إرجاع صنف (العميل في الفرع)"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:33
+msgid "Return an item (driver collects)"
+msgstr "إرجاع صنف (السائق يستلم)"
 
 #: delivery_management/customer_support/spare_parts.py:374
 msgid "Return between 1 and {0} of {1}."
@@ -6912,7 +7610,7 @@ msgstr "استلام مرتجع {0}: {1}"
 msgid "Return pickup: {0}"
 msgstr "استلام مرتجع: {0}"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:167
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:173
 msgid "Return pickups coming back"
 msgstr "مرتجعات مستلمة في طريق العودة"
 
@@ -6921,7 +7619,7 @@ msgstr "مرتجعات مستلمة في طريق العودة"
 msgid "Return received"
 msgstr "تم استلام الإرجاع"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:299
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:305
 msgid "Return refund"
 msgstr "استرداد الإرجاع"
 
@@ -7055,6 +7753,10 @@ msgstr "المرتجعات لا يمكن إدخالها كطلبات توصيل.
 msgid "Returns of sales from earlier months (taken back)"
 msgstr "مرتجعات مبيعات أشهر سابقة (مستردة)"
 
+#: delivery_management/public/js/page_help.bundle.js:106
+msgid "Returns reduce the commission; returns of already paid sales come off the next payment."
+msgstr "المرتجعات تُنقص العمولة؛ ومرتجعات المبيعات المدفوعة عمولتها تُخصم من الدفعة التالية."
+
 #. Description of the 'Waiting For Next Payment' (Currency) field in DocType
 #. 'Sales Commission Payment'
 #: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
@@ -7147,6 +7849,18 @@ msgstr "مبلغ البيع"
 msgid "Sale Month"
 msgstr "شهر البيع"
 
+#. Name of a role
+#: delivery_management/delivery_management/doctype/ac_day_capacity/ac_day_capacity.json
+#: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
+#: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
+#: delivery_management/delivery_management/doctype/car_route/car_route.json
+#: delivery_management/delivery_management/doctype/car_stop/car_stop.json
+#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
+#: delivery_management/delivery_management/doctype/delivery_area/delivery_area.json
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+#: delivery_management/delivery_management/doctype/delivery_slot_reservation/delivery_slot_reservation.json
+#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:366
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:536
 msgid "Sales"
@@ -7189,6 +7903,7 @@ msgstr "قاعدة عمولة المبيعات"
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:8
+#: delivery_management/delivery_management/page/start_here/start_here.js:25
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Sales Dashboard"
@@ -7198,6 +7913,7 @@ msgstr "لوحة المبيعات"
 #. Label of a Link in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/doctype/sales_evaluation/sales_evaluation.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:25
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Sales Evaluation"
@@ -7234,8 +7950,13 @@ msgstr "فواتير البيع، كل الأوقات"
 #. Name of a role
 #: delivery_management/delivery_management/doctype/customer_return/customer_return.json
 #: delivery_management/delivery_management/doctype/sales_evaluation/sales_evaluation.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:25
 msgid "Sales Manager"
 msgstr "مدير المبيعات"
+
+#: delivery_management/public/js/page_help.bundle.js:96
+msgid "Sales Manager, Accountant"
+msgstr "مدير المبيعات، المحاسب"
 
 #. Label of the sales_order (Link) field in DocType 'Customer Return'
 #. Label of the sales_order (Link) field in DocType 'Delivery Transit'
@@ -7270,7 +7991,11 @@ msgstr "جزء المبيعات (75%)"
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:15
+#: delivery_management/delivery_management/page/start_here/start_here.js:18
+#: delivery_management/delivery_management/page/start_here/start_here.js:25
+#: delivery_management/delivery_management/page/start_here/start_here.js:37
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+#: delivery_management/public/js/page_help.bundle.js:100
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Sales Statistics"
 msgstr "إحصائيات المبيعات"
@@ -7295,21 +8020,6 @@ msgstr "ضريبة المبيعات"
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 msgid "Sales Taxes and Charges Template"
 msgstr "قالب ضرائب ورسوم المبيعات"
-
-#. Name of a role
-#: delivery_management/delivery_management/doctype/ac_day_capacity/ac_day_capacity.json
-#: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
-#: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
-#: delivery_management/delivery_management/doctype/car_route/car_route.json
-#: delivery_management/delivery_management/doctype/car_stop/car_stop.json
-#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
-#: delivery_management/delivery_management/doctype/delivery_area/delivery_area.json
-#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
-#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
-#: delivery_management/delivery_management/doctype/delivery_slot_reservation/delivery_slot_reservation.json
-#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
-msgid "Sales User"
-msgstr "مستخدم المبيعات"
 
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:48
 msgid "Sales by salesman"
@@ -7339,8 +8049,13 @@ msgstr "جزء المبيعات + جزء التقييم"
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:366
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:631
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:677
+#: delivery_management/delivery_management/page/start_here/start_here.js:18
 msgid "Salesman"
 msgstr "البائع"
+
+#: delivery_management/public/js/page_help.bundle.js:103
+msgid "Salesman (own), Sales Manager, Accountant"
+msgstr "البائع (مبيعاته)، مدير المبيعات، المحاسب"
 
 #. Label of the salesman_name (Data) field in DocType 'Sales Commission
 #. Payment'
@@ -7349,6 +8064,10 @@ msgstr "البائع"
 #: delivery_management/delivery_management/doctype/sales_evaluation/sales_evaluation.json
 msgid "Salesman Name"
 msgstr "اسم البائع"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:7
+msgid "Salesman sells in POS and picks the delivery day"
+msgstr "البائع يبيع في نقطة البيع ويختار يوم التوصيل"
 
 #. Description of the 'Lead Time Hours' (Float) field in DocType 'Delivery
 #. Settings'
@@ -7399,6 +8118,10 @@ msgstr "امسح رقمًا تسلسليًا"
 msgid "Scan every serial first."
 msgstr "امسح كل رقم تسلسلي أولًا."
 
+#: delivery_management/public/js/page_help.bundle.js:53
+msgid "Scan every serial of the order."
+msgstr "امسح كل رقم تسلسلي في الطلب."
+
 #: delivery_management/delivery_management/page/branch_send_out/branch_send_out.js:94
 msgid "Scan every serial. The goods leave {0} with the car."
 msgstr "امسح كل رقم تسلسلي. البضاعة تخرج من {0} مع السيارة."
@@ -7431,6 +8154,10 @@ msgstr "امسح أو اكتب الرقم التسلسلي أولًا."
 #: delivery_management/public/js/support_pages.bundle.js:244
 msgid "Scan serial number"
 msgstr "امسح الرقم التسلسلي"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:10
+msgid "Scan serials, hand goods to the driver"
+msgstr "امسح الأرقام التسلسلية، وسلّم البضاعة للسائق"
 
 #: delivery_management/orders/serial_choice.py:198
 #: delivery_management/transit/service.py:302
@@ -7495,7 +8222,7 @@ msgstr "الدرجة"
 
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:68
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:99
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:91
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:97
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:58
 #: delivery_management/public/js/header_search.bundle.js:23
 #: delivery_management/public/js/support_pages.bundle.js:432
@@ -7509,6 +8236,10 @@ msgstr "ابحث عن قطعة أو امسح الباركود"
 #: delivery_management/public/js/car_routes.bundle.js:398
 msgid "Search a place (area, road, building)…"
 msgstr "ابحث عن مكان (منطقة، طريق، مبنى)…"
+
+#: delivery_management/public/js/page_help.bundle.js:68
+msgid "Search by order, invoice, delivery note, customer or phone."
+msgstr "ابحث برقم الطلب أو الفاتورة أو إذن التسليم أو العميل أو الهاتف."
 
 #: delivery_management/public/js/support_pages.bundle.js:407
 msgid "Search by ticket, subject, customer or phone…"
@@ -7534,6 +8265,10 @@ msgstr "ابحث في زياراتك…"
 msgid "Search: DN or ticket number, customer, phone"
 msgstr "بحث: رقم مذكرة التسليم أو التذكرة، العميل، الهاتف"
 
+#: delivery_management/public/js/page_help.bundle.js:98
+msgid "See orders, customers, pending orders and sales per branch and online."
+msgstr "شاهد الطلبات والعملاء والطلبات المعلقة والمبيعات لكل فرع وأونلاين."
+
 #: delivery_management/delivery_management/page/order_control/order_control.js:205
 msgid "See where it is now and every step: who assigned the driver, who sent the goods out, what came back and every payment."
 msgstr "شاهد أين هو الآن وكل خطوة: من عيّن السائق، ومن أرسل البضاعة، وما الذي رجع وكل دفعة."
@@ -7541,6 +8276,14 @@ msgstr "شاهد أين هو الآن وكل خطوة: من عيّن السائ�
 #: delivery_management/delivery_management/page/order_control/order_control.js:204
 msgid "See where the customer's item is now and every step: visits, workshop, spare parts and the return."
 msgstr "شاهد أين صنف العميل الآن وكل خطوة: الزيارات، الورشة، قطع الغيار والإرجاع."
+
+#: delivery_management/public/js/page_help.bundle.js:69
+msgid "See where the item is now, the driver, what is paid and what is still due."
+msgstr "اعرف أين الصنف الآن، والسائق، وما دُفع وما زال مستحقًا."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:7
+msgid "Sell"
+msgstr "البيع"
 
 #: delivery_management/public/js/support_pages.bundle.js:235
 msgid "Send Out"
@@ -7551,6 +8294,7 @@ msgid "Send Out (Stock Keeper)"
 msgstr "إرسال (أمين المخزن)"
 
 #: delivery_management/delivery_management/page/branch_send_out/branch_send_out.js:90
+#: delivery_management/delivery_management/page/start_here/start_here.js:21
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:29
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:215
 msgid "Send out"
@@ -7563,6 +8307,10 @@ msgstr "إرسال إلى {0}"
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:212
 msgid "Send out {0}"
 msgstr "إرسال {0}"
+
+#: delivery_management/public/js/page_help.bundle.js:45
+msgid "Send out: scan every serial of the order, then 'Hand to driver'."
+msgstr "الإرسال: امسح كل رقم تسلسلي في الطلب، ثم «سلّم للسائق»."
 
 #: delivery_management/transit/service.py:402
 msgid "Send the goods of {0} out from the Stock Keeper page first; the driver submits the note when they are delivered."
@@ -7667,7 +8415,7 @@ msgstr "الرقم التسلسلي {0}"
 msgid "Serial {0} belongs to {1}, not {2}."
 msgstr "الرقم التسلسلي {0} تابع لـ {1}، وليس {2}."
 
-#: delivery_management/api/stock_keeper.py:130
+#: delivery_management/api/stock_keeper.py:131
 #: delivery_management/orders/serial_choice.py:77
 #: delivery_management/transit/service.py:295
 msgid "Serial {0} does not exist."
@@ -7693,7 +8441,7 @@ msgstr "الرقم التسلسلي {0} في {1}، وليس في هذا الفر
 msgid "Serial {0} is not available in {1}."
 msgstr "الرقم التسلسلي {0} غير متاح في {1}."
 
-#: delivery_management/api/stock_keeper.py:132
+#: delivery_management/api/stock_keeper.py:133
 #: delivery_management/customer_support/flow.py:253
 #: delivery_management/transit/service.py:299
 msgid "Serial {0} is not in {1}."
@@ -7826,6 +8574,12 @@ msgstr "حدد موقع الورشة في إعدادات التوصيل (تبو�
 msgid "Set the {0} in Delivery Settings (Support tab) first."
 msgstr "حدد {0} في إعدادات التوصيل (تبويب الدعم) أولًا."
 
+#. Description of the 'Date Override Capacity' (Int) field in DocType 'AC Day
+#. Capacity'
+#: delivery_management/delivery_management/doctype/ac_day_capacity/ac_day_capacity.json
+msgid "Set this only to change one day."
+msgstr "عيّن هذا فقط لتغيير يوم واحد."
+
 #. Label of a Workspace Sidebar Item
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Setup"
@@ -7880,12 +8634,16 @@ msgstr "عرض كيف حُسبت العمولة والفواتير"
 msgid "Sign here"
 msgstr "وقّع هنا"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:11
+msgid "Signature, collect money, Delivered"
+msgstr "التوقيع، تحصيل المبلغ، تم التوصيل"
+
 #: delivery_management/public/js/support_pages.bundle.js:263
 #: delivery_management/public/js/support_pages.bundle.js:368
 msgid "Signed"
 msgstr "موقّع"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:246
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:252
 msgid "Since yesterday"
 msgstr "منذ الأمس"
 
@@ -7962,9 +8720,13 @@ msgstr "الأصناف الصغيرة / الهدف"
 msgid "Small items target reached"
 msgstr "تم تحقيق هدف الأصناف الصغيرة"
 
-#: delivery_management/transit/cash.py:95
+#: delivery_management/transit/cash.py:98
 msgid "Some of this cash was already received. Refresh the page."
 msgstr "جزء من هذا النقد استُلم مسبقًا. حدّث الصفحة."
+
+#: delivery_management/public/js/page_help.bundle.js:15
+msgid "Something comes back (wrong or damaged)? Enter it; a credit note is made."
+msgstr "شيء راجع (خطأ أو تالف)؟ أدخله؛ يُنشأ إشعار دائن."
 
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:216
 msgid "Space in the car (units)"
@@ -7991,7 +8753,9 @@ msgstr "طلبات قطع الغيار"
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:5
+#: delivery_management/delivery_management/page/start_here/start_here.js:23
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+#: delivery_management/public/js/page_help.bundle.js:86
 #: delivery_management/public/js/support_pages.bundle.js:468
 #: delivery_management/workspace_sidebar/delivery_management.json
 msgid "Spare Parts"
@@ -8018,6 +8782,10 @@ msgstr "مخزن قطع الغيار"
 msgid "Spare part request {0} is still {1}. Take the parts or cancel the request first."
 msgstr "طلب قطع الغيار {0} ما زال {1}. خذ القطع أو ألغِ الطلب أولًا."
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:35
+msgid "Spare parts"
+msgstr "قطع الغيار"
+
 #: delivery_management/public/js/spare_parts.bundle.js:74
 msgid "Spare parts & cost"
 msgstr "قطع الغيار والتكلفة"
@@ -8033,6 +8801,10 @@ msgstr "قطع الغيار فقط لتذكرة قيد الإصلاح (هذه {0
 #: delivery_management/customer_support/spare_parts.py:226
 msgid "Spare parts for the repair of {0} ({1})"
 msgstr "قطع غيار لإصلاح {0} ({1})"
+
+#: delivery_management/public/js/page_help.bundle.js:88
+msgid "Spare parts in the store and the requests to use them."
+msgstr "قطع الغيار في المخزن وطلبات استخدامها."
 
 #: delivery_management/customer_support/spare_parts.py:434
 #: delivery_management/public/js/support_pages.bundle.js:313
@@ -8086,6 +8858,10 @@ msgstr "الطاقم"
 msgid "Staff in more than one car"
 msgstr "طاقم في أكثر من سيارة"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:3
+msgid "Start Here"
+msgstr "ابدأ هنا"
+
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:50
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:61
 msgid "Start date"
@@ -8099,6 +8875,11 @@ msgstr "تاريخ البداية بعد تاريخ النهاية."
 #: delivery_management/api/dashboard.py:39
 msgid "Start date must be on or before the end date."
 msgstr "تاريخ البداية يجب أن يكون في أو قبل تاريخ النهاية."
+
+#. Label of a shortcut in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "Start here"
+msgstr "ابدأ هنا"
 
 #. Label of the state (Select) field in DocType 'Car Stop'
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
@@ -8124,9 +8905,9 @@ msgstr "الحالة"
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:379
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:434
 #: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:42
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:97
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:138
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:217
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:103
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:144
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:223
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:632
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:690
 #: delivery_management/public/js/return_tickets.bundle.js:591
@@ -8168,23 +8949,10 @@ msgstr "قيد مخزني (خروج)"
 msgid "Stock Issue"
 msgstr "صرف مخزني"
 
+#. Name of a role
 #. Label of a Link in the Delivery Management Workspace
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:51
-#: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:6
-#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
-#: delivery_management/workspace_sidebar/delivery_management.json
-msgid "Stock Keeper"
-msgstr "أمين المخزن"
-
-#. Name of a role
-#: delivery_management/delivery_management/doctype/delivery_transit/delivery_transit.json
-#: delivery_management/delivery_management/doctype/return_request/return_request.json
-msgid "Stock Manager"
-msgstr "مدير المخزون"
-
-#. Name of a role
 #: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
 #: delivery_management/delivery_management/doctype/car_route/car_route.json
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
@@ -8193,8 +8961,22 @@ msgstr "مدير المخزون"
 #: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
 #: delivery_management/delivery_management/doctype/delivery_transit/delivery_transit.json
 #: delivery_management/delivery_management/doctype/return_request/return_request.json
-msgid "Stock User"
-msgstr "مستخدم المخزون"
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:51
+#: delivery_management/delivery_management/page/start_here/start_here.js:10
+#: delivery_management/delivery_management/page/start_here/start_here.js:21
+#: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:6
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+#: delivery_management/workspace_sidebar/delivery_management.json
+msgid "Stock Keeper"
+msgstr "أمين المخزن"
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:33
+msgid "Stock Keeper receives"
+msgstr "أمين المخزن يستلم"
+
+#: delivery_management/public/js/page_help.bundle.js:44
+msgid "Stock Keeper, Delivery Manager"
+msgstr "أمين المخزن، مدير التوصيل"
 
 #. Description of the 'Rate' (Currency) field in DocType 'Spare Part Request
 #. Item'
@@ -8233,6 +9015,12 @@ msgstr "تحميل من المخزن"
 msgid "Store Pickup / Workshop stops: the stop they load or unload for."
 msgstr "محطات التحميل من المخزن / الورشة: المحطة التي تحمّل أو تنزّل لها."
 
+#. Description of the 'Latitude' (Float) field in DocType 'Delivery Store'
+#. Description of the 'Longitude' (Float) field in DocType 'Delivery Store'
+#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
+msgid "Store place on the map, to calculate driving time."
+msgstr "موقع المخزن على الخريطة، لحساب وقت القيادة."
+
 #. Option for the 'Event' (Select) field in DocType 'Order Log'
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
 msgid "Store sale"
@@ -8241,6 +9029,10 @@ msgstr "بيع مخزن"
 #: delivery_management/delivery_management/page/order_control/order_control.js:135
 msgid "Store sales"
 msgstr "مبيعات المخزن"
+
+#: delivery_management/public/js/page_help.bundle.js:91
+msgid "Store: what is in stock; add parts or count the store."
+msgstr "المخزن: ما هو موجود؛ أضف قطعًا أو اجرد المخزن."
 
 #. Label of the stock_section (Section Break) field in DocType 'Delivery
 #. Settings'
@@ -8287,16 +9079,6 @@ msgstr "الأوقات المقترحة"
 msgid "Support"
 msgstr "الدعم"
 
-#. Name of a role
-#: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
-#: delivery_management/delivery_management/doctype/car_route/car_route.json
-#: delivery_management/delivery_management/doctype/car_stop/car_stop.json
-#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
-#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
-#: delivery_management/delivery_management/doctype/return_request/return_request.json
-msgid "Support Team"
-msgstr "فريق الدعم"
-
 #. Name of a DocType
 #: delivery_management/customer_support/doctype/support_technician_visit/support_technician_visit.json
 msgid "Support Technician Visit"
@@ -8308,12 +9090,14 @@ msgstr "زيارة فني الدعم"
 #: delivery_management/customer_support/doctype/spare_part_request/spare_part_request.json
 #: delivery_management/delivery_management/doctype/driver_cash/driver_cash.json
 #: delivery_management/delivery_management/doctype/order_log/order_log.json
+#: delivery_management/delivery_management/page/start_here/start_here.js:35
 msgid "Support Ticket"
 msgstr "تذكرة دعم"
 
 #. Label of a Link in the Delivery Management Workspace
 #. Label of a shortcut in the Delivery Management Workspace
 #. Label of a Workspace Sidebar Item
+#: delivery_management/delivery_management/page/start_here/start_here.js:22
 #: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
 #: delivery_management/public/js/support_pages.bundle.js:407
 #: delivery_management/workspace_sidebar/delivery_management.json
@@ -8392,6 +9176,10 @@ msgstr "تلفزيون / غير مكيفات + صيانة"
 msgid "TV / other goods: driver"
 msgstr "تلفزيون / بضاعة أخرى: سائق"
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:36
+msgid "TV / other: Car Routes"
+msgstr "تلفزيون / أخرى: مسارات السيارات"
+
 #. Label of the tv_account_note (HTML) field in DocType 'Delivery Settings'
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 msgid "TV Account Note"
@@ -8418,17 +9206,6 @@ msgstr "حسابات التلفزيون المحذوفة"
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 msgid "TV Classification"
 msgstr "تصنيف التلفزيون"
-
-#. Name of a role
-#: delivery_management/delivery_management/doctype/car_blocked_time/car_blocked_time.json
-#: delivery_management/delivery_management/doctype/car_route/car_route.json
-#: delivery_management/delivery_management/doctype/car_stop/car_stop.json
-#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
-#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
-#: delivery_management/delivery_management/doctype/return_request/return_request.json
-#: delivery_management/drivers/assignment.py:241
-msgid "TV Driver"
-msgstr "سائق التلفزيون"
 
 #. Label of the tv_item_groups (Table MultiSelect) field in DocType 'Delivery
 #. Settings'
@@ -8471,6 +9248,10 @@ msgstr "وحدات التلفزيون والمكيفات التي تحملها �
 #: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
 msgid "TV and AC units the car can carry at once. Empty = the default in Delivery Settings (12)."
 msgstr "وحدات التلفزيون والمكيفات التي تستطيع السيارة حملها في المرة الواحدة. فارغ = الافتراضي في إعدادات التوصيل (12)."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:8
+msgid "TV on a car, AC on an AC day"
+msgstr "التلفزيون على سيارة، والتكييف على يوم تكييف"
 
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:118
 msgid "TVs and other stock items"
@@ -8601,6 +9382,11 @@ msgstr "هذا البند ليس في الفاتورة {0}."
 msgid "The 20 best-selling items by quantity"
 msgstr "أكثر 20 صنفًا مبيعًا حسب الكمية"
 
+#. Description of the 'AC Tech' (Link) field in DocType 'AC Tech Payment'
+#: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.json
+msgid "The AC Tech you are paying."
+msgstr "فني التكييف الذي تدفع له."
+
 #: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.py:65
 msgid "The Commission Account must be an expense account of {0}."
 msgstr "حساب العمولة يجب أن يكون حساب مصروفات لـ {0}."
@@ -8616,6 +9402,11 @@ msgstr "صنف رسوم التوصيل يجب أن يكون صنف بيع."
 #: delivery_management/drivers/assignment.py:212
 msgid "The Delivery Note has no delivery date."
 msgstr "مذكرة التسليم ليس لها تاريخ توصيل."
+
+#. Description of the 'Warehouse' (Link) field in DocType 'Delivery Store'
+#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
+msgid "The ERPNext warehouse the goods are taken from."
+msgstr "مستودع ERPNext الذي تؤخذ منه البضاعة."
 
 #: delivery_management/delivery_management/doctype/ac_tech_payment/ac_tech_payment.py:47
 msgid "The Expense Account must be an expense account of {0}."
@@ -8643,6 +9434,10 @@ msgstr "مخازن الورشة ونقل أصناف العملاء وأصناف 
 msgid "The address search is not answering. Move the pin by hand."
 msgstr "البحث عن العنوان لا يستجيب. حرّك الدبوس يدويًا."
 
+#: delivery_management/public/js/page_help.bundle.js:95
+msgid "The big picture of sales for a period."
+msgstr "الصورة الكاملة للمبيعات خلال فترة."
+
 #: delivery_management/public/js/support_pages.bundle.js:197
 msgid "The call did not solve it: book a visit."
 msgstr "المكالمة لم تحلها: احجز زيارة."
@@ -8655,6 +9450,11 @@ msgstr "لا تأخذ السيارة محطات جديدة في هذا الوق�
 msgid "The car has no room for {0} more unit(s) (max {1}). Book another time."
 msgstr "لا يوجد مكان في السيارة لـ {0} وحدة إضافية (الحد {1}). احجز وقتًا آخر."
 
+#. Description of the 'Shift End' (Time) field in DocType 'Delivery Car'
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+msgid "The car must be free by this time."
+msgstr "يجب أن تكون السيارة متفرغة بحلول هذا الوقت."
+
 #. Description of the 'Paid From' (Link) field in DocType 'AC Tech Payment'
 #. Description of the 'Paid From' (Link) field in DocType 'Sales Commission
 #. Payment'
@@ -8662,6 +9462,11 @@ msgstr "لا يوجد مكان في السيارة لـ {0} وحدة إضافي�
 #: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
 msgid "The cash or bank account the money is paid from."
 msgstr "حساب النقد أو البنك الذي يُدفع منه المال."
+
+#. Description of the 'Map Colour' (Color) field in DocType 'Delivery Car'
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+msgid "The colour of this car on the maps."
+msgstr "لون هذه السيارة على الخرائط."
 
 #: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.py:172
 msgid "The commission could not be calculated. See the Error Log."
@@ -8717,6 +9522,10 @@ msgstr "ما زال على العميل {0} من هذا البيع: يُخصم �
 msgid "The customer took the money now"
 msgstr "استلم العميل المال الآن"
 
+#: delivery_management/public/js/page_help.bundle.js:131
+msgid "The customer wants to return goods: Customer Service books a pickup by a driver."
+msgstr "العميل يريد إرجاع بضاعة: خدمة العملاء تحجز استلامًا بواسطة سائق."
+
 #: delivery_management/public/js/return_tickets.bundle.js:51
 msgid "The customer was not home ({0}). Customer service: call him and book a new time."
 msgstr "العميل لم يكن في المنزل ({0}). خدمة العملاء: اتصلوا به واحجزوا وقتًا جديدًا."
@@ -8733,6 +9542,15 @@ msgstr "تعذّر حساب لوحة المعلومات. راجع سجل الأ�
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:94
 msgid "The dashboard could not be started."
 msgstr "تعذّر بدء لوحة المعلومات."
+
+#: delivery_management/public/js/page_help.bundle.js:19
+msgid "The day plan of every car: stops in time order, driving time between them, and free time."
+msgstr "خطة اليوم لكل سيارة: التوقفات بترتيب الوقت، ووقت القيادة بينها، والوقت المتاح."
+
+#. Description of the 'Pickup Date' (Date) field in DocType 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "The day the driver collects the goods."
+msgstr "اليوم الذي يستلم فيه السائق البضاعة."
 
 #: delivery_management/api/pos.py:222
 msgid "The delivery charge ({0}) can be in an order only once, with qty 1."
@@ -8751,12 +9569,23 @@ msgstr "السائق يحضر الصنف. الورشة: افحص الرقم ال
 msgid "The end time must be after the start time."
 msgstr "وقت النهاية يجب أن يكون بعد وقت البداية."
 
+#. Description of the 'From Date' (Date) field in DocType 'Sales Evaluation'
+#. Description of the 'To Date' (Date) field in DocType 'Sales Evaluation'
+#: delivery_management/delivery_management/doctype/sales_evaluation/sales_evaluation.json
+msgid "The evaluation counts for the commission of these dates."
+msgstr "يُحتسب التقييم لعمولة هذه التواريخ."
+
 #: delivery_management/api/drivers.py:566
 #: delivery_management/customer_support/flow.py:498
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:568
 #: delivery_management/public/js/support_pages.bundle.js:69
 msgid "The file is too large (max 25 MB)."
 msgstr "الملف كبير جدًا (الحد 25 ميجابايت)."
+
+#. Description of the 'Shift Start' (Time) field in DocType 'Delivery Car'
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+msgid "The first stop can start at this time."
+msgstr "يمكن أن يبدأ أول توقف في هذا الوقت."
 
 #: delivery_management/public/js/delivery_note.js:32
 msgid "The goods are out with the driver. The driver delivers or returns them from the Delivery Schedule page."
@@ -8827,9 +9656,14 @@ msgstr "تعذّر على خدمة توجيه الخريطة تخطيط هذا �
 msgid "The map routing service is not answering, so no time can be suggested or booked now. Try again in a minute; if it stays down, tell the system admin (docker: osrm)."
 msgstr "خدمة توجيه الخريطة لا تستجيب، لذا لا يمكن اقتراح أو حجز وقت الآن. حاول بعد دقيقة؛ وإذا استمر التوقف، أخبر مسؤول النظام (docker: osrm)."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:344
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:350
 msgid "The money moves from Cash With Drivers into the store's cash, the orders log it and these payments leave this list."
 msgstr "ينتقل المال من النقد مع السائقين إلى نقد المخزن، وتسجله الطلبات وتخرج هذه الدفعات من هذه القائمة."
+
+#. Description of the 'Car Name' (Data) field in DocType 'Delivery Car'
+#: delivery_management/delivery_management/doctype/delivery_car/delivery_car.json
+msgid "The name everyone sees, e.g. Car 1."
+msgstr "الاسم الذي يراه الجميع، مثل سيارة 1."
 
 #: delivery_management/orders/guards.py:161
 msgid "The office already received this cash from the driver; the payment cannot be cancelled. Correct it with a new entry."
@@ -8909,9 +9743,37 @@ msgstr "لم يُحفظ الإرجاع. اقرأ الرسالة وحاول مر�
 msgid "The route around this stop is broken. Ask the admin to check the car's day."
 msgstr "المسار حول هذه المحطة معطوب. اطلب من المسؤول فحص يوم السيارة."
 
+#. Description of the 'Original Invoice' (Link) field in DocType 'Customer
+#. Return'
+#: delivery_management/delivery_management/doctype/customer_return/customer_return.json
+msgid "The sale the customer brings items back from."
+msgstr "البيع الذي يُرجع العميل منه الأصناف."
+
+#. Description of the 'Sale' (Link) field in DocType 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "The sale the goods come from."
+msgstr "البيع الذي جاءت منه البضاعة."
+
+#. Description of the 'Invoices' (Table) field in DocType 'Sales Commission
+#. Payment'
+#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
+msgid "The sales and returns counted. Filled by the system."
+msgstr "المبيعات والمرتجعات المحتسبة. يملؤها النظام."
+
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:243
 msgid "The salesman is the cashier who made the sale."
 msgstr "البائع هو الكاشير الذي أجرى البيع."
+
+#. Description of the 'Salesman' (Link) field in DocType 'Sales Evaluation'
+#: delivery_management/delivery_management/doctype/sales_evaluation/sales_evaluation.json
+msgid "The salesman rated."
+msgstr "البائع الذي تم تقييمه."
+
+#. Description of the 'Salesman' (Link) field in DocType 'Sales Commission
+#. Payment'
+#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
+msgid "The salesman you are paying."
+msgstr "البائع الذي تدفع له."
 
 #. Description of the 'Suggested Times' (Section Break) field in DocType
 #. 'Delivery Settings'
@@ -8943,6 +9805,10 @@ msgstr "الصرف المخزني {0} لا يطابق الموافقة."
 msgid "The stock issue {0} is not a draft any more."
 msgstr "الصرف المخزني {0} لم يعد مسودة."
 
+#: delivery_management/public/js/page_help.bundle.js:41
+msgid "The store prepares the goods: Stock Keeper"
+msgstr "المخزن يجهّز البضاعة: أمين المخزن"
+
 #. Description of the 'Received Into' (Link) field in DocType 'Customer Return'
 #: delivery_management/delivery_management/doctype/customer_return/customer_return.json
 msgid "The store that received the goods."
@@ -8955,6 +9821,11 @@ msgstr "المخزن {0} غير متاح للتحميل. اختر الوقت م�
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.py:45
 msgid "The tax template {0} has no tax rows."
 msgstr "قالب الضريبة {0} ليس فيه صفوف ضرائب."
+
+#. Description of the 'Check Time' (Time) field in DocType 'AC Site Check'
+#: delivery_management/delivery_management/doctype/ac_site_check/ac_site_check.json
+msgid "The time of the visit."
+msgstr "وقت الزيارة."
 
 #. Description of the 'Return Value' (Currency) field in DocType 'Customer
 #. Return'
@@ -9109,12 +9980,18 @@ msgstr "هذه الزيارة"
 msgid "This year"
 msgstr "هذه السنة"
 
+#. Description of the 'Customer Took the Money' (Check) field in DocType
+#. 'Return Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Ticked when the driver paid the customer in cash."
+msgstr "يُحدَّد عندما يدفع السائق للعميل نقدًا."
+
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:115
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:124
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:185
 #: delivery_management/customer_support/page/spare_parts/spare_parts.js:198
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:359
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:137
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:143
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:150
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:160
 #: delivery_management/public/js/support_pages.bundle.js:444
@@ -9236,7 +10113,7 @@ msgstr "المطلوب"
 msgid "To the new delivery"
 msgstr "إلى التوصيل الجديد"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:145
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:151
 msgid "To the workshop"
 msgstr "إلى الورشة"
 
@@ -9248,7 +10125,7 @@ msgstr "إلى الورشة"
 #: delivery_management/delivery_management/page/ac_days/ac_days.js:93
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:33
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:122
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:246
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:252
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:41
 #: delivery_management/delivery_management/page/order_control/order_control.js:126
 #: delivery_management/delivery_management/page/sales_dashboard/sales_dashboard.js:53
@@ -9459,6 +10336,12 @@ msgstr "نوع الوحدة"
 msgid "Units"
 msgstr "الوحدات"
 
+#. Description of the 'Effective Capacity' (Int) field in DocType 'AC Day
+#. Capacity'
+#: delivery_management/delivery_management/doctype/ac_day_capacity/ac_day_capacity.json
+msgid "Units allowed on this day (override, or the default)."
+msgstr "الوحدات المسموحة في هذا اليوم (المخصصة أو الافتراضية)."
+
 #: delivery_management/delivery_management/page/driver_assignment/driver_assignment.js:386
 msgid "Units booked"
 msgstr "الوحدات المحجوزة"
@@ -9508,6 +10391,11 @@ msgstr "غير مدفوع"
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:122
 msgid "Unpaid installations"
 msgstr "تركيبات غير مدفوعة"
+
+#. Description of the 'Active' (Check) field in DocType 'Delivery Store'
+#: delivery_management/delivery_management/doctype/delivery_store/delivery_store.json
+msgid "Untick to stop cars loading here."
+msgstr "ألغِ التحديد لإيقاف تحميل السيارات من هنا."
 
 #: delivery_management/customer_support/spare_parts.py:389
 msgid "Unused spare parts back from the repair of {0} ({1})"
@@ -9577,6 +10465,10 @@ msgstr "استخدم إرجاع / استبدال لإرجاع البضاعة."
 msgid "Use global limit"
 msgstr "استخدام الحد العام"
 
+#: delivery_management/public/js/page_help.bundle.js:70
+msgid "Use it to answer the customer's 'where is my order?' call. Nothing is changed here."
+msgstr "استخدمها للرد على اتصال العميل «أين طلبي؟». لا يتغير شيء من هنا."
+
 #: delivery_management/public/js/return_tickets.bundle.js:89
 msgid "Use this time"
 msgstr "استخدام هذا الوقت"
@@ -9584,6 +10476,10 @@ msgstr "استخدام هذا الوقت"
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:515
 msgid "Use this when you could not hand over the order: the customer is not at home, does not answer or asks for another day."
 msgstr "استخدم هذا عندما لا تستطيع تسليم الطلب: العميل ليس في المنزل، أو لا يرد، أو يطلب يومًا آخر."
+
+#: delivery_management/public/js/page_help.bundle.js:163
+msgid "Used by"
+msgstr "يستخدمها"
 
 #. Description of the 'Sales Commission' (Section Break) field in DocType
 #. 'Delivery Settings'
@@ -9623,6 +10519,12 @@ msgstr "القيمة"
 #: delivery_management/public/js/return_tickets.bundle.js:204
 msgid "Value coming back"
 msgstr "القيمة الراجعة"
+
+#. Description of the 'Return Value' (Currency) field in DocType 'Return
+#. Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Value of the returned items."
+msgstr "قيمة الأصناف المرتجعة."
 
 #: delivery_management/public/js/return_tickets.bundle.js:335
 msgid "View"
@@ -9747,6 +10649,12 @@ msgstr "ما الذي يُحتسب؟"
 msgid "What is the stop for?"
 msgstr "ما الغرض من المحطة؟"
 
+#. Description of the 'Commission On' (Select) field in DocType 'Sales
+#. Commission Payment'
+#: delivery_management/delivery_management/doctype/sales_commission_payment/sales_commission_payment.json
+msgid "What the commission is calculated on."
+msgstr "ما تُحسب عليه العمولة."
+
 #: delivery_management/public/js/support_pages.bundle.js:209
 msgid "What you found, what you did..."
 msgstr "ما وجدته، وما فعلته..."
@@ -9755,6 +10663,14 @@ msgstr "ما وجدته، وما فعلته..."
 #: delivery_management/public/js/return_tickets.bundle.js:550
 msgid "When"
 msgstr "متى"
+
+#: delivery_management/public/js/page_help.bundle.js:50
+msgid "When a car loads an order at your branch instead of the main store."
+msgstr "عندما تحمّل سيارة طلبًا من فرعك بدل المخزن الرئيسي."
+
+#: delivery_management/delivery_management/page/start_here/start_here.js:125
+msgid "Where is the order?"
+msgstr "أين الطلب؟"
 
 #: delivery_management/delivery_management/page/order_control/order_control.js:240
 msgid "Where the goods are"
@@ -9766,17 +10682,39 @@ msgstr "أين البضاعة"
 msgid "Where the stock keeper keeps a customer item the driver brought back (customer not home). Only customer items."
 msgstr "حيث يحفظ أمين المخزن صنف العميل الذي أعاده السائق (العميل ليس في المنزل). أصناف العملاء فقط."
 
+#. Description of the 'Workshop Latitude' (Float) field in DocType 'Delivery
+#. Settings'
+#. Description of the 'Workshop Longitude' (Float) field in DocType 'Delivery
+#: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
+msgid "Where the workshop is on the map (pickups go there)."
+msgstr "موقع الورشة على الخريطة (الاستلامات تذهب إليها)."
+
 #. Description of the 'Workshop on the Map' (Section Break) field in DocType
 #. 'Delivery Settings'
 #: delivery_management/delivery_management/doctype/delivery_settings/delivery_settings.json
 msgid "Where the workshop is. Cars bring customers' items here after a ticket pickup and load repaired items here before a ticket return."
 msgstr "مكان الورشة. السيارات تحضر أصناف العملاء إلى هنا بعد استلام التذكرة وتحمّل الأصناف المُصلحة من هنا قبل إرجاع التذكرة."
 
+#: delivery_management/public/js/page_help.bundle.js:127
+msgid "Which driver has which delivery note. Kept in sync by Driver Assignment."
+msgstr "أي سائق لديه أي إذن تسليم. يُحدَّث من تعيين السائقين."
+
+#. Description of the 'Decided By' (Link) field in DocType 'Spare Part Request'
+#: delivery_management/customer_support/doctype/spare_part_request/spare_part_request.json
+msgid "Who approved or rejected."
+msgstr "من وافق أو رفض."
+
+#. Description of the 'Driver / AC Tech' (Link) field in DocType 'Return
+#. Request'
+#: delivery_management/delivery_management/doctype/return_request/return_request.json
+msgid "Who collects the goods. Set in Driver Assignment."
+msgstr "من يستلم البضاعة. يُحدَّد في تعيين السائقين."
+
 #: delivery_management/delivery_management/page/stock_keeper/stock_keeper.js:115
 msgid "Whole order"
 msgstr "الطلب كاملًا"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:198
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:204
 msgid "Whole order coming back"
 msgstr "الطلب كاملًا في طريق العودة"
 
@@ -9822,6 +10760,7 @@ msgid "With the customer"
 msgstr "مع العميل"
 
 #: delivery_management/api/control.py:149
+#: delivery_management/delivery_management/page/start_here/start_here.js:45
 msgid "With the driver"
 msgstr "مع السائق"
 
@@ -9829,6 +10768,7 @@ msgstr "مع السائق"
 #: delivery_management/delivery_management/doctype/car_stop/car_stop.json
 #: delivery_management/delivery_management/page/car_routes/car_routes.js:9
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:264
+#: delivery_management/delivery_management/page/start_here/start_here.js:35
 #: delivery_management/public/js/car_routes.bundle.js:86
 #: delivery_management/public/js/car_routes.bundle.js:252
 #: delivery_management/public/js/car_routes.bundle.js:302
@@ -9912,6 +10852,10 @@ msgstr "اكتب السبب."
 msgid "Write what the stop is for."
 msgstr "اكتب الغرض من المحطة."
 
+#: delivery_management/public/js/page_help.bundle.js:85
+msgid "Write what you did and mark it repaired: it goes back to the customer."
+msgstr "اكتب ما قمت به وحدّده كمُصلح: يعود إلى العميل."
+
 #: delivery_management/customer_support/spare_parts.py:246
 msgid "Write why it is rejected."
 msgstr "اكتب سبب الرفض."
@@ -9979,6 +10923,10 @@ msgstr "نعم، أعِده لوقت لاحق"
 msgid "Yes, {0} can be there at {1} ({2} unit(s)). Press \"{3}\" to book it."
 msgstr "نعم، يمكن لـ {0} أن يكون هناك الساعة {1} ({2} وحدة). اضغط \"{3}\" لحجزه."
 
+#: delivery_management/delivery_management/page/start_here/start_here.js:34
+msgid "Yes: cancel"
+msgstr "نعم: ألغِ"
+
 #: delivery_management/public/js/drivers_common.bundle.js:26
 msgid "Yesterday"
 msgstr "أمس"
@@ -10018,6 +10966,10 @@ msgstr "أنت لا ترسل من أي فرع: مستودع ملف نقطة ال
 #: delivery_management/delivery_management/page/branch_send_out/branch_send_out.js:48
 msgid "Your POS Profile's store is not on the Delivery Store list, so nothing is sent out from here."
 msgstr "مخزن ملف نقطة البيع الخاص بك ليس في قائمة مخازن التوصيل، لذا لا يُرسل شيء من هنا."
+
+#: delivery_management/public/js/page_help.bundle.js:9
+msgid "Your delivery and installation jobs, day by day, on a list and a map."
+msgstr "مهام التوصيل والتركيب الخاصة بك، يومًا بيوم، في قائمة وعلى خريطة."
 
 #: delivery_management/public/js/spare_parts.bundle.js:132
 msgid "Your list"
@@ -10071,11 +11023,11 @@ msgstr "تمت الموافقة"
 msgid "asked"
 msgstr "مطلوب"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:204
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:210
 msgid "back"
 msgstr "رجوع"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:216
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:222
 msgid "by"
 msgstr "بواسطة"
 
@@ -10096,7 +11048,7 @@ msgstr "الأقرب"
 msgid "closest rule: {0}"
 msgstr "أقرب قاعدة: {0}"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:204
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:210
 msgid "coming back"
 msgstr "في طريق العودة"
 
@@ -10108,7 +11060,7 @@ msgstr "يوم إجازة"
 msgid "default (Delivery Settings)"
 msgstr "الافتراضي (إعدادات التوصيل)"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:204
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:210
 msgid "delivered"
 msgstr "مُسلّم"
 
@@ -10137,7 +11089,7 @@ msgstr "لكل"
 msgid "full"
 msgstr "ممتلئ"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:284
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:290
 msgid "holding since {0}"
 msgstr "يحمله منذ {0}"
 
@@ -10224,7 +11176,7 @@ msgstr "فقط {0} يمكن إلغاؤها (لم تُسلَّم بعد)."
 msgid "only {0} can be returned (sold {1}, already returned {2})."
 msgstr "فقط {0} يمكن إرجاعها (المباع {1}، المُرجع مسبقًا {2})."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:204
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:210
 msgid "out"
 msgstr "خارج"
 
@@ -10411,7 +11363,7 @@ msgstr "{0} حجز في هذا اليوم"
 msgid "{0} brings the goods back (Goods in Transit). Stock keeper: scan them in (Stock Keeper → Receive back)."
 msgstr "{0} يعيد البضاعة (البضاعة قيد النقل). أمين المخزن: امسحها للإدخال (أمين المخزن ← استلام مرتجع)."
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:246
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:252
 msgid "{0} days"
 msgstr "{0} أيام"
 
@@ -10695,7 +11647,7 @@ msgstr "{0} طلب فيه أصناف مكيفات وغير مكيفات وبدو
 
 #: delivery_management/delivery_management/page/branch_send_out/branch_send_out.js:66
 #: delivery_management/delivery_management/page/delivery_schedule/delivery_schedule.js:346
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:192
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:198
 #: delivery_management/delivery_management/page/installation_statistics/installation_statistics.js:120
 #: delivery_management/delivery_management/page/order_control/order_control.js:182
 #: delivery_management/delivery_management/page/sales_statistics/sales_statistics.js:376
@@ -10715,9 +11667,9 @@ msgstr "{0} صرف رصيد {1}؛ لا يمكن إلغاؤه وحده."
 msgid "{0} parts"
 msgstr "{0} قطع"
 
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:233
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:267
-#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:284
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:239
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:273
+#: delivery_management/delivery_management/page/goods_in_transit/goods_in_transit.js:290
 msgid "{0} payments"
 msgstr "{0} دفعات"
 
@@ -10932,39 +11884,42 @@ msgstr "{0}: تم اختيار {1} رقمًا تسلسليًا لكمية {2}."
 msgid "{0}–{1} of {2}"
 msgstr "{0}–{1} من {2}"
 
-msgid "Customer Support"
-msgstr "دعم العملاء"
+#: delivery_management/public/js/page_help.bundle.js:172
+msgid "ℹ️ How this page works ▾"
+msgstr "ℹ️ كيف تعمل هذه الصفحة ▾"
 
-msgid "Orders Without Driver"
-msgstr "طلبات بدون سائق"
+#. Label of a Card Break in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "⚙️ Setup"
+msgstr "⚙️ الإعدادات"
 
-msgid "POS Invoice Salesman"
-msgstr "بائع فاتورة نقطة البيع"
+#. Label of a Card Break in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "🎧 Customer support"
+msgstr "🎧 دعم العملاء"
 
-msgid "Sales Commission Payment Details"
-msgstr "تفاصيل دفعة عمولة المبيعات"
+#. Label of a Card Break in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "💰 Money"
+msgstr "💰 المال"
 
-msgid "Show Satellite Delivery Note"
-msgstr "مذكرة تسليم شو ساتلايت"
+#. Label of a Card Break in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "📦 Store & goods"
+msgstr "📦 المخزن والبضاعة"
 
-msgid "Show Satellite Tax Invoice"
-msgstr "فاتورة ضريبية شو ساتلايت"
+#. Label of a Card Break in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "🗂 Records (made by the system)"
+msgstr "🗂 السجلات (ينشئها النظام)"
 
-msgid "Places"
-msgstr "الأماكن"
+#. Label of a Card Break in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "🚚 Plan deliveries"
+msgstr "🚚 تخطيط التوصيل"
 
-msgid "Boundaries"
-msgstr "الحدود"
-
-msgid "Jidhafs"
-msgstr "جدحفص"
-
-msgid "Nuwaidrat"
-msgstr "النويدرات"
-
-msgid "Banijamra"
-msgstr "بني جمرة"
-
-msgid "Muharraq"
-msgstr "المحرق"
+#. Label of a Card Break in the Delivery Management Workspace
+#: delivery_management/delivery_management/workspace/delivery_management/delivery_management.json
+msgid "🛒 Sell & follow orders"
+msgstr "🛒 البيع ومتابعة الطلبات"
 

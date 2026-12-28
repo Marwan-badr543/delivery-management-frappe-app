@@ -32,7 +32,7 @@ frappe.ui.form.on("Delivery Note", {
 				? __("The goods are out with the driver. The driver delivers or returns them from the Delivery Schedule page.")
 				: __("The whole order is coming back. The stock keeper receives it on the Stock Keeper page."), "blue", true);
 		}
-		if (in_store && !frm.is_new() && frappe.user.has_role(["System Manager", "Delivery Manager", "Stock Manager", "Stock User"])) {
+		if (in_store && !frm.is_new() && frappe.user.has_role(["System Manager", "Delivery Manager", "Stock Keeper"])) {
 			frm.add_custom_button(__("Send Out (Stock Keeper)"), () => frappe.set_route("stock-keeper"));
 		}
 		const ac = frm.doc.dm_delivery_type === "AC";

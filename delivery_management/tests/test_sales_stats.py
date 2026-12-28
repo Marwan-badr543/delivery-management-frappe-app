@@ -21,6 +21,8 @@ def make_user(email, roles):
 	if not frappe.db.exists("User", email):
 		frappe.get_doc({"doctype": "User", "email": email, "first_name": "DM Salesman", "send_welcome_email": 0,
 			"roles": [{"role": r} for r in roles]}).insert(ignore_permissions=True)
+	else:
+		frappe.get_doc("User", email).add_roles(*roles)
 	return email
 
 
@@ -30,7 +32,7 @@ class SalesStatsCase(OrdersTestCase):
 		# Far from today: the site's own sales of today never mix into the numbers.
 		self.today = getdate(add_days(nowdate(), 4000))
 		self.company = self.w.company.name
-		make_user(SECOND, ["Sales User"])
+		make_user(SECOND, ["Sales", "Sales User"])
 
 	# ---------------------------------------------------------------- helpers
 

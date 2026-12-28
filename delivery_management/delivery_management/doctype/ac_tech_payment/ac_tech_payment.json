@@ -39,7 +39,8 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "search_index": 1
+   "search_index": 1,
+   "description": "The AC Tech you are paying."
   },
   {
    "fieldname": "technician_name",
@@ -132,13 +133,15 @@
    "fieldtype": "Table",
    "label": "Installations",
    "options": "AC Tech Payment Item",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Installations not paid yet in the chosen dates. Each one is paid once."
   },
   {
    "fieldname": "total_units",
    "fieldtype": "Int",
    "label": "Total AC Units",
-   "read_only": 1
+   "read_only": 1,
+   "description": "AC units in this payment."
   },
   {
    "fieldname": "column_break_t",
@@ -173,7 +176,8 @@
    "label": "Journal Entry",
    "options": "Journal Entry",
    "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "description": "Made by the system when you submit."
   },
   {
    "fieldname": "amended_from",
@@ -186,7 +190,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-11-14 18:00:00.000000",
+ "modified": "2026-12-28 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "AC Tech Payment",
@@ -194,6 +198,19 @@
  "permissions": [
   {
    "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Accountant",
    "read": 1,
    "write": 1,
    "create": 1,

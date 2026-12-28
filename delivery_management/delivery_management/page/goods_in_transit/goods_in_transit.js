@@ -58,18 +58,24 @@ class GoodsInTransitPage {
 	}
 
 	async init() {
-		const [drivers, canCash] = await Promise.all([
+		const [drivers, access] = await Promise.all([
 			frappe.xcall(GIT_API + "get_drivers"),
 			frappe.xcall(GIT_API + "can_receive_cash"),
 		]);
-		this.canCash = canCash;
-		if (canCash) {
-			this.$root.find(".git-tabs").html(this.D.tabs([
-				{ key: "goods", label: __("Goods"), icon: "package" },
-				{ key: "cash", label: __("Cash with drivers"), icon: "money-coins-1" },
-			], this.tab)).on("click", "[data-tab]", (e) => this.switchTab(e.currentTarget.dataset.tab));
+		// The Accountant sees only the cash; the stock keeper only the goods; the office both.
+		this.canCash = !!access.cash;
+		this.canGoods = !!access.goods;
+		if (!this.canGoods) this.tab = "cash";
+		const tabs = [
+			this.canGoods && { key: "goods", label: __("Goods"), icon: "package" },
+			this.canCash && { key: "cash", label: __("Cash with drivers"), icon: "money-coins-1" },
+		].filter(Boolean);
+		if (tabs.length > 1) {
+			this.$root.find(".git-tabs").html(this.D.tabs(tabs, this.tab))
+				.on("click", "[data-tab]", (e) => this.switchTab(e.currentTarget.dataset.tab));
 		}
 		this.renderFilters(drivers);
+		if (!this.canGoods) this.switchTab("cash");
 	}
 
 	switchTab(tab) {

@@ -23,7 +23,8 @@
    "label": "Car Name",
    "reqd": 1,
    "unique": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "The name everyone sees, e.g. Car 1."
   },
   {
    "fieldname": "is_active",
@@ -37,7 +38,8 @@
   {
    "fieldname": "color",
    "fieldtype": "Color",
-   "label": "Map Colour"
+   "label": "Map Colour",
+   "description": "The colour of this car on the maps."
   },
   {
    "fieldname": "column_break_1",
@@ -49,7 +51,8 @@
    "label": "Shift Start",
    "reqd": 1,
    "default": "08:00:00",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "The first stop can start at this time."
   },
   {
    "fieldname": "shift_end",
@@ -57,7 +60,8 @@
    "label": "Shift End",
    "reqd": 1,
    "default": "18:00:00",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "The car must be free by this time."
   },
   {
    "fieldname": "max_units",
@@ -85,7 +89,8 @@
    "fieldtype": "Data",
    "label": "Main Driver Name",
    "fetch_from": "main_driver.full_name",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Filled from the main driver."
   },
   {
    "fieldname": "staff",
@@ -96,7 +101,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-28 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Car",
@@ -132,7 +137,7 @@
   },
   {
    "read": 1,
-   "role": "TV Driver"
+   "role": "Driver"
   },
   {
    "read": 1,
@@ -140,19 +145,19 @@
   },
   {
    "read": 1,
-   "role": "Sales User"
+   "role": "Sales"
   },
   {
    "read": 1,
-   "role": "Support Team"
+   "role": "Customer Service"
   },
   {
    "read": 1,
-   "role": "Stock User"
+   "role": "Stock Keeper"
   },
   {
    "read": 1,
-   "role": "Maintenance Technician"
+   "role": "Maintenance Tech"
   }
  ],
  "search_fields": "car_name,main_driver_name",

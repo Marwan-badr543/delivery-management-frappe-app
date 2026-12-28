@@ -50,9 +50,9 @@ TRIP_STEPS = (STEP_PICKUP, STEP_RETURN, STEP_OUT)  # a TV Driver goes to the cus
 WORKSHOP_STEPS = (STEP_TO_WORKSHOP, STEP_REPAIR, STEP_READY, STEP_RETURN)  # Maintenance Issues
 STAGE_OF_STEP = {STEP_CS: STAGE_CS, STEP_PICKUP: STAGE_TECH, STEP_READY: STAGE_CS}
 
-ROLE_CS = "Support Team"
-ROLE_TECH = "TV Driver"  # the TV Drivers make the support trips
-ROLE_MAINT = "Maintenance Technician"
+ROLE_CS = "Customer Service"
+ROLE_TECH = "Driver"  # the drivers make the support trips
+ROLE_MAINT = "Maintenance Tech"
 ADMIN_ROLE = "System Manager"
 OFFICE_ROLES = ("System Manager", "Delivery Manager")
 
@@ -123,7 +123,7 @@ def can_view(ticket, user: str | None = None) -> bool:
 		return True
 	step = ticket.get("sm_step") or STEP_CS
 	if step in (STEP_BACK, STEP_READY, STEP_RETURN, STEP_OUT) and bool(
-			{"Stock User", "Stock Manager"} & set(frappe.get_roles(user))):
+			{"Stock Keeper"} & set(frappe.get_roles(user))):
 		return True  # the stock keeper: items brought back to the main store
 	return has_role(ROLE_MAINT, user) and step not in (STEP_CS, STEP_PICKUP)
 

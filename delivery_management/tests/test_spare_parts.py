@@ -19,7 +19,7 @@ class TestSpareParts(SupportTestCase):
 	def setUp(self):
 		super().setUp()
 		self.boss = user("_dm_boss@example.com", "System Manager")
-		self.maint2 = user("_dm_maint2@example.com", "Maintenance Technician")
+		self.maint2 = user("_dm_maint2@example.com", "Maintenance Tech")
 		self.spare = warehouse("_DM Spare Parts")
 		self.settings(spare_parts_warehouse=self.spare, spare_parts_expense_account=None)
 		group = frappe.db.get_value("Item", self.w.pipe, "item_group")
@@ -103,7 +103,7 @@ class TestSpareParts(SupportTestCase):
 		name = self.ask((self.screw, 1))
 		self.assertRaises(frappe.PermissionError, self.as_, self.office, sp_api.approve, name)
 		self.assertRaises(frappe.PermissionError, self.as_, self.maint, sp_api.approve, name)
-		frappe.get_doc("User", self.boss).add_roles("Maintenance Technician")
+		frappe.get_doc("User", self.boss).add_roles("Maintenance Tech")
 		own = self.ask((self.screw, 1), who=self.boss)
 		self.as_(self.boss, sp_api.approve, own)
 		self.assertEqual(frappe.db.get_value(sp.REQ, own, "status"), "Approved")

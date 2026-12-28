@@ -79,7 +79,7 @@ class TestBranchLoad(OrdersTestCase):
 		if not frappe.db.exists("User", cashier):
 			frappe.get_doc({"doctype": "User", "email": cashier, "first_name": "Cashier", "send_welcome_email": 0,
 				"user_type": "System User"}).insert(ignore_permissions=True)
-		frappe.get_doc("User", cashier).add_roles("Sales User")
+		frappe.get_doc("User", cashier).add_roles("Sales User", "Sales")
 		frappe.set_user(cashier)
 		try:  # on no POS Profile of this branch yet
 			self.assertRaises(frappe.PermissionError, branch.get_to_send)

@@ -10,7 +10,7 @@ from frappe.utils.caching import redis_cache
 from delivery_management.api.drivers import format_address
 from delivery_management.control.log import LOG
 
-ROLES = ("System Manager", "Delivery Manager")
+ROLES = ("System Manager", "Delivery Manager", "Customer Service")  # Customer Service: read only
 
 
 def _require_office():

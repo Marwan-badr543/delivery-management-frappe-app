@@ -156,7 +156,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-28 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Car Stop",
@@ -184,7 +184,7 @@
   },
   {
    "read": 1,
-   "role": "TV Driver"
+   "role": "Driver"
   },
   {
    "read": 1,
@@ -192,19 +192,19 @@
   },
   {
    "read": 1,
-   "role": "Sales User"
+   "role": "Sales"
   },
   {
    "read": 1,
-   "role": "Support Team"
+   "role": "Customer Service"
   },
   {
    "read": 1,
-   "role": "Stock User"
+   "role": "Stock Keeper"
   },
   {
    "read": 1,
-   "role": "Maintenance Technician"
+   "role": "Maintenance Tech"
   }
  ],
  "sort_field": "start_time",

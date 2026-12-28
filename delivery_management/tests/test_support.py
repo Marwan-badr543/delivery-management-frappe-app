@@ -31,9 +31,9 @@ class SupportTestCase(OrdersTestCase):
 
 	def setUp(self):
 		super().setUp()
-		self.cs = user("_dm_cs@example.com", "Support Team")
+		self.cs = user("_dm_cs@example.com", "Customer Service")
 		self.tech1, self.tech2 = self.routes.drivers  # the main drivers of car 1 and car 2
-		self.maint = user("_dm_maint@example.com", "Maintenance Technician")
+		self.maint = user("_dm_maint@example.com", "Maintenance Tech")
 		self.office = user("_dm_office@example.com", "Delivery Manager")
 		self.phone = "39990001"
 		frappe.db.set_value("Customer", self.w.customer, "mobile_no", self.phone)
@@ -147,7 +147,7 @@ class TestCustomerService(SupportTestCase):
 
 	def test_cs_sees_only_own_tickets(self):
 		mine = self.open_ticket()
-		theirs = self.open_ticket(as_user=user("_dm_cs2@example.com", "Support Team"))
+		theirs = self.open_ticket(as_user=user("_dm_cs2@example.com", "Customer Service"))
 		rows = self.as_(self.cs, api.get_tickets, "cs")["rows"]
 		self.assertEqual([r["name"] for r in rows if r["name"] in (mine, theirs)], [mine])
 
@@ -428,7 +428,7 @@ class TestWorkshopAndReturn(SupportTestCase):
 		# The driver brings it back: still in transit until the stock keeper scans it in.
 		self.assertEqual(frappe.db.get_value("Issue", name, ["sm_step", "sm_warehouse"]), ("Back to Store", self.transit))
 		self.assertEqual(frappe.db.get_value("Serial No", serial, "warehouse"), self.transit)
-		keeper = user("_dm_keeper@example.com", "Stock User")
+		keeper = user("_dm_keeper@example.com", "Stock Keeper")
 		self.assertIn(name, [r["name"] for r in self.as_(keeper, api.get_store_items)["back"]])
 		self.assertRaises(frappe.PermissionError, self.as_, self.maint, api.receive_back, name, serial)
 		self.assertRaises(frappe.ValidationError, self.as_, keeper, api.receive_back, name, None)  # serial required
@@ -468,7 +468,7 @@ class TestWorkshopAndReturn(SupportTestCase):
 		name = self.at_pickup(sales_invoice=invoice)
 		self.out_for_return(name, serial)
 		self.as_(self.tech2, api.customer_not_home, name, "No answer")
-		keeper = user("_dm_keeper@example.com", "Stock User")
+		keeper = user("_dm_keeper@example.com", "Stock Keeper")
 		self.assertTrue(self.as_(keeper, api.get_ticket_detail, name, "store")["can"]["receive_back"])
 		self.as_(keeper, api.receive_back, name, serial)
 		self.book(name, "16:00")  # car 1 this time

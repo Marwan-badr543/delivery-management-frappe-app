@@ -86,6 +86,9 @@ def _what(row) -> str:
 def receive(names: list[str]) -> list[str]:
 	"""The office received these rows' cash: one Journal Entry per company and mode, the
 	orders logged, the rows removed. Returns the Journal Entries."""
+	# Checked here too, not only on the page API: only the accounts take drivers' cash.
+	if frappe.session.user != "Administrator" and not {"System Manager", "Accountant"} & set(frappe.get_roles()):
+		frappe.throw(_("Only the Accountant or the System Manager can see and receive drivers' cash."), frappe.PermissionError)
 	names = list(dict.fromkeys(names or []))
 	if not names:
 		frappe.throw(_("Choose the cash to receive."))

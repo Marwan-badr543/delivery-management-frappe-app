@@ -45,7 +45,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "The sale the customer brings items back from."
   },
   {
    "fieldname": "sales_order",
@@ -193,7 +194,8 @@
    "fieldtype": "Link",
    "label": "Refund Mode",
    "options": "Mode of Payment",
-   "read_only": 1
+   "read_only": 1,
+   "description": "How the cash refund was paid."
   },
   {
    "fieldname": "credit_amount",
@@ -213,7 +215,8 @@
    "fieldtype": "Link",
    "label": "Credit Note",
    "options": "Sales Invoice",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Made by the system."
   },
   {
    "fieldname": "column_break_d",
@@ -239,11 +242,12 @@
    "hidden": 1,
    "unique": 1,
    "no_copy": 1,
-   "read_only": 1
+   "read_only": 1,
+   "description": "Internal: stops the same return being made twice."
   }
  ],
  "in_create": 1,
- "modified": "2026-10-27 10:45:46.446895",
+ "modified": "2026-12-28 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Customer Return",
@@ -257,21 +261,14 @@
    "export": 1
   },
   {
-   "role": "Accounts Manager",
+   "role": "Accountant",
    "read": 1,
    "report": 1,
    "print": 1,
    "export": 1
   },
   {
-   "role": "Accounts User",
-   "read": 1,
-   "report": 1,
-   "print": 1,
-   "export": 1
-  },
-  {
-   "role": "Sales User",
+   "role": "Sales",
    "read": 1,
    "report": 1,
    "print": 1,
@@ -285,7 +282,7 @@
    "export": 1
   },
   {
-   "role": "Stock User",
+   "role": "Stock Keeper",
    "read": 1,
    "report": 1,
    "print": 1,

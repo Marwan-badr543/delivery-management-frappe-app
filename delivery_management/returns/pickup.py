@@ -49,8 +49,8 @@ GOODS, AC = "Goods", "AC"
 # The ways the driver can give the money back (Mode of Payment names; made by returns.setup).
 REFUND_MODES = ("Cash", "Bank", "Benefit", "Floos")
 ADDRESS = ("area", "block_no", "road_no", "building_no", "address")
-OFFICE_ROLES = ("System Manager", "Delivery Manager", "Support Team")
-STOCK_ROLES = ("System Manager", "Stock Manager", "Stock User")
+OFFICE_ROLES = ("System Manager", "Delivery Manager", "Customer Service")
+STOCK_ROLES = ("System Manager", "Stock Keeper")
 MAX_SIGNATURE_BYTES = 2 * 1024 * 1024
 EPSILON = 1e-6
 

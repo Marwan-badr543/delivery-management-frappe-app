@@ -20,8 +20,8 @@ from frappe.utils import cint, getdate
 from delivery_management.stats import branches as branch_utils
 from delivery_management.stats import sales
 
-MANAGER_ROLES = ("System Manager", "Sales Manager", "Accounts Manager")
-PAGE_ROLES = MANAGER_ROLES + ("Sales User",)
+MANAGER_ROLES = ("System Manager", "Sales Manager", "Accountant")
+PAGE_ROLES = MANAGER_ROLES + ("Sales",)
 HANDOFF_SECONDS = 60 * 60  # how long a finished run waits for the page to fetch it
 EVENT = "dm_sales_stats"
 

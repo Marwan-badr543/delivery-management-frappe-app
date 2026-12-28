@@ -30,7 +30,7 @@ from delivery_management.slots.cart import profile_cart
 from delivery_management.slots.settings import get_settings
 
 ROLE_AC = "AC Tech"
-ROLE_TV = "TV Driver"
+ROLE_TV = "Driver"
 DRIVER_ROLES = (ROLE_AC, ROLE_TV)
 TYPE_AC = "AC"
 TYPE_NON_AC = "Non AC"
@@ -238,7 +238,7 @@ def check_assignable(dn, driver: str, user: str | None = None) -> None:
 		frappe.throw(_("User {0} is not enabled.").format(driver))
 	role = ROLE_FOR_TYPE[order_type]
 	if role not in frappe.get_roles(driver):
-		label = _("AC Tech") if order_type == TYPE_AC else _("TV Driver")
+		label = _("AC Tech") if order_type == TYPE_AC else _("Driver")
 		frappe.throw(_("{0} is not a {1}. Give the user the {2} role first.").format(driver, label, role))
 	day, time, _area = schedule_of(dn)
 	if not day:

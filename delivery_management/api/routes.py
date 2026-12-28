@@ -20,8 +20,8 @@ from delivery_management.routes import engine, osrm, stores
 from delivery_management.routes import orders as route_orders
 
 # Who may ask for suggested times and see the maps.
-READ_ROLES = {"System Manager", "Delivery Manager", "Sales User", "Sales Manager", "Support Team", "TV Driver",
-	"AC Tech", "Stock User", "Stock Manager", "Technician", "Maintenance Technician", "Accounts User"}
+READ_ROLES = {"System Manager", "Delivery Manager", "Sales", "Sales Manager", "Customer Service", "Driver",
+	"AC Tech", "Stock Keeper", "Maintenance Tech", "Accountant"}
 
 
 def _require_reader():

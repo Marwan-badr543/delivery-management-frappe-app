@@ -1,6 +1,6 @@
 """Endpoints of the Stock Keeper and Goods in Transit pages (``transit.service``).
 
-The stock keeper (Stock User / Stock Manager) and the delivery office (System Manager /
+The Stock Keeper and the delivery office (System Manager /
 Delivery Manager) send an order's goods out with its driver and receive them back.
 """
 
@@ -10,20 +10,21 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
+from delivery_management import roles as R
 from delivery_management.api.drivers import format_address
 from delivery_management.drivers import assignment as asg
 from delivery_management.drivers.delivery_note import RETURNED
 from delivery_management.transit import cash
 from delivery_management.transit import service as transit
 
-ROLES = ("System Manager", "Delivery Manager", "Stock Manager", "Stock User")
-CASH_ROLES = ("System Manager", "Delivery Manager", "Accounts Manager")
+ROLES = (R.SYSTEM_MANAGER, R.DELIVERY_MANAGER, R.STOCK_KEEPER)
+CASH_ROLES = (R.SYSTEM_MANAGER, R.ACCOUNTANT)  # drivers' cash: never the Delivery Manager
 DN = "Delivery Note"
 
 
 def _require_cash_office():
 	if frappe.session.user != "Administrator" and not set(CASH_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("Only the delivery office or the accounts can receive drivers' cash."), frappe.PermissionError)
+		frappe.throw(_("Only the Accountant or the System Manager can see and receive drivers' cash."), frappe.PermissionError)
 
 
 def _require_stock_keeper():
@@ -218,7 +219,8 @@ def _group(rows) -> dict[str, list]:
 
 @frappe.whitelist()
 def get_drivers():
-	_require_stock_keeper()
+	if not (_has(ROLES) or _has(CASH_ROLES)):
+		_require_stock_keeper()
 	return sorted({d.user: d for d in asg.drivers_for(asg.TYPE_NON_AC) + asg.drivers_for(asg.TYPE_AC)}.values(),
 		key=lambda d: (d.full_name or "").lower())
 
@@ -236,9 +238,17 @@ def receive(transit_name, scans, reserve_again=0):
 
 
 @frappe.whitelist()
-def can_receive_cash() -> bool:
-	_require_stock_keeper()
-	return frappe.session.user == "Administrator" or bool(set(CASH_ROLES) & set(frappe.get_roles()))
+def can_receive_cash() -> dict:
+	"""What the Goods in Transit page shows: the goods (stock keeper, delivery office), the cash
+	(Accountant, System Manager)."""
+	access = {"goods": _has(ROLES), "cash": _has(CASH_ROLES)}
+	if not (access["goods"] or access["cash"]):
+		_require_stock_keeper()
+	return access
+
+
+def _has(roles) -> bool:
+	return frappe.session.user == "Administrator" or bool(set(roles) & set(frappe.get_roles()))
 
 
 @frappe.whitelist()

@@ -1,4 +1,5 @@
 [pre_model_sync]
+delivery_management.patches.role_profiles
 
 [post_model_sync]
 delivery_management.patches.backfill_delivery_note_schedule

@@ -213,7 +213,7 @@ def require_sender(ticket) -> None:
 			frappe.PermissionError)
 
 
-STOCK_ROLES = ("System Manager", "Delivery Manager", "Stock Manager", "Stock User")
+STOCK_ROLES = ("System Manager", "Delivery Manager", "Stock Keeper")
 
 
 def is_stock_keeper(user: str | None = None) -> bool:

@@ -97,7 +97,8 @@
    "in_standard_filter": 1,
    "label": "Status",
    "options": "Open\nCompleted\nCancelled",
-   "permlevel": 1
+   "permlevel": 1,
+   "description": "Open until the AC Tech has visited."
   },
   {
    "fieldname": "address_section",
@@ -155,7 +156,8 @@
    "fieldname": "rooms",
    "fieldtype": "Table",
    "label": "Rooms",
-   "options": "AC Site Check Room"
+   "options": "AC Site Check Room",
+   "description": "One row per room: size and the AC recommended."
   },
   {
    "fieldname": "notes",
@@ -166,11 +168,12 @@
    "fieldname": "check_time",
    "fieldtype": "Time",
    "label": "Check Time",
-   "permlevel": 1
+   "permlevel": 1,
+   "description": "The time of the visit."
   }
  ],
  "links": [],
- "modified": "2026-10-20 12:00:00.000000",
+ "modified": "2026-12-28 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "AC Site Check",
@@ -207,7 +210,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Sales User",
+   "role": "Sales",
    "share": 1,
    "write": 1
   },
@@ -235,7 +238,7 @@
   {
    "permlevel": 1,
    "read": 1,
-   "role": "Sales User",
+   "role": "Sales",
    "write": 1
   },
   {

@@ -41,7 +41,7 @@ class DeliverySchedulePage {
 		this.isManager = frappe.user.has_role(["System Manager", "Delivery Manager"]) || frappe.session.user === "Administrator";
 		const saved = D.prefs("schedule");
 		// A driver with only one of the two roles starts on his own tab.
-		const onlyAc = !this.isManager && frappe.user.has_role("AC Tech") && !frappe.user.has_role("TV Driver");
+		const onlyAc = !this.isManager && frappe.user.has_role("AC Tech") && !frappe.user.has_role("Driver");
 		// Maintenance visits (support tickets) go with the TV / Non AC orders (the old Maintenance tab).
 		this.tab = saved.tab === "ac" || (!saved.tab && onlyAc) ? "ac" : "tv";
 		this.pageSize = saved.pageSize || 20;
@@ -349,7 +349,7 @@ class DeliverySchedulePage {
 		this.$root.find("[data-next]").prop("disabled", this.pageNo >= pages - 1);
 		const $tbody = this.$root.find(".dd-table tbody");
 		if (!slice.length) {
-			$tbody.html(D.emptyRow(7, __("Nothing here"), __("No order or maintenance visit is booked or out in this date range.")));
+			$tbody.html(D.emptyRow(7, __("Nothing here"), __("No order or maintenance visit is booked or out in this date range. Jobs appear here after a delivery day is booked and a driver is assigned.")));
 			return;
 		}
 		const S = window.dm_support;

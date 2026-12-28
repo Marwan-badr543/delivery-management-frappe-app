@@ -96,7 +96,7 @@ class StockKeeperPage {
 		this.$root.find(`[data-count="${this.tab}"]`).text(rows.length + returns.length);
 		if (!rows.length && !returns.length) {
 			$tbody.html(D.emptyRowDated(send ? 6 : 5, __("Nothing here"),
-				send ? __("No order with a driver is waiting in the store.") : __("Nothing is coming back."), send && !!this.f.work_date));
+				send ? __("No order with a driver is waiting in the store. Orders appear here once Driver Assignment gives them a driver.") : __("Nothing is coming back. Goods appear here when a customer does not take them."), send && !!this.f.work_date));
 			return;
 		}
 		$tbody.html(rows.map((r) => send ? `

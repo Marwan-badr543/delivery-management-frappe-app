@@ -1,7 +1,7 @@
 {
  "app": "delivery_management",
  "charts": [],
- "content": "[{\"id\": \"u8jzPde0Ig\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Today &amp; Attention</b></span>\", \"col\": 12}}, {\"id\": \"xLd6GncfBA\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Non AC Deliveries Today\", \"col\": 3}}, {\"id\": \"epfJBd0Kh8\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"AC Installations Today\", \"col\": 3}}, {\"id\": \"oOOL8dKLzd\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Without Driver\", \"col\": 3}}, {\"id\": \"ocJ2isAjIh\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Without Order Type\", \"col\": 3}}, {\"id\": \"KtJ0RlgLKO\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Overdue Deliveries\", \"col\": 3}}, {\"id\": \"mxgJTeKdNn\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Overdue AC Installations\", \"col\": 3}}, {\"id\": \"FRIBXuDL7D\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Delivered This Month\", \"col\": 3}}, {\"id\": \"xtpYlSXpfK\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Delivery Orders\", \"col\": 3}}, {\"id\": \"tHF4vUCsMe\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Support Tickets\", \"col\": 3}}, {\"id\": \"hGAkWvj7FA\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open AC Site Checks\", \"col\": 3}}, {\"id\": \"c9QeWJKY40\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"uvSwMFLZDe\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Pages</b></span>\", \"col\": 12}}, {\"id\": \"1f8rESQedU\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Delivery Schedule\", \"col\": 3}}, {\"id\": \"dmStockKeeper\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Keeper\", \"col\": 3}}, {\"id\": \"dmBranchOut\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Branch Send Out\", \"col\": 3}}, {\"id\": \"dmGoodsTransit\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Goods in Transit\", \"col\": 3}}, {\"id\": \"dmOrderCtrl\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Order Control\", \"col\": 3}}, {\"id\": \"dmCarRoutes\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Car Routes\", \"col\": 3}}, {\"id\": \"StPKR0CsTy\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Driver Assignment\", \"col\": 3}}, {\"id\": \"4Qwb8DwkNh\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"AC Days\", \"col\": 3}}, {\"id\": \"sAlDashB0a\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Dashboard\", \"col\": 3}}, {\"id\": \"FdnXsiVpzz\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Installation Statistics\", \"col\": 3}}, {\"id\": \"63FfkCzJr4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Statistics\", \"col\": 3}}, {\"id\": \"i0B3JrTAwR\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Support Tickets\", \"col\": 3}}, {\"id\": \"oaF1Llqsaj\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Maintenance Issues\", \"col\": 3}}, {\"id\": \"dmSpareSc01\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Spare Parts\", \"col\": 3}}, {\"id\": \"AIxNKu8iS2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"AC Site Check\", \"col\": 3}}, {\"id\": \"G8NPRVdD53\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Delivery Note\", \"col\": 3}}, {\"id\": \"X83RZJzzzz\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Delivery Settings\", \"col\": 3}}, {\"id\": \"gEOzdmenCk\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"hvMdgaKjIg\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Masters &amp; Setup</b></span>\", \"col\": 12}}, {\"id\": \"8xNbe3nNyj\", \"type\": \"card\", \"data\": {\"card_name\": \"Delivery\", \"col\": 3}}, {\"id\": \"Oq9wMxEhh2\", \"type\": \"card\", \"data\": {\"card_name\": \"Capacity\", \"col\": 3}}, {\"id\": \"FDEEtfjgVv\", \"type\": \"card\", \"data\": {\"card_name\": \"Customer Service\", \"col\": 3}}, {\"id\": \"dmPayCard01\", \"type\": \"card\", \"data\": {\"card_name\": \"Payments\", \"col\": 3}}, {\"id\": \"VqE1SkHbn8\", \"type\": \"card\", \"data\": {\"card_name\": \"Reports & Setup\", \"col\": 3}}]",
+ "content": "[{\"id\": \"smEhMfYaxn\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>How the work flows</b></span>\", \"col\": 12}}, {\"id\": \"0ivqJGD36Z\", \"type\": \"paragraph\", \"data\": {\"text\": \"1. Sell (POS) &nbsp;\\u2192&nbsp; 2. Book the day: <a href=\\\"/desk/car-routes\\\">Car Routes</a> / <a href=\\\"/desk/ac-days\\\">AC Days</a> &nbsp;\\u2192&nbsp; 3. Assign: <a href=\\\"/desk/driver-assignment\\\">Driver Assignment</a> &nbsp;\\u2192&nbsp; 4. Load: <a href=\\\"/desk/stock-keeper\\\">Stock Keeper</a> / <a href=\\\"/desk/branch-send-out\\\">Branch Send Out</a> &nbsp;\\u2192&nbsp; 5. Deliver &amp; collect: <a href=\\\"/desk/delivery-schedule\\\">Delivery Schedule</a> &nbsp;\\u2192&nbsp; 6. Cash &amp; returns back: <a href=\\\"/desk/goods-in-transit\\\">Goods in Transit</a> &nbsp;\\u2192&nbsp; 7. Pay: <a href=\\\"/desk/sales-statistics\\\">Commission</a> / <a href=\\\"/desk/ac-tech-payment\\\">AC Techs</a>\", \"col\": 12}}, {\"id\": \"oq9iuG2LDF\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Start here\", \"col\": 3}}, {\"id\": \"VlJmMWbUxX\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"7Yue1vDbxE\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Today &amp; Attention</b></span>\", \"col\": 12}}, {\"id\": \"xLd6GncfBA\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Non AC Deliveries Today\", \"col\": 3}}, {\"id\": \"epfJBd0Kh8\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"AC Installations Today\", \"col\": 3}}, {\"id\": \"oOOL8dKLzd\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Without Driver\", \"col\": 3}}, {\"id\": \"ocJ2isAjIh\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Without Order Type\", \"col\": 3}}, {\"id\": \"KtJ0RlgLKO\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Overdue Deliveries\", \"col\": 3}}, {\"id\": \"mxgJTeKdNn\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Overdue AC Installations\", \"col\": 3}}, {\"id\": \"FRIBXuDL7D\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Delivered This Month\", \"col\": 3}}, {\"id\": \"xtpYlSXpfK\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Delivery Orders\", \"col\": 3}}, {\"id\": \"tHF4vUCsMe\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Support Tickets\", \"col\": 3}}, {\"id\": \"hGAkWvj7FA\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open AC Site Checks\", \"col\": 3}}, {\"id\": \"BiaDeZGURL\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"x5Z9Olq9WG\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Pages</b></span>\", \"col\": 12}}, {\"id\": \"8rYNkJNyeV\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Delivery Schedule\", \"col\": 3}}, {\"id\": \"7mvJjcUmOz\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Car Routes\", \"col\": 3}}, {\"id\": \"8xklQOzd7t\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"AC Days\", \"col\": 3}}, {\"id\": \"mcVMpZ4bbu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Driver Assignment\", \"col\": 3}}, {\"id\": \"WBgfFeCuyG\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Keeper\", \"col\": 3}}, {\"id\": \"De2ZCWBxOv\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Branch Send Out\", \"col\": 3}}, {\"id\": \"d7af8E3190\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Goods in Transit\", \"col\": 3}}, {\"id\": \"K13UKImwIe\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Order Control\", \"col\": 3}}, {\"id\": \"u8qOE13cIz\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Support Tickets\", \"col\": 3}}, {\"id\": \"ZeBjhgj2EA\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Maintenance Issues\", \"col\": 3}}, {\"id\": \"1lAK1F73sB\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Spare Parts\", \"col\": 3}}, {\"id\": \"SMLpiSjUoY\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Dashboard\", \"col\": 3}}, {\"id\": \"VGusoQgFIE\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Statistics\", \"col\": 3}}, {\"id\": \"R2NmCwfWiI\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Installation Statistics\", \"col\": 3}}, {\"id\": \"19X7DKQ0Fx\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"NhGNM2HP4m\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Everything, by job</b></span>\", \"col\": 12}}, {\"id\": \"jueUeFHrT8\", \"type\": \"card\", \"data\": {\"card_name\": \"\\ud83d\\uded2 Sell & follow orders\", \"col\": 4}}, {\"id\": \"VIZ3H1mDBn\", \"type\": \"card\", \"data\": {\"card_name\": \"\\ud83d\\ude9a Plan deliveries\", \"col\": 4}}, {\"id\": \"gSPDVrnZVL\", \"type\": \"card\", \"data\": {\"card_name\": \"\\ud83d\\udce6 Store & goods\", \"col\": 4}}, {\"id\": \"PE8Kg2SmCr\", \"type\": \"card\", \"data\": {\"card_name\": \"\\ud83c\\udfa7 Customer support\", \"col\": 4}}, {\"id\": \"Sh1sLXWOaZ\", \"type\": \"card\", \"data\": {\"card_name\": \"\\ud83d\\udcb0 Money\", \"col\": 4}}, {\"id\": \"LybWh02PYM\", \"type\": \"card\", \"data\": {\"card_name\": \"\\u2699\\ufe0f Setup\", \"col\": 4}}, {\"id\": \"4BIr2LodMH\", \"type\": \"card\", \"data\": {\"card_name\": \"\\ud83d\\uddc2 Records (made by the system)\", \"col\": 4}}]",
  "creation": "2026-12-03 12:41:31.040943",
  "custom_blocks": [],
  "docstatus": 0,
@@ -16,10 +16,98 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Delivery",
-   "link_count": 12,
+   "label": "🛒 Sell & follow orders",
+   "link_count": 5,
    "onboard": 0,
    "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Order Control",
+   "link_count": 0,
+   "link_to": "order-control",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Sales Order",
+   "link_count": 0,
+   "link_to": "Sales Order",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Delivery Note",
+   "link_count": 0,
+   "link_to": "Delivery Note",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Sales Dashboard",
+   "link_count": 0,
+   "link_to": "sales-dashboard",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Sales Statistics",
+   "link_count": 0,
+   "link_to": "sales-statistics",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "🚚 Plan deliveries",
+   "link_count": 5,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Car Routes",
+   "link_count": 0,
+   "link_to": "car-routes",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "AC Days",
+   "link_count": 0,
+   "link_to": "ac-days",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Driver Assignment",
+   "link_count": 0,
+   "link_to": "driver-assignment",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
   },
   {
    "hidden": 0,
@@ -30,6 +118,24 @@
    "link_type": "Page",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Installation Statistics",
+   "link_count": 0,
+   "link_to": "installation-statistics",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "📦 Store & goods",
+   "link_count": 5,
+   "onboard": 0,
+   "type": "Card Break"
   },
   {
    "hidden": 0,
@@ -64,56 +170,6 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Order Control",
-   "link_count": 0,
-   "link_to": "order-control",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Car Routes",
-   "link_count": 0,
-   "link_to": "car-routes",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Driver Assignment",
-   "link_count": 0,
-   "link_to": "driver-assignment",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Delivery Note",
-   "link_count": 0,
-   "link_to": "Delivery Note",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Sales Order",
-   "link_count": 0,
-   "link_to": "Sales Order",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
    "label": "Delivery Transit",
    "link_count": 0,
    "link_to": "Delivery Transit",
@@ -124,9 +180,9 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Driver Schedule",
+   "label": "Serial No",
    "link_count": 0,
-   "link_to": "Driver Schedule",
+   "link_to": "Serial No",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -134,86 +190,8 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Driver Cash",
-   "link_count": 0,
-   "link_to": "Driver Cash",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Capacity",
-   "link_count": 6,
-   "onboard": 0,
-   "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "AC Days",
-   "link_count": 0,
-   "link_to": "ac-days",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Delivery Area",
-   "link_count": 0,
-   "link_to": "Delivery Area",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Delivery Car",
-   "link_count": 0,
-   "link_to": "Delivery Car",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Delivery Store",
-   "link_count": 0,
-   "link_to": "Delivery Store",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "AC Day Capacity",
-   "link_count": 0,
-   "link_to": "AC Day Capacity",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Delivery Slot Reservation",
-   "link_count": 0,
-   "link_to": "Delivery Slot Reservation",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Customer Service",
-   "link_count": 9,
+   "label": "🎧 Customer support",
+   "link_count": 8,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -244,16 +222,6 @@
    "link_count": 0,
    "link_to": "spare-parts",
    "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Spare Part Request",
-   "link_count": 0,
-   "link_to": "Spare Part Request",
-   "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
   },
@@ -300,10 +268,40 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Payments",
-   "link_count": 2,
+   "label": "Spare Part Request",
+   "link_count": 0,
+   "link_to": "Spare Part Request",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "💰 Money",
+   "link_count": 5,
    "onboard": 0,
    "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Goods in Transit (cash)",
+   "link_count": 0,
+   "link_to": "goods-in-transit",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Driver Cash",
+   "link_count": 0,
+   "link_to": "Driver Cash",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   },
   {
    "hidden": 0,
@@ -328,44 +326,6 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Reports & Setup",
-   "link_count": 7,
-   "onboard": 0,
-   "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Sales Dashboard",
-   "link_count": 0,
-   "link_to": "sales-dashboard",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Installation Statistics",
-   "link_count": 0,
-   "link_to": "installation-statistics",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Sales Statistics",
-   "link_count": 0,
-   "link_to": "sales-statistics",
-   "link_type": "Page",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
    "label": "Sales Evaluation",
    "link_count": 0,
    "link_to": "Sales Evaluation",
@@ -376,12 +336,10 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Order Log",
-   "link_count": 0,
-   "link_to": "Order Log",
-   "link_type": "DocType",
+   "label": "⚙️ Setup",
+   "link_count": 6,
    "onboard": 0,
-   "type": "Link"
+   "type": "Card Break"
   },
   {
    "hidden": 0,
@@ -396,15 +354,113 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Serial No",
+   "label": "Delivery Car",
    "link_count": 0,
-   "link_to": "Serial No",
+   "link_to": "Delivery Car",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Delivery Store",
+   "link_count": 0,
+   "link_to": "Delivery Store",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Delivery Area",
+   "link_count": 0,
+   "link_to": "Delivery Area",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "AC Day Capacity",
+   "link_count": 0,
+   "link_to": "AC Day Capacity",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Car Blocked Time",
+   "link_count": 0,
+   "link_to": "Car Blocked Time",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "🗂 Records (made by the system)",
+   "link_count": 5,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Car Stop",
+   "link_count": 0,
+   "link_to": "Car Stop",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Car Route",
+   "link_count": 0,
+   "link_to": "Car Route",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Delivery Slot Reservation",
+   "link_count": 0,
+   "link_to": "Delivery Slot Reservation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Driver Schedule",
+   "link_count": 0,
+   "link_to": "Driver Schedule",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Order Log",
+   "link_count": 0,
+   "link_to": "Order Log",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
   }
  ],
- "modified": "2026-12-27 23:00:00.000000",
+ "modified": "2026-12-28 16:30:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Management",
@@ -458,27 +514,15 @@
  "sequence_id": 30.0,
  "shortcuts": [
   {
+   "color": "Green",
+   "label": "Start here",
+   "link_to": "start-here",
+   "type": "Page"
+  },
+  {
    "color": "Blue",
    "label": "Delivery Schedule",
    "link_to": "delivery-schedule",
-   "type": "Page"
-  },
-  {
-   "color": "Orange",
-   "label": "Stock Keeper",
-   "link_to": "stock-keeper",
-   "type": "Page"
-  },
-  {
-   "color": "Orange",
-   "label": "Goods in Transit",
-   "link_to": "goods-in-transit",
-   "type": "Page"
-  },
-  {
-   "color": "Blue",
-   "label": "Order Control",
-   "link_to": "order-control",
    "type": "Page"
   },
   {
@@ -489,76 +533,74 @@
   },
   {
    "color": "Blue",
-   "label": "Driver Assignment",
-   "link_to": "driver-assignment",
-   "type": "Page"
-  },
-  {
-   "color": "Blue",
    "label": "AC Days",
    "link_to": "ac-days",
    "type": "Page"
   },
   {
    "color": "Blue",
-   "label": "Sales Dashboard",
-   "link_to": "sales-dashboard",
+   "label": "Driver Assignment",
+   "link_to": "driver-assignment",
    "type": "Page"
   },
   {
-   "color": "Blue",
-   "label": "Installation Statistics",
-   "link_to": "installation-statistics",
-   "type": "Page"
-  },
-  {
-   "color": "Blue",
-   "label": "Sales Statistics",
-   "link_to": "sales-statistics",
-   "type": "Page"
-  },
-  {
-   "color": "Blue",
-   "label": "Support Tickets",
-   "link_to": "support-tickets",
-   "type": "Page"
-  },
-  {
-   "color": "Blue",
-   "label": "Maintenance Issues",
-   "link_to": "maintenance-issues",
-   "type": "Page"
-  },
-  {
-   "color": "Cyan",
-   "label": "AC Site Check",
-   "link_to": "AC Site Check",
-   "stats_filter": "{\"status\":\"Open\"}",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "label": "Delivery Note",
-   "link_to": "Delivery Note",
-   "stats_filter": "{\"docstatus\":0}",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "label": "Delivery Settings",
-   "link_to": "Delivery Settings",
-   "type": "DocType"
-  },
-  {
-   "color": "Blue",
-   "label": "Spare Parts",
-   "link_to": "spare-parts",
+   "color": "Orange",
+   "label": "Stock Keeper",
+   "link_to": "stock-keeper",
    "type": "Page"
   },
   {
    "color": "Orange",
    "label": "Branch Send Out",
    "link_to": "branch-send-out",
+   "type": "Page"
+  },
+  {
+   "color": "Orange",
+   "label": "Goods in Transit",
+   "link_to": "goods-in-transit",
+   "type": "Page"
+  },
+  {
+   "color": "Cyan",
+   "label": "Order Control",
+   "link_to": "order-control",
+   "type": "Page"
+  },
+  {
+   "color": "Purple",
+   "label": "Support Tickets",
+   "link_to": "support-tickets",
+   "type": "Page"
+  },
+  {
+   "color": "Purple",
+   "label": "Maintenance Issues",
+   "link_to": "maintenance-issues",
+   "type": "Page"
+  },
+  {
+   "color": "Purple",
+   "label": "Spare Parts",
+   "link_to": "spare-parts",
+   "type": "Page"
+  },
+  {
+   "color": "Yellow",
+   "label": "Sales Dashboard",
+   "link_to": "sales-dashboard",
+   "type": "Page"
+  },
+  {
+   "color": "Yellow",
+   "label": "Sales Statistics",
+   "link_to": "sales-statistics",
+   "type": "Page"
+  },
+  {
+   "color": "Yellow",
+   "label": "Installation Statistics",
+   "link_to": "installation-statistics",
    "type": "Page"
   }
  ],

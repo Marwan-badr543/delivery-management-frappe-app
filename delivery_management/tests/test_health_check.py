@@ -239,8 +239,8 @@ class TestPickupHealth(PickupTestCase):
 		from delivery_management.api import return_requests as rr_api
 
 		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
-		cs = user("_dm.rr.cs@example.com", "Support Team")
-		other = user("_dm.rr.other@example.com", "TV Driver")
+		cs = user("_dm.rr.cs@example.com", "Customer Service")
+		other = user("_dm.rr.other@example.com", "Driver")
 		try:
 			frappe.set_user(cs)
 			name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])  # CS makes (and books) it

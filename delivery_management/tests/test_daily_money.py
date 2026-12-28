@@ -232,7 +232,7 @@ class TestDailyCommission(DailyCase):
 
 	def setUp(self):
 		super().setUp()
-		_ss.make_user(_ss.SECOND, ["Sales User"])
+		_ss.make_user(_ss.SECOND, ["Sales", "Sales User"])
 		self.today = getdate(add_days(nowdate(), 4000))
 		self.company = self.w.company.name
 		frappe.db.set_value("Item", self.w.pipe, "dm_small_item", 1)

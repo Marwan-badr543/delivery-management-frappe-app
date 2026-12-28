@@ -12,7 +12,7 @@ from frappe.utils import getdate
 
 from delivery_management.stats import dashboard
 
-PAGE_ROLES = ("System Manager", "Sales Manager", "Accounts Manager")
+PAGE_ROLES = ("System Manager", "Sales Manager", "Accountant")
 HANDOFF_SECONDS = 60 * 60
 EVENT = "dm_sales_dashboard"
 

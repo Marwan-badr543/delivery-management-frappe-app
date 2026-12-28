@@ -30,7 +30,7 @@ class TestACSiteCheck(DeliveryTestCase):
 		self.assertEqual(frappe.db.count("Customer", {"mobile_no": "39990002"}), 1)
 
 	def test_tech_needs_ac_tech_role(self):
-		other = user("_dm.tv1@example.com", "TV Driver")
+		other = user("_dm.tv1@example.com", "Driver")
 		self.assertRaises(frappe.ValidationError, self.check, "39990003", ac_tech=other)
 
 	def test_ac_tech_sees_only_his_checks(self):

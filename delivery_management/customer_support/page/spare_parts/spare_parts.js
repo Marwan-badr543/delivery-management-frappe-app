@@ -169,7 +169,7 @@ class SparePartsPage {
 		const value = r.rows.reduce((s, x) => s + (+x.stock_value || 0), 0);
 		this.$root.find("[data-count-label]").text(`${D.esc(r.warehouse)} · ${__("{0} parts", [r.rows.length])} · ${S.money(value)}`);
 		this.$root.find('[data-count="store"]').text(r.rows.length);
-		if (!r.rows.length) return $tbody.html(D.emptyRow(5, __("Empty"), __("No part in the Spare Parts Store.")));
+		if (!r.rows.length) return $tbody.html(D.emptyRow(5, __("Empty"), __("No part in the Spare Parts Store. Use 'Add parts to the store' to add some.")));
 		$tbody.html(r.rows.map((x) => `
 			<tr>
 				<td data-label="${__("Part")}"><b>${D.esc(x.item_name)}</b><span class="dd-sub">${D.esc(x.item_code)}${+x.has_serial_no ? " · " + __("serial") : ""}</span></td>
