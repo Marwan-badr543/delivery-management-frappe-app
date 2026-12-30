@@ -138,7 +138,8 @@ def collect(ticket, amount, mode_of_payment: str) -> dict:
 def ensure_setup():
 	"""``after_migrate``: the non-stock item "TV Repair" and a Repair Income account
 	(4120, under Direct Income) in each company."""
-	if not frappe.db.exists("Item", ITEM):
+	# A new site has no "Nos" until the setup wizard is done; the next migrate adds the item.
+	if not frappe.db.exists("Item", ITEM) and frappe.db.exists("UOM", "Nos"):
 		group = "Services" if frappe.db.exists("Item Group", "Services") else \
 			frappe.db.get_value("Item Group", {"is_group": 1, "parent_item_group": ["in", ["", None]]})
 		frappe.get_doc({"doctype": "Item", "item_code": ITEM, "item_name": ITEM, "item_group": group,

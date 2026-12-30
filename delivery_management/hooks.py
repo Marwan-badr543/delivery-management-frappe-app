@@ -284,11 +284,6 @@ doctype_js = {
 }
 doctype_list_js = {"Delivery Note": "public/js/delivery_note_list.js"}
 
-fixtures = [
-	# Paid TV repairs post here (customer_support/repair_bill.py).
-	{"dt": "Account", "filters": [["name", "=", "4120 - Repair Income - SHD"]]},
-]
-
 permission_query_conditions = {
 	"Issue": "delivery_management.customer_support.permissions.get_permission_query_conditions",
 	"AC Site Check": "delivery_management.delivery_management.doctype.ac_site_check.ac_site_check.get_permission_query_conditions",

@@ -514,7 +514,7 @@ def send_out(name, serial_no=None):
 @frappe.whitelist()
 def get_transit_items():
 	"""Customer items in the transit store: fetched from the customer, or out for return."""
-	if not (t.is_office() or t.has_role(t.ROLE_MAINT)):
+	if not (t.is_office() or t.has_role(t.ROLE_MAINT) or flow.is_stock_keeper()):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return _rows(["sm_step in %(steps)s"], {"steps": (t.STEP_TO_WORKSHOP, t.STEP_OUT, t.STEP_BACK)}, "modified desc")
 

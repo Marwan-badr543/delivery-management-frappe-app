@@ -1,0 +1,23 @@
+name: Notify deploy
+
+# Tells erp-16-deploy-megahome to build and deploy.
+# development = test server, master = production
+on:
+  push:
+    branches: [development, master]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send app, branch and commit
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}
+        run: |
+          gh api repos/Marwan-badr543/erp-16-deploy-megahome/dispatches \
+            -f event_type=app-updated \
+            -f "client_payload[app]=delivery_management" \
+            -f "client_payload[branch]=$GITHUB_REF_NAME" \
+            -f "client_payload[commit]=$GITHUB_SHA"
