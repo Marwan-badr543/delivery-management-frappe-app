@@ -271,6 +271,8 @@ ignore_links_on_delete = ["Order Log", "Delivery Slot Reservation", "Car Stop"]
 after_install = "delivery_management.install.after_install"
 # A fresh test site (CI): the setup wizard, like the real company (Bahrain, BHD).
 before_tests = "delivery_management.tests.ci_setup.before_tests"
+# The company is made by the setup wizard, after install: make the stores etc. then.
+setup_wizard_complete = "delivery_management.install.after_setup_wizard"
 after_migrate = [
 	"delivery_management.install.after_migrate",
 	"delivery_management.returns.setup.ensure_refund_modes",

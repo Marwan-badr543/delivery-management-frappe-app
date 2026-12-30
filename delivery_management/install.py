@@ -460,6 +460,8 @@ DEFAULT_STORES = [
 def ensure_default_stores():
 	company = frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
 	if not company:
+		# A fresh site: the setup wizard makes the company later and runs this again (after_setup_wizard).
+		print("Delivery Management: no company yet, the stores are made after the setup wizard")
 		return
 	has_main = frappe.db.exists("Delivery Store", {"is_main": 1})
 	for name, wh_name, is_main, lat, lng in DEFAULT_STORES:
@@ -476,6 +478,10 @@ def ensure_default_stores():
 		frappe.get_doc({"doctype": "Delivery Store", "store_name": name, "warehouse": warehouse,
 			"is_main": 1 if is_main and not has_main else 0, "is_active": 1, "latitude": lat,
 			"longitude": lng}).insert(ignore_permissions=True)
+	if not frappe.db.get_single_value("Delivery Settings", "main_warehouse"):
+		main = frappe.db.get_value("Delivery Store", {"is_main": 1}, "warehouse")
+		if main:
+			frappe.db.set_single_value("Delivery Settings", "main_warehouse", main)
 
 
 def ensure_car_units():
@@ -514,3 +520,11 @@ def after_migrate():
 	remove_old_pages()
 	ensure_delivery_note_print_format()
 	ensure_indexes()
+
+
+def after_setup_wizard(args=None):
+	"""A fresh site has no company when the app is installed and migrated, so the stores, accounts
+	and settings that need one are skipped. The setup wizard has just made the company: run the
+	same steps as a migrate now (each only adds what is missing)."""
+	for method in frappe.get_hooks("after_migrate", app_name="delivery_management"):
+		frappe.get_attr(method)()
