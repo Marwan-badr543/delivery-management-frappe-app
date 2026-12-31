@@ -19,6 +19,12 @@ def before_tests():
 		"company_name": "_DM CI Home", "company_abbr": "CIH", "chart_of_accounts": "Standard",
 		"fy_start_date": f"{year}-01-01", "fy_end_date": f"{year}-12-31",
 	})
+	# Stock Settings of the real site that a new site does not have: serial numbers on, kept in the
+	# plain Serial No fields, and an order reserves quantities, never serials.
+	stock = frappe.get_single("Stock Settings")
+	stock.update({"enable_serial_and_batch_no_for_item": 1, "use_serial_batch_fields": 1,
+		"auto_reserve_serial_and_batch": 0})
+	stock.save(ignore_permissions=True)
 	# The tests post up to 30 months back (commission months) and book years ahead.
 	for y in range(year - 3, year + 2):
 		if not frappe.db.exists("Fiscal Year", {"year_start_date": f"{y}-01-01"}):

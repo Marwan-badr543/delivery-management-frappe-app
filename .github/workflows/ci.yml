@@ -1,17 +1,19 @@
-# Tests on every push to master and every pull request.
+# Tests on every push to development. If all of them pass, the test server gets the new version.
+# A merge to master does not run them again: notify-deploy.yml sends it to production.
 #
 #   unit         the car-route maths, no database: seconds
 #   integration  the whole app on a fresh site (MariaDB + Redis in Docker), split over 4 machines
+#   deploy       tells erp-16-deploy-megahome to build and deploy to the test server
 #
-# Secret needed (Settings > Secrets and variables > Actions):
+# Secrets needed (Settings > Secrets and variables > Actions):
 #   POSAWESOME_TOKEN  a GitHub token that can read Marwan-badr543/custom-pos-awsome-frappe
+#   DEPLOY_REPO_TOKEN a GitHub token that can write to Marwan-badr543/erp-16-deploy-megahome
 
 name: CI
 
 on:
   push:
-    branches: [master]
-  pull_request:
+    branches: [development]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -75,8 +77,9 @@ jobs:
           bench set-config -g redis_cache redis://127.0.0.1:13000
           bench set-config -g redis_queue redis://127.0.0.1:11000
           bench set-config -g redis_socketio redis://127.0.0.1:13000
+          bench set-config -gp server_script_enabled 1   # as on the servers; a test makes a Server Script
           bench get-app --skip-assets --branch version-16 erpnext
-          bench get-app --skip-assets --branch develop posawesome \
+          bench get-app --skip-assets --branch development posawesome \
             "https://x-access-token:${{ secrets.POSAWESOME_TOKEN }}@github.com/Marwan-badr543/custom-pos-awsome-frappe.git"
           bench get-app --skip-assets delivery_management "$GITHUB_WORKSPACE/app"
       - name: Test site
@@ -94,3 +97,21 @@ jobs:
         working-directory: /home/runner/bench
         # Modules dealt over the 4 machines biggest first (balanced by size, not by file count).
         run: python apps/delivery_management/delivery_management/dev/run_tests_parallel.py --sites test_site --shard ${{ matrix.container }}/4
+
+  # Runs only if every job above passed.
+  deploy:
+    name: Deploy to the test server
+    needs: [unit, integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Send app, branch and commit
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}
+        run: |
+          gh api repos/Marwan-badr543/erp-16-deploy-megahome/dispatches \
+            -f event_type=app-updated \
+            -f "client_payload[app]=delivery_management" \
+            -f "client_payload[branch]=$GITHUB_REF_NAME" \
+            -f "client_payload[commit]=$GITHUB_SHA"

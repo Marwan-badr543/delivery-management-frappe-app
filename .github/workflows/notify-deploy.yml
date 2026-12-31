@@ -1,10 +1,10 @@
-name: Notify deploy
+name: Deploy to production
 
-# Tells erp-16-deploy-megahome to build and deploy.
-# development = test server, master = production
+# A merge to master tells erp-16-deploy-megahome to build and deploy to production.
+# The test server is in ci.yml: it is updated only after the tests pass.
 on:
   push:
-    branches: [development, master]
+    branches: [master]
 
 permissions: {}
 
