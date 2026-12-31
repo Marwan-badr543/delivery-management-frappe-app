@@ -69,6 +69,9 @@ jobs:
           node-version: 24
       - name: System packages
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mariadb-client libmariadb-dev
+      # The new MariaDB client insists on TLS, which the MariaDB 10.11 service does not offer.
+      - name: Database client without TLS
+        run: printf '[client]\nskip-ssl-verify-server-cert\n' > ~/.my.cnf
       - name: Bench
         run: |
           pip install frappe-bench
