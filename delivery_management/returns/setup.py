@@ -1,6 +1,7 @@
-"""``after_migrate``: the ways a driver gives a return's money back, with their accounts.
+"""``after_migrate``: the money ways (Modes of Payment) Cash, Bank, Benefit and Floos, with their
+accounts, so a fresh site has them. The Treasury and the returns offer every enabled Mode of Payment.
 
-Cash, Bank, Benefit and Floos. What exists is kept as it is (names match without case);
+What exists is kept as it is (names match without case);
 only what is missing is made:
 * the Mode of Payment;
 * for each company with no account on it: Cash → the company's cash account; the others →

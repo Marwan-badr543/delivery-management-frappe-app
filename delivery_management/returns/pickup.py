@@ -7,24 +7,19 @@
 2. **Assigned** — a TV Driver (goods) or an AC Tech (AC), in Driver Assignment, with the same
    busy / daily-unit checks as orders.
 3. **Collected** — at the door the driver checks each item (serials) and takes it, or leaves
-   it. What he takes is good: there is no condition check. In one step, as he leaves:
-   * a Return Delivery Note (an order) or a Credit Note with stock (a branch sale) brings the
-     goods into the **Transit store** (Goods in Transit);
-   * the Credit Note clears what the customer still owes; the rest is his credit;
-   * if the customer took the money (the driver ticks it, picks the way and the customer
-     signs), a Payment Entry pays the credit from that way's own account (Cash from the company
-     cash account, nothing is held by the driver). The signature goes on the ticket, the Credit
-     Note and the return note. Not taken:
-     the credit stays open on the Credit Note, management pays it later.
-4. **Done** — the stock keeper scans the goods into the Main store (Stock Keeper page).
+   it. No document and no money: the goods are still the customer's.
+4. **Done** — on the Stock Keeper page the stock keeper checks each item (serials scanned):
+   * **Accepted** (Main store) or **Damaged** (Damaged store): the return is made now (Credit
+     Note, Return Delivery Note into that store, the debt cleared) and a **Treasury Request**
+     pays the customer (any way, whatever he paid with);
+   * **Refused**: the item enters the Customer Items Store at zero value and a support ticket
+     waits in Customer Service ("Ready for Return") to book the trip back.
 
 Not home: the time is freed and the ticket goes back to **New**: Customer Service books a new
 time. Cancelled: only before it is collected; the time is freed.
 """
 
 from __future__ import annotations
-
-import base64
 
 import frappe
 from frappe import _
@@ -45,13 +40,12 @@ RR = "Return Request"
 SI = "Sales Invoice"
 NEW, BOOKED, ASSIGNED, COLLECTED, DONE, CANCELLED = "New", "Booked", "Assigned", "Collected", "Done", "Cancelled"
 OPEN = (NEW, BOOKED, ASSIGNED)
+# Units on these tickets are held (not returnable twice): until the stock keeper decides.
+HELD = (NEW, BOOKED, ASSIGNED, COLLECTED)
 GOODS, AC = "Goods", "AC"
-# The ways the driver can give the money back (Mode of Payment names; made by returns.setup).
-REFUND_MODES = ("Cash", "Bank", "Benefit", "Floos")
 ADDRESS = ("area", "block_no", "road_no", "building_no", "address")
 OFFICE_ROLES = ("System Manager", "Delivery Manager", "Customer Service")
 STOCK_ROLES = ("System Manager", "Stock Keeper")
-MAX_SIGNATURE_BYTES = 2 * 1024 * 1024
 EPSILON = 1e-6
 
 
@@ -90,13 +84,6 @@ def _require_status(req, *allowed):
 
 def _log(event, req, **kw):
 	log.add(event, sales_order=req.sales_order, sales_invoice=req.sales_invoice, reference=(RR, req.name), **kw)
-
-
-def refund_modes() -> list[str]:
-	"""The enabled refund ways, in the order of ``REFUND_MODES`` (names as saved)."""
-	found = {m.lower(): m for m in frappe.get_all("Mode of Payment", filters={"enabled": 1,
-		"name": ["in", REFUND_MODES]}, pluck="name")}
-	return [found[m.lower()] for m in REFUND_MODES if m.lower() in found]
 
 
 # ---------------------------------------------------------------------------
@@ -371,24 +358,16 @@ def cancel(name: str, reason: str | None = None) -> None:
 # ---------------------------------------------------------------------------
 
 
-def collect(name: str, lines: list, took_money=0, refund_mode: str | None = None, signature: str | None = None) -> dict:
+def collect(name: str, lines: list) -> dict:
 	"""``lines``: ``[{si_detail, serial_nos, refused, refuse_reason}]`` — each item taken (its
-	serials checked) or left at the customer. ``took_money``: the customer got his money now,
-	by ``refund_mode`` (Cash / Bank / Benefit / Floos), and signed (``signature``: a PNG data
-	URL). Nothing taken: back to New."""
-	from delivery_management.api.drivers import _with_full_rights
-
+	serials checked) or left at the customer. No document and no money at the door: the goods
+	are still the customer's until the stock keeper accepts them (``receive``). Nothing taken:
+	back to New."""
 	req = _lock(name)
 	_require_driver_or_office(req)
 	_require_status(req, ASSIGNED)
-	took_money = cint(took_money)
-	if took_money:
-		if refund_mode not in refund_modes():
-			frappe.throw(_("Choose how the customer got the money: {0}.").format(", ".join(refund_modes())))
-		if not signature:
-			frappe.throw(_("The customer signs that he got the money."))
 	given = {frappe._dict(r).si_detail: frappe._dict(r) for r in lines or []}
-	plan_lines, left = [], []
+	taken, left = [], []
 	for row in req.items:
 		g = given.get(row.si_detail)
 		if not g:
@@ -407,34 +386,24 @@ def collect(name: str, lines: list, took_money=0, refund_mode: str | None = None
 			frappe.throw(_("{0}: scan exactly the serials of this return ({1}).").format(
 				row.item_code, ", ".join(sorted(wanted))), title=_("Serial numbers"))
 		row.refused, row.refuse_reason, row.collected_qty = 0, None, row.qty
-		plan_lines.append({"si_detail": row.si_detail, "returned_qty": row.qty, "serial_nos": list(serials)})
+		taken.append(row)
 
-	if not plan_lines:
+	if not taken:
 		driver = req.driver
 		_free_time(req, went=True)
 		req.update({"status": NEW, "driver": None, "driver_name": None, "delivery_date": None, "delivery_time": None,
 			"ac_date": None})
 		req.save(ignore_permissions=True)
 		_log("Return refused", req, driver=driver, note="; ".join(f"{r.item_code}: {r.refuse_reason}" for r in left))
-		return {"status": NEW, "refund": 0}
+		return {"status": NEW}
 
-	with _with_full_rights():
-		result = _collect_goods(req, plan_lines, refund_mode if took_money else None)
 	if req.kind == GOODS:
 		_finish_stop(req)
-	req.update({"status": COLLECTED, "collected_on": now_datetime(), "customer_took_money": took_money, **result})
-	if took_money:
-		# The customer's signature stays on the ticket, the Credit Note and the return notes.
-		content = _signature_content(signature)
-		req.refund_signature = _attach_signature(RR, req.name, content, f"refund_signature_{req.name}.png", "refund_signature")
-		for doctype, doc in [(SI, req.credit_note)] + [("Delivery Note", n) for n in (req.return_notes or "").split()]:
-			if doc:
-				_attach_signature(doctype, doc, content, f"signature_{req.name}.png")
+	entry = _to_transit(req, taken)
+	req.update({"status": COLLECTED, "collected_on": now_datetime(), "transit_entry": entry})
 	req.save(ignore_permissions=True)
-	_log("Return collected", req, driver=req.driver, amount=flt(req.return_value),
-		note="; ".join(f"{r.item_code} left: {r.refuse_reason}" for r in left) or None)
-	return {"status": COLLECTED, "refund": flt(req.refund_amount), "refund_mode": req.refund_mode,
-		"credit": flt(result.get("open_credit")), "credit_note": req.credit_note}
+	_log("Return collected", req, driver=req.driver, note="; ".join(f"{r.item_code} left: {r.refuse_reason}" for r in left) or None)
+	return {"status": COLLECTED}
 
 
 def _finish_stop(req) -> None:
@@ -447,133 +416,183 @@ def _finish_stop(req) -> None:
 	route_engine.mark_done(stop)
 
 
-def _collect_goods(req, plan_lines, refund_mode: str | None) -> dict:
-	"""The documents of the pickup: goods into the Transit store, the Credit Note, the debt
-	cleared, and the refund when the customer took it."""
-	from delivery_management.transit.service import stores
-
-	_main, transit = stores()
-	frappe.db.sql("select name from `tabSales Invoice` where name = %s for update", req.sales_invoice)
-	si = frappe.get_doc(SI, req.sales_invoice)
-	sale = service.get_sale(si.name, lock=True, exclude_request=req.name)
-	plan = service._plan(sale, plan_lines)
-	owed = flt(sale["outstanding_amount"])
-	profile = frappe._dict(name=si.pos_profile, posa_cash_mode_of_payment=None)
-	cn = service._credit_note(si, plan, transit, None, profile, 0, owed)
-	cn.remarks = _("Return pickup {0}: {1}").format(req.name, req.reason or "")
-	tv_accounts.remove_from_sale(si.name, sale["sales_order"], tv_accounts.tv_units(
-		[{"item_code": p.item_code, "qty": p.returned_qty, "conversion_factor": p.conversion_factor} for p in plan]))
-	return_notes = [] if cint(si.update_stock) else service._return_delivered(plan, transit)
-	cn.submit()
-	service._clear_debt(si.name, cn.name)
-	if sale["sales_order"]:
-		service.settle_order(sale["sales_order"])
-	credit = -flt(frappe.db.get_value(SI, cn.name, "outstanding_amount"))
-	refund_entry, refund = None, 0
-	if refund_mode and credit > 0.0005:
-		refund = flt(credit, 3)
-		refund_entry = _refund(req, cn.name, refund, refund_mode)
-	return {"credit_note": cn.name, "return_notes": "\n".join(return_notes) or None, "refund_entry": refund_entry,
-		"refund_mode": refund_mode if refund_entry else None, "refund_amount": refund,
-		"open_credit": max(credit - refund, 0)}
-
-
-def _refund(req, credit_note: str, amount: float, mode: str) -> str:
-	"""Pay the customer (Debtors ← the way's own account). Cash comes straight out of the
-	company's cash account: nothing is held by the driver and nothing waits in Goods in Transit."""
-	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
-	from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
-
-	pe = get_payment_entry(SI, credit_note)
-	pe.set("references", [])
-	pe.append("references", {"reference_doctype": SI, "reference_name": credit_note, "allocated_amount": -amount})
-	pe.mode_of_payment = mode
-	pe.paid_from = get_bank_cash_account(mode, req.company)["account"]
-	pe.paid_from_account_currency = frappe.get_cached_value("Account", pe.paid_from, "account_currency")
-	pe.paid_amount = pe.received_amount = amount
-	pe.update({"reference_no": req.name, "reference_date": frappe.utils.nowdate(),
-		"remarks": _("Refund of return pickup {0}, paid by {1} at the door").format(req.name, req.driver_name or req.driver)})
-	pe.flags.ignore_permissions = True
-	pe.insert()
-	pe.submit()
-	log.add("Refund", sales_order=req.sales_order, sales_invoice=req.sales_invoice, amount=amount,
-		mode_of_payment=mode, driver=req.driver, reference=("Payment Entry", pe.name))
-	return pe.name
-
-
-def _signature_content(data_url: str) -> bytes:
-	data = data_url.split(",", 1)[1] if "," in data_url[:100] else data_url
-	content = base64.b64decode(data)
-	if len(content) > MAX_SIGNATURE_BYTES:
-		frappe.throw(_("The signature is too large."))
-	return content
-
-
-def _attach_signature(doctype: str, name: str, content: bytes, filename: str, field: str | None = None) -> str:
-	file = frappe.get_doc({"doctype": "File", "file_name": filename, "attached_to_doctype": doctype,
-		"attached_to_name": name, "attached_to_field": field, "content": content, "is_private": 1})
-	file.flags.ignore_permissions = True
-	file.insert()
-	return file.file_url
-
-
 # ---------------------------------------------------------------------------
-# 5. Receive (stock keeper)
+# 5. Receive (stock keeper): accept into the Main store, accept as damaged, or refuse
 # ---------------------------------------------------------------------------
 
-
-def stock_lines(req) -> list[dict]:
-	"""What came back into the Transit store, one line per stock item (a bundle by its parts)."""
-	merged: dict[str, dict] = {}
-
-	def add(code, qty, serials):
-		line = merged.setdefault(code, {"item_code": code, "item_name": frappe.get_cached_value("Item", code, "item_name"),
-			"qty": 0, "serials": []})
-		line["qty"] += qty
-		line["serials"] += serials
-
-	for row in req.items:
-		if not flt(row.collected_qty):
-			continue
-		serials = (row.serial_nos or "").split()
-		parts = service._bundle_parts(row.item_code)
-		if parts:
-			items = dict(frappe.get_all("Serial No", filters={"name": ["in", serials or [""]]},
-				fields=["name", "item_code"], as_list=True))
-			for code, per in parts.items():
-				if frappe.get_cached_value("Item", code, "is_stock_item"):
-					add(code, flt(row.collected_qty) * per, [s for s in serials if items.get(s) == code])
-		elif frappe.get_cached_value("Item", row.item_code, "is_stock_item"):
-			cf = flt(frappe.db.get_value("Sales Invoice Item", row.si_detail, "conversion_factor")) or 1
-			add(row.item_code, flt(row.collected_qty) * cf, serials)
-	for line in merged.values():
-		line["has_serial_no"] = bool(line["serials"])
-	return list(merged.values())
+ACCEPT, DAMAGED, REFUSE = "Accepted", "Damaged", "Refused"
 
 
-def receive(name: str, scans: dict | None = None) -> str:
-	"""The stock keeper scans every serial that came back; the goods move from the Transit
-	store into the Main store. Returns the Stock Entry."""
+def receive(name: str, decisions: list) -> dict:
+	"""``decisions``: one per **unit** taken: ``[{si_detail, decision (Accepted / Damaged / Refused),
+	serial_nos (that unit's serials), reason}]``. Every unit of the ticket is decided, with its serials.
+
+	* Accepted / Damaged: the unit leaves the Customer Items Transit Store (zero value) and the
+	  return is made now (Credit Note, Return Delivery Note into the Main or the Damaged store, the
+	  debt cleared, the order settled) and, if the customer has money to get, a Treasury Request.
+	* Refused: the unit stays the customer's: it moves (zero value) into the Customer Items Store
+	  and a support ticket waits in Customer Service ("Ready for Return") to give it back."""
 	from delivery_management.api.drivers import _with_full_rights
-	from delivery_management.transit.service import stores
 
 	require_stock()
 	req = _lock(name)
-	_require_status(req, COLLECTED)
-	main, transit = stores()
-	scans = scans or {}
+	if req.kind == AC and req.status == ASSIGNED:
+		# The AC Tech brings the AC straight to the stock keeper: he takes all of it.
+		for row in req.items:
+			row.collected_qty, row.refused = row.qty, 0
+		req.collected_on = now_datetime()
+	else:
+		_require_status(req, COLLECTED)
+	if req.credit_note and not req.get("treasury_requests"):
+		return _receive_old(req, decisions)
+	per_row: dict[str, list] = {}
+	for d in decisions or []:
+		d = frappe._dict(d)
+		if d.decision not in (ACCEPT, DAMAGED, REFUSE):
+			frappe.throw(_("Accept, accept as damaged or refuse every unit."))
+		if d.decision == REFUSE and not (d.reason or "").strip():
+			frappe.throw(_("Say why each refused unit is refused."))
+		d.serial_nos = [s.strip() for s in (d.serial_nos if isinstance(d.serial_nos, list) else (d.serial_nos or "").split()) if s.strip()]
+		per_row.setdefault(d.si_detail, []).append(d)
+	groups: dict[str, dict] = {}  # {store: {si_detail: {qty, serials}}}
+	refused, transit_out = [], []
+	for row in req.items:
+		qty = flt(row.collected_qty)
+		if not qty:
+			continue
+		units = per_row.get(row.si_detail) or []
+		label = row.item_name or row.item_code
+		if len(units) != int(round(qty)):
+			frappe.throw(_("{0}: decide each of the {1} unit(s).").format(label, int(round(qty))))
+		wanted = (row.serial_nos or "").split()
+		got = [s for u in units for s in u.serial_nos]
+		if wanted and sorted(got) != sorted(wanted):
+			frappe.throw(_("{0}: scan exactly the serials that came back ({1}).").format(
+				label, ", ".join(wanted)), title=_("Serial numbers"))
+		if wanted:
+			# Each unit carries its own serials: one per serialised part (a bundle: each part's).
+			need, of_item = unit_parts(row.item_code), serial_items(wanted)
+			for u in units:
+				have: dict[str, int] = {}
+				for sn in u.serial_nos:
+					have[of_item.get(sn)] = have.get(of_item.get(sn), 0) + 1
+				if have != need:
+					frappe.throw(_("{0}: each unit needs its own serials ({1}).").format(label,
+						", ".join(f"{c} × {q}" for c, q in need.items())), title=_("Serial numbers"))
+		counts = {}
+		for u in units:
+			counts[u.decision] = counts.get(u.decision, 0) + 1
+			transit_out.append((row, u))
+			if u.decision == REFUSE:
+				refused.append((row, u))
+			else:
+				store = _main_store() if u.decision == ACCEPT else _damaged_store()
+				g = groups.setdefault(store, {}).setdefault(row.si_detail, {"qty": 0, "serials": []})
+				g["qty"] += 1
+				g["serials"] += u.serial_nos
+		row.decision = ", ".join(f"{_(k)} {v}" for k, v in counts.items())
+		row.decision_reason = "; ".join(u.reason.strip() for u in units if (u.reason or "").strip()) or None
+
+	credit_notes, notes, requests, tickets = [], [], [], []
+	with _with_full_rights() as user:  # the stock keeper: the Treasury sees who asked
+		if req.get("transit_entry"):
+			# Out of the customer items transit store (zero value) before the real return / the give-back.
+			_zero_move(req, "Material Issue", [(row, u) for row, u in transit_out if u.decision != REFUSE], None)
+			_zero_move(req, "Material Transfer", refused, _customer_store())
+		for store, lines in groups.items():
+			result = _return_goods(req, [{"si_detail": k, "returned_qty": v["qty"], "serial_nos": v["serials"]}
+				for k, v in lines.items()], store, user)
+			credit_notes.append(result["credit_note"])
+			notes += result["return_notes"]
+			if result["treasury_request"]:
+				requests.append(result["treasury_request"])
+		for row, u in refused:
+			tickets += _give_back_ticket(req, row, u, moved=bool(req.get("transit_entry")))
+	req.update({"status": DONE, "received_on": now_datetime(), "received_by": frappe.session.user,
+		"credit_note": "\n".join(credit_notes) or None, "return_notes": "\n".join(notes) or None,
+		"treasury_requests": "\n".join(requests) or None, "support_tickets": "\n".join(tickets) or None})
+	req.save(ignore_permissions=True)
+	_log("Return received", req, note="; ".join(f"{r.item_code}: {r.decision}" + (f" ({r.decision_reason})" if r.decision_reason else "")
+		for r in req.items if r.get("decision")))
+	return {"credit_notes": credit_notes, "treasury_requests": requests, "support_tickets": tickets}
+
+
+def _customer_transit() -> str:
+	from delivery_management.customer_support import flow
+
+	return flow._transit()
+
+
+def _customer_store() -> str:
+	from delivery_management.customer_support import flow
+
+	return flow.main_store()
+
+
+def _to_transit(req, rows) -> str | None:
+	"""At collection: the goods taken are still the customer's. They enter the Customer Items
+	Transit Store at zero value (like support items), with their serials: no return document."""
+	from delivery_management.api.drivers import _with_full_rights
+
+	units = [(row, frappe._dict(serial_nos=(row.serial_nos or "").split(), qty=flt(row.collected_qty))) for row in rows]
+	with _with_full_rights():
+		return _zero_move(req, "Material Receipt", units, _customer_transit(), whole=True)
+
+
+def _zero_move(req, purpose: str, units, target: str | None, whole: bool = False) -> str | None:
+	"""One zero-value Stock Entry for ``units`` (``(row, unit)``): from the Customer Items Transit
+	Store (not for a receipt) to ``target`` (none for an issue). A bundle moves by its parts."""
+	source = None if purpose == "Material Receipt" else _customer_transit()
+	items = []
+	for row, u in units:
+		qty = flt(u.get("qty")) if whole else 1
+		for code, serial in _units(row.item_code, qty, u.serial_nos):
+			items.append({"item_code": code, "qty": 1, "s_warehouse": source, "t_warehouse": target,
+				"basic_rate": 0, "allow_zero_valuation_rate": 1, "conversion_factor": 1,
+				"use_serial_batch_fields": 1 if serial else 0, "serial_no": serial or ""})
+	if not items:
+		return None
+	se = frappe.get_doc({"doctype": "Stock Entry", "stock_entry_type": purpose, "purpose": purpose,
+		"company": frappe.db.get_value("Warehouse", source or target, "company"), "remarks": _("Return pickup {0}: customer's goods, not our stock").format(req.name),
+		"items": items})
+	se.flags.ignore_permissions = True
+	se.insert()
+	se.submit()
+	return se.name
+
+
+def _receive_old(req, decisions) -> dict:
+	"""A ticket collected before the stock keeper's check existed: its Credit Note and Return
+	Delivery Note are made and its goods are in the Transit store. Accepted or damaged only:
+	one Material Transfer from the Transit store into the Main or the Damaged store."""
+	from delivery_management.api.drivers import _with_full_rights
+	from delivery_management.transit.service import stores
+
+	_main, transit = stores()
+	# The dialog sends one decision per unit: an old ticket is decided per line (one transfer).
+	given: dict = {}
+	for d in decisions or []:
+		d = frappe._dict(d)
+		g = given.setdefault(d.si_detail, frappe._dict(d, reasons=[]))
+		if g.decision != d.decision:
+			frappe.throw(_("This ticket was credited at the door: give all units of an item the same decision."))
+		if (d.reason or "").strip():
+			g.reasons.append(d.reason.strip())
+	for g in given.values():
+		g.reason = "; ".join(g.reasons)
 	rows = []
-	for line in stock_lines(req):
-		if line["serials"]:
-			got = [s.strip() for s in scans.get(line["item_code"]) or [] if s and s.strip()]
-			if sorted(got) != sorted(line["serials"]):
-				frappe.throw(_("{0}: scan exactly the serials that came back ({1}).").format(
-					line["item_code"], ", ".join(line["serials"])), title=_("Serial numbers"))
-		rows.append({"item_code": line["item_code"], "qty": line["qty"], "s_warehouse": transit, "t_warehouse": main,
-			"conversion_factor": 1, "serial_no": "\n".join(line["serials"]) or None,
-			"use_serial_batch_fields": 1 if line["serials"] else 0})
-	if not rows:
-		frappe.throw(_("Nothing to receive."))
+	for row in req.items:
+		if not flt(row.collected_qty):
+			continue
+		g = given.get(row.si_detail)
+		if not g or g.decision not in (ACCEPT, DAMAGED):
+			frappe.throw(_("{0} was already credited at the door: accept it or accept it as damaged.").format(
+				row.item_name or row.item_code))
+		row.decision, row.decision_reason = g.decision, (g.reason or "").strip() or None
+		target = _main_store() if g.decision == ACCEPT else _damaged_store()
+		for code, serial in _units(row.item_code, flt(row.collected_qty), (row.serial_nos or "").split()):
+			rows.append({"item_code": code, "qty": 1, "s_warehouse": transit, "t_warehouse": target,
+				"conversion_factor": 1, "serial_no": serial, "use_serial_batch_fields": 1 if serial else 0})
 	with _with_full_rights():
 		se = frappe.get_doc({"doctype": "Stock Entry", "stock_entry_type": "Material Transfer",
 			"purpose": "Material Transfer", "company": req.company,
@@ -585,7 +604,102 @@ def receive(name: str, scans: dict | None = None) -> str:
 		"received_by": frappe.session.user})
 	req.save(ignore_permissions=True)
 	_log("Return received", req)
-	return se.name
+	return {"credit_notes": [req.credit_note], "treasury_requests": [], "support_tickets": []}
+
+
+def _main_store() -> str:
+	from delivery_management.routes.stores import main_store
+
+	return main_store().warehouse
+
+
+def _damaged_store() -> str:
+	store = frappe.db.get_single_value("Delivery Settings", "damaged_warehouse")
+	if not store:
+		frappe.throw(_("Set the Damaged Store in Delivery Settings (Support tab) first."))
+	return store
+
+
+def _return_goods(req, plan_lines, store: str, user: str) -> dict:
+	"""The return of the accepted goods: Credit Note, Return Delivery Notes (an order) or stock on
+	the Credit Note (a branch sale) into ``store``, the debt cleared, the order settled, and a
+	Treasury Request for the customer's money."""
+	from delivery_management.treasury.service import request_refund
+
+	frappe.db.sql("select name from `tabSales Invoice` where name = %s for update", req.sales_invoice)
+	si = frappe.get_doc(SI, req.sales_invoice)
+	sale = service.get_sale(si.name, lock=True, exclude_request=req.name)
+	plan = service._plan(sale, plan_lines)
+	owed = flt(sale["outstanding_amount"])
+	profile = frappe._dict(name=si.pos_profile, posa_cash_mode_of_payment=None)
+	cn = service._credit_note(si, plan, store, None, profile, 0, owed)
+	cn.remarks = _("Return pickup {0}: {1}").format(req.name, req.reason or "")
+	tv_accounts.remove_from_sale(si.name, sale["sales_order"], tv_accounts.tv_units(
+		[{"item_code": p.item_code, "qty": p.returned_qty, "conversion_factor": p.conversion_factor} for p in plan]))
+	return_notes = [] if cint(si.update_stock) else service._return_delivered(plan, store)
+	cn.submit()
+	service._clear_debt(si.name, cn.name)
+	if sale["sales_order"]:
+		service.settle_order(sale["sales_order"])
+	request = request_refund(source="Stock Keeper", credit_note=cn.name, return_request=req.name, requested_by=user,
+		return_notes=return_notes, note=_("Return pickup {0} accepted by the stock keeper: {1}").format(req.name, req.reason or ""))
+	return {"credit_note": cn.name, "return_notes": return_notes, "treasury_request": request}
+
+
+def _give_back_ticket(req, row, unit, moved: bool) -> list[str]:
+	"""A refused unit goes back to the customer: a support ticket per stock unit (a bundle by its
+	parts), its item in the Customer Items Store (zero value, not our stock), waiting for Customer
+	Service to book the trip back (step Ready for Return)."""
+	from delivery_management.customer_support import flow
+	from delivery_management.customer_support import tickets as t
+
+	made = []
+	for item_code, serial in _units(row.item_code, 1, unit.serial_nos):
+		name = t.create_ticket({
+			"subject": _("Refused return {0}: give back to the customer").format(req.name),
+			"description": _("The stock keeper refused this returned item: {0}").format(unit.reason),
+			"customer_phone": req.phone, "customer": req.customer, "sales_invoice": req.sales_invoice,
+			"item_code": item_code, "serial_no": serial,
+			"area": req.area, "block_no": req.block_no, "road_no": req.road_no, "building_no": req.building_no,
+			"address": req.address, "latitude": req.latitude, "longitude": req.longitude,
+		})
+		ticket = frappe.get_doc(t.ISSUE, name)
+		if moved:
+			ticket.sm_warehouse = flow.main_store()  # moved there with the others
+		else:
+			flow._move(ticket, "Material Receipt", None, flow.main_store(), serial)
+		flow._set_step(ticket, t.STEP_READY)
+		t._save(ticket)
+		t.add_note(ticket, _("Refused return"), _("In the Customer Items Store. Book a time to give it back."))
+		made.append(name)
+	return made
+
+
+def _units(item_code: str, qty: float, serials: list[str]) -> list[tuple[str, str | None]]:
+	"""``(item, serial)`` per stock unit: a bundle by its parts (each part's serials), an item by
+	its serials, else one per unit."""
+	parts = service._bundle_parts(item_code) or {item_code: 1}
+	of_item = dict(frappe.get_all("Serial No", filters={"name": ["in", serials or [""]]}, fields=["name", "item_code"],
+		as_list=True))
+	units = []
+	for code, per in parts.items():
+		if not frappe.get_cached_value("Item", code, "is_stock_item"):
+			continue
+		mine = [s for s in serials if of_item.get(s) == code]
+		units += [(code, s) for s in mine] if mine else [(code, None)] * int(round(qty * per))
+	return units
+
+
+def unit_parts(item_code: str) -> dict[str, int]:
+	"""Serials one unit brings, per item: a bundle one per serialised part (by its qty), a
+	serialised item 1, else none."""
+	parts = service._bundle_parts(item_code) or {item_code: 1}
+	return {c: int(round(q)) for c, q in parts.items() if frappe.get_cached_value("Item", c, "has_serial_no")}
+
+
+def serial_items(serials: list[str]) -> dict[str, str]:
+	return dict(frappe.get_all("Serial No", filters={"name": ["in", serials or [""]]}, fields=["name", "item_code"],
+		as_list=True))
 
 
 # ---------------------------------------------------------------------------
@@ -596,7 +710,7 @@ LIST_FIELDS = ["name", "status", "kind", "customer", "customer_name", "phone", "
 	"area", "block_no", "road_no", "building_no", "address", "latitude", "longitude", "car", "delivery_date",
 	"delivery_time", "ac_date", "ac_units",
 	"driver", "driver_name", "return_value", "max_refund", "reason", "notes", "not_home_count", "credit_note",
-	"return_notes", "refund_entry", "refund_mode", "refund_amount", "customer_took_money", "collected_on",
+	"return_notes", "treasury_requests", "support_tickets", "transit_entry", "collected_on",
 	"received_on", "receive_entries", "cancel_reason", "creation", "modified"]
 
 
@@ -612,8 +726,14 @@ def with_items(rows: list) -> list:
 	if rows:
 		for i in frappe.get_all("Return Request Item", filters={"parent": ["in", [r.name for r in rows]]},
 				fields=["parent", "si_detail", "item_code", "item_name", "qty", "serial_nos", "unit_value",
-					"collected_qty", "refused", "refuse_reason"], order_by="idx"):
+					"collected_qty", "refused", "refuse_reason", "decision", "decision_reason"], order_by="idx"):
 			items.setdefault(i.parent, []).append(i)
+	for lst in items.values():
+		for i in lst:
+			# The dialog places each scanned serial in the next unit still missing that part.
+			i.unit_parts = unit_parts(i.item_code)
+			i.serials_per_unit = sum(i.unit_parts.values())
+			i.serial_items = serial_items((i.serial_nos or "").split())
 	for r in rows:
 		r["items"] = items.get(r.name, [])
 		r["delivery_time"] = str(r.delivery_time) if r.get("delivery_time") else None
@@ -621,8 +741,8 @@ def with_items(rows: list) -> list:
 	return rows
 
 
-def listing(status=None, search=None, driver=None, limit=50, offset=0, order_by="creation desc") -> dict:
-	filters = {}
+def listing(status=None, search=None, driver=None, limit=50, offset=0, order_by="creation desc", kind=None) -> dict:
+	filters = {"kind": kind} if kind else {}
 	if status:
 		filters["status"] = ["in", status] if isinstance(status, (list, tuple)) else status
 	if driver:

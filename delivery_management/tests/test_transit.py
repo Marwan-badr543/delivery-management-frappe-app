@@ -112,13 +112,15 @@ class TestAtTheCustomer(TransitTestCase):
 		api.record_payment(name, 115, "Cash")
 		self.assertEqual(frappe.db.get_value("Sales Order", so, "status"), "Closed")
 
-	def test_part_not_installed_paid_leaves_credit(self):
+	def test_part_not_installed_paid_goes_to_the_treasury(self):
 		si, so = self.order([(self.w.pipe, 3, 5)])
 		name = self.note(so)
 		send_out(name)
 		self.take_off(name, self.w.pipe, 2)
 		self.assertEqual((outstanding(si), balance(self.customer)), (0, -10))
-		self.assertEqual(self.available_credit(), 10)
+		self.assertEqual(self.available_credit(), 0)  # never offered in the POS: the Treasury pays it
+		self.assertEqual(frappe.db.get_value("Treasury Request", {"sales_invoice": si}, ["source", "amount"]),
+			("Not Delivered", 10))
 
 	def test_nothing_left_is_not_a_take_off(self):
 		_si, so = self.order([(self.w.pipe, 3, 5)])

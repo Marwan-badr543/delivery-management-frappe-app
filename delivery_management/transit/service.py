@@ -346,6 +346,8 @@ def take_off_note(delivery_note: str, lines: list) -> list[str]:
 					row.item_code, need, line.item_code, len(mine)), title=_("Serial numbers"))
 			serials[line.key] = [sn for sn in line.serials if sn not in back]
 		row.qty = flt(row.qty) - qty
+		if row.get("dm_take_off_qty"):  # what the customer cancelled is off the note now
+			row.dm_take_off_qty = max(flt(row.dm_take_off_qty) - qty, 0)
 		logged.append({"item_name": row.item_name, "qty": qty, "serials": sorted(back)})
 		taken.append(frappe._dict(so_detail=row.get("so_detail"), item_code=row.item_code, qty=qty,
 			conversion_factor=flt(row.conversion_factor) or 1))
@@ -525,6 +527,8 @@ def _back_in_store(dn, main: str, reserve_again: bool) -> None:
 	"""The whole note is back: ready to be sent again from the main store."""
 	_set_rows(dn, main, None)
 	dn.dm_delivery_status = None
+	for r in dn.items:  # back in the store: a cancel is done there now, not by the driver
+		r.dm_take_off_qty = 0
 	_save(dn)
 	reserve_rest(dn, main, other_notes_only=not reserve_again)
 

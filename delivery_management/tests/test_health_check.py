@@ -16,7 +16,7 @@ from delivery_management.tests.fixtures import deliver_note, send_out
 from delivery_management.tests.test_drivers import DAY, DriversTestCase, user
 from delivery_management.tests.test_orders import DATA
 from delivery_management.tests.test_pickup import PickupTestCase
-from delivery_management.tests.test_returns import ReturnsTestCase
+from delivery_management.tests.test_returns import PIN, ReturnsTestCase
 from delivery_management.tests.test_sales_stats import SECOND, SalesStatsCase
 from delivery_management.tests.test_split import SplitTestCase
 from delivery_management.tests.test_transit import TransitTestCase
@@ -80,7 +80,7 @@ class TestReturnsHealth(ReturnsTestCase):
 		detail = returns.get_sale(si)["lines"][0]["si_detail"]
 		line = {"si_detail": detail, "returned_qty": 1, "cancelled_qty": 0}
 		self.assertRaisesRegex(frappe.ValidationError, "twice", returns.make_return,
-			{"sales_invoice": si, "pos_profile": self.w.pos_profile, "lines": [line, dict(line)], "refund_all": 1})
+			{"sales_invoice": si, "pos_profile": self.w.pos_profile, "lines": [line, dict(line)], "refund_way": "cash", "pin": PIN})
 		self.assertEqual(returns.get_sale(si)["lines"][0]["max_return"], 4)  # nothing came back
 
 	def test_cancelled_order_in_store_deletes_notes_and_frees_bookings(self):
@@ -280,9 +280,10 @@ class TestPickupHealth(PickupTestCase):
 
 		self.collect_all(name)
 		self.assertIn(name, [r["name"] for r in rr_api.get_in_transit()])
-		self.assertRaisesRegex(frappe.ValidationError, "scan exactly", pickup.receive, name, {self.w.tv: ["_DMTV-M-2"]})
+		self.assertRaisesRegex(frappe.ValidationError, "scan exactly", pickup.receive, name,
+			self.units(name, ("Accepted", "_DMTV-M-2", "")))
 		self.assertEqual(frappe.db.get_value(pickup.RR, name, "status"), "Collected")
-		pickup.receive(name, {self.w.tv: ["_DMTV-M-1"]})
+		pickup.receive(name, self.units(name, ("Accepted", "_DMTV-M-1", "")))
 		self.assertNotIn(name, [r["name"] for r in rr_api.get_in_transit()])
 
 

@@ -197,6 +197,12 @@ def get_custom_fields() -> dict:
 				"description": "Sales made through these POS Profiles count for this branch. A POS Profile belongs to one branch only."},
 		],
 		"Issue": _issue_fields(),
+		"POS Profile": [
+			{"fieldname": "dm_return_pin", "fieldtype": "Password", "label": "Return PIN",
+				"insert_after": "warehouse",
+				"description": "The manager types it on the cashier's screen to allow a return (not needed for "
+					"Small Items returned within 48 hours of the sale)."},
+		],
 		"Item Group": [
 			{"fieldname": "dm_car_units", "fieldtype": "Data", "label": "Car Capacity (units)", "insert_after": "parent_item_group",
 				"description": "Space one item of this group takes in a delivery car. 0 = none. Empty = the same as its "
@@ -209,7 +215,8 @@ def get_custom_fields() -> dict:
 					"once per order."},
 			{"fieldname": "dm_small_item", "fieldtype": "Check", "label": "Small Item",
 				"insert_after": "dm_has_delivery_charge",
-				"description": "Counts toward the salesman's Small Items Target (Sales Statistics commission)."},
+				"description": "Counts toward the salesman's Small Items Target (Sales Statistics commission). "
+					"A POS return of only Small Items, within 48 hours of the sale, needs no manager PIN."},
 			{"fieldname": "dm_install_section", "fieldtype": "Section Break", "label": "Delivery Minutes",
 				"insert_after": "dm_small_item", "collapsible": 1},
 			{"fieldname": "dm_table_minutes", "fieldtype": "Int", "label": "Table Install Minutes",
@@ -221,6 +228,11 @@ def get_custom_fields() -> dict:
 				"description": "Minutes for one unit hung on the wall: used when the item counts as TV (Delivery Settings) and the order has a Wall Installation Item."},
 		],
 		"Delivery Note": _delivery_note_fields(),
+		"Delivery Note Item": [
+			{"fieldname": "dm_take_off_qty", "fieldtype": "Float", "label": "Customer Cancelled (take off)",
+				"insert_after": "qty", "read_only": 1, "no_copy": 1,
+				"description": "The customer cancelled this many on the phone / at a branch: the driver takes them off the note (Items not delivered)."},
+		],
 		# Frozen when the invoice is saved (stats/units.py); Sales Statistics sums them.
 		"Sales Invoice Item": [
 			{"fieldname": f, "fieldtype": "Float", "label": label, "insert_after": after, "read_only": 1, "no_copy": 1,

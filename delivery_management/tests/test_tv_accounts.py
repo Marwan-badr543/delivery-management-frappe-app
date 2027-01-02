@@ -179,10 +179,13 @@ class TestTVAccountsOnReturn(TVAccountsTestCase):
 	"""TVs given back lose their accounts, once the return is saved."""
 
 	def give_back(self, invoice, returned=0, cancelled=0):
+		from frappe.utils.password import set_encrypted_password
+
 		from delivery_management.returns import service as returns
 
+		set_encrypted_password("POS Profile", self.w.pos_profile, "4321", "dm_return_pin")
 		line = returns.get_sale(invoice)["lines"][0]
-		return returns.make_return({"sales_invoice": invoice, "pos_profile": self.w.pos_profile, "refund_all": 1,
+		return returns.make_return({"sales_invoice": invoice, "pos_profile": self.w.pos_profile, "refund_way": "cash", "pin": "4321",
 			"lines": [{"si_detail": line["si_detail"], "returned_qty": returned, "cancelled_qty": cancelled,
 				"serial_nos": line["serial_nos"][:returned]}]})
 

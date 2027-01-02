@@ -253,9 +253,14 @@ def _has(roles) -> bool:
 
 @frappe.whitelist()
 def get_cash(search=None, driver=None):
+	"""Cash collected on delivery and not handed over yet (read only here: the Treasury receives it)."""
+	_require_cash_office()
+	return cash_rows(search, driver)
+
+
+def cash_rows(search=None, driver=None):
 	"""Cash collected on delivery and not handed over yet, oldest first, with where the
 	order's goods are now."""
-	_require_cash_office()
 	conditions, values = ["1=1"], {}
 	if driver:
 		conditions.append("c.driver = %(driver)s")
@@ -277,11 +282,3 @@ def get_cash(search=None, driver=None):
 		r.goods = ("Refund paid" if r.return_request else "Repair paid" if r.support_ticket else "Delivered" if r.note_docstatus == 1 else "With the driver" if r.note_status == "On the way"
 			else "Coming back" if r.note_status == RETURNED else "Back in the store")
 	return rows
-
-
-@frappe.whitelist(methods=["POST"])
-def receive_cash(names):
-	"""The office counted and received this cash from the driver."""
-	_require_cash_office()
-	names = frappe.parse_json(names) if isinstance(names, str) else names
-	return {"journal_entries": cash.receive(names)}

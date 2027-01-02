@@ -43,11 +43,14 @@ def _with_full_rights():
 	session = frappe.local.session
 	user, sid, data = session.user, session.sid, session.data
 	form_dict = frappe.local.form_dict
+	acting = frappe.flags.dm_real_user
 	frappe.set_user("Administrator")
+	frappe.flags.dm_real_user = acting or user  # the history records who really did it
 	try:
 		yield user
 	finally:
 		frappe.set_user(user)
+		frappe.flags.dm_real_user = acting
 		frappe.local.session.sid = sid
 		frappe.local.session.data = data
 		frappe.local.form_dict = form_dict
@@ -453,7 +456,8 @@ def get_order_detail(delivery_note):
 	row.stops = route_stops(dn.name)
 	serials = {line.key: line.serials for line in transit.stock_lines(dn)} if dn.docstatus == 0 else {}
 	row.items = [{"name": i.name, "item_code": i.item_code, "item_name": i.item_name, "qty": i.qty, "uom": i.uom,
-		"serial_no": i.serial_no, "returned_qty": flt(i.qty) - returns.net_qty(i),
+"serial_no": i.serial_no, "returned_qty": flt(i.qty) - returns.net_qty(i),
+		"take_off_qty": flt(i.get("dm_take_off_qty")),
 		# The serials of the units (a bundle's serialised components) the driver can bring back.
 		"serials": [{"item_code": code, "serials": sns} for k, sns in serials.items()
 			for name, code in [k.split("|", 1)] if name == i.name and sns]} for i in dn.items]
@@ -508,7 +512,8 @@ def take_off_note(delivery_note, lines):
 	"""At the customer: goods not installed come off the note (and are credited)."""
 	_require_order_access(delivery_note)
 	lines = frappe.parse_json(lines) if isinstance(lines, str) else lines
-	with _with_full_rights():
+	with _with_full_rights() as user:
+		frappe.flags.dm_requested_by = user  # the Treasury sees the driver as the one who asked
 		notes = transit.take_off_note(delivery_note, lines)
 	return {"credit_notes": notes}
 

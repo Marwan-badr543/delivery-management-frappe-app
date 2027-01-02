@@ -130,9 +130,10 @@
 				<div class="dm-rt-who dd-hint"></div>
 				<div class="dd-box dm-rt-picked"><h5>${__("What comes back")}</h5>
 					<div class="dd-muted small">${__("Choose the sale on the right, then the items.")}</div></div>
+				<div class="dd-box dm-rt-cancel hidden"></div>
 				<div class="dd-field"><label>${__("Reason")} *</label><input class="form-control" data-k="reason" list="dm-rt-reasons"
 					placeholder="${__("Why the customer returns it")}"><datalist id="dm-rt-reasons">${["Defective", "Wrong item",
-					"Customer changed mind", "Damaged in delivery", "Exchange"].map((x) => `<option value="${esc(__(x))}">`).join("")}</datalist></div>
+					"Customer changed mind", "Damaged in delivery"].map((x) => `<option value="${esc(__(x))}">`).join("")}</datalist></div>
 				<div class="dd-field"><label>${__("Notes")}</label><textarea class="form-control" rows="2" data-k="notes"></textarea></div>
 				<div class="dd-box"><h5>${__("Address")}</h5><div class="dm-rt-address">${addressFields(s.areas)}</div></div>
 				<div class="dd-box"><h5>${__("Pickup time")}</h5><div class="dm-rt-time dd-muted small">${__("Choose the items first.")}</div></div>
@@ -186,6 +187,7 @@
 		function renderSale() {
 			const sale = state.sale;
 			const $p = $b.find(".dm-rt-picked");
+			renderCancel();
 			if (!sale.lines.length)
 				return $p.html(`<h5>${__("What comes back")}</h5><div class="dd-no">${__("Nothing of {0} is with the customer.", [esc(sale.name)])}</div>`);
 			const total = chosenLines().reduce((n, l) => n + l.value, 0);
@@ -217,11 +219,64 @@
 			renderTime();
 		}
 
+		// Goods not delivered yet are cancelled now (no pickup): the order's documents are returned
+		// and, if the customer paid, the Treasury pays him back. Goods on a car: the driver is told.
+		function renderCancel() {
+			const sale = state.sale;
+			const $c = $b.find(".dm-rt-cancel");
+			if (!sale.cancel_lines.length) return $c.addClass("hidden").empty();
+			const paid = sale.grand_total - Math.max(sale.outstanding_amount, 0);
+			$c.removeClass("hidden").html(`<h5>${__("Not delivered yet: cancel")}</h5>
+				${sale.cancel_lines.map((l) => `<div class="dm-rt-line"><div class="dm-rt-line-head"><b>${esc(l.item_name || l.item_code)}</b>
+					<span class="dd-muted small">${money(l.unit_value, sale.currency)} ${__("each")}</span></div>
+					${l.max_cancel > 0 ? `<div class="dd-field" style="max-width:160px"><label>${__("Cancel (up to {0})", [l.max_cancel])}</label>
+						<input type="number" class="form-control input-sm" min="0" max="${l.max_cancel}" step="1" data-cancel="${esc(l.si_detail)}"
+						value="${state.cancel[l.si_detail] || 0}"></div>` : ""}
+					${l.with_driver > 0 ? `<div class="dd-field" style="max-width:220px"><label>${__("On the car ({0}): customer cancels", [l.with_driver])}</label>
+						<input type="number" class="form-control input-sm" min="0" max="${l.with_driver}" step="1" data-tellq="${esc(l.si_detail)}" value="0"></div>` : ""}
+				</div>`).join("")}
+				${sale.cancel_lines.some((l) => l.with_driver > 0) ? `<button class="btn btn-default btn-xs" data-tell>${__("Tell the driver to take them off")}</button>` : ""}
+				${paid > 0 ? `<div class="dd-field"><label>${__("Customer wants it by")}</label><select class="form-control" data-k="treasury_mode">
+					${sale.modes.map((m) => `<option>${esc(m)}</option>`).join("")}</select></div>
+					<div class="dd-field"><label>${__("Note for the treasury (the customer paid {0})", [money(paid, sale.currency)])} *</label>
+					<textarea class="form-control" rows="2" data-k="treasury_note"></textarea></div>` : ""}
+				<button class="btn btn-danger btn-sm" data-cancel-go style="margin-top:6px">${__("Cancel these goods")}</button>`);
+			$c.find("[data-cancel]").on("change", (e) => {
+				const l = sale.cancel_lines.find((x) => x.si_detail === e.currentTarget.dataset.cancel);
+				state.cancel[l.si_detail] = Math.min(Math.max(0, flt(e.currentTarget.value)), l.max_cancel);
+				e.currentTarget.value = state.cancel[l.si_detail];
+			});
+			$c.find("[data-tell]").on("click", async () => {
+				const lines = sale.cancel_lines.map((l) => ({ so_detail: l.so_detail,
+					qty: Math.min(flt($c.find(`[data-tellq="${CSS.escape(l.si_detail)}"]`).val()), l.with_driver) })).filter((l) => l.qty > 0);
+				if (!lines.length) return frappe.msgprint(__("Enter how many the customer cancels."));
+				const r = await call("tell_driver", { sales_order: sale.sales_order, note: val("reason"), lines: JSON.stringify(lines) }, true);
+				frappe.show_alert({ message: __("Told on Telegram: {0}", [r.told.join(", ")]), indicator: "green" });
+			});
+			$c.find("[data-cancel-go]").on("click", async () => {
+				const lines = Object.entries(state.cancel).filter(([, q]) => q > 0).map(([si_detail, qty]) => ({ si_detail, qty }));
+				if (!lines.length) return frappe.msgprint(__("Choose what to cancel."));
+				if (!val("reason")) return frappe.msgprint(__("Write the reason."));
+				if (paid > 0 && !val("treasury_note")) return frappe.msgprint(__("Write a note for the treasury."));
+				frappe.confirm(__("Cancel these goods of {0}?", [esc(sale.name)]), async () => {
+					const r = await call("cancel_order", { data: JSON.stringify({ sales_invoice: sale.name, lines, reason: val("reason"),
+notes: val("notes"), treasury_note: val("treasury_note"), refund_mode: val("treasury_mode"), request_id: state.requestId }) }, true);
+					d.hide();
+					frappe.msgprint(r.treasury_request
+						? __("Cancelled ({0}). The Treasury will pay the customer {1} (request {2}).", [esc(r.name), money(r.credit_amount, r.currency), esc(r.treasury_request)])
+						: __("Cancelled ({0}).", [esc(r.name)]));
+					onDone && onDone();
+				});
+			});
+		}
+
 		async function pickSale(name) {
 			$b.find(".dm-rt-sale").removeClass("active").filter(`[data-sale="${CSS.escape(name)}"]`).addClass("active");
 			const sale = await call("get_sale", { invoice: name });
 			state.sale = sale;
 			state.picked = Object.fromEntries(sale.lines.map((l) => [l.si_detail, { qty: 0, serials: new Set() }]));
+			state.cancel = {};
+			state.requestId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 			renderSale();
 		}
 
@@ -327,16 +382,17 @@
 					<div class="dd-box"><h5>${__("Items")}</h5><div class="dm-rt-lines">${r.items.map((i) => `<div class="dm-rt-line ${i.refused ? "left" : ""}">
 						<div class="dm-rt-line-head"><b>${esc(i.item_name || i.item_code)} × ${i.qty}</b><span>${money(i.unit_value * i.qty)}</span></div>
 						${i.serial_nos ? `<div class="dm-rt-sn">${i.serial_nos.split("\n").map((sn) => `<span class="dd-pill dd-pill-gray">${esc(sn)}</span>`).join("")}</div>` : ""}
-						${i.refused ? `<span class="dd-pill dd-pill-red">${__("Left with the customer")}: ${esc(i.refuse_reason)}</span>` : ""}</div>`).join("")}</div></div>
+${i.refused ? `<span class="dd-pill dd-pill-red">${__("Left with the customer")}: ${esc(i.refuse_reason)}</span>` : ""}
+						${i.decision ? `<span class="dd-pill dd-pill-blue">${__("Stock keeper")}: ${esc(i.decision)}${i.decision_reason ? " · " + esc(i.decision_reason) : ""}</span>` : ""}</div>`).join("")}</div></div>
 					<div class="dd-box"><h5>${__("Money")}</h5>${kv([[__("Value coming back"), money(r.return_value)],
 						[__("Customer owes now"), flt(r.owed) > 0 ? money(r.owed) : ""],
-						[__("Money back"), r.refund_entry ? `${money(r.refund_amount)} · ${esc(r.refund_mode)} · ${link("Payment Entry", r.refund_entry)}`
-							: r.status === "Collected" || r.status === "Done" ? `<span class="dd-no">${__("Not given at the door: kept as the customer's credit")}</span>` : ""],
-						[__("Signature"), r.refund_signature ? `<a href="${esc(r.refund_signature)}" target="_blank">${__("View")}</a>` : ""]])}</div>
+						[__("Treasury"), (r.treasury_requests || "").split("\n").filter(Boolean).map((n) => link("Treasury Request", n)).join(", ")
+							|| (r.status === "Done" ? "" : `<span class="dd-muted">${__("Paid by the Treasury after the stock keeper accepts the goods")}</span>`)]])}</div>
 					<div class="dd-box"><h5>${__("Documents")}</h5>${kv([[__("Sales Invoice"), link("Sales Invoice", r.sales_invoice)],
-						[__("Sales Order"), link("Sales Order", r.sales_order)], [__("Credit Note"), link("Sales Invoice", r.credit_note)],
+						[__("Sales Order"), link("Sales Order", r.sales_order)], [__("Credit Note"), (r.credit_note || "").split("\n").filter(Boolean).map((n) => link("Sales Invoice", n)).join(", ")],
 						[__("Return Delivery Note"), (r.return_notes || "").split("\n").filter(Boolean).map((n) => link("Delivery Note", n)).join(", ")],
-						[__("Received (Stock Entry)"), link("Stock Entry", r.receive_entries)]])}</div>
+						[__("Give-back tickets"), (r.support_tickets || "").split("\n").filter(Boolean).map((n) => link("Issue", n)).join(", ")],
+						[__("Into Transit (zero value)"), link("Stock Entry", r.transit_entry)]])}</div>
 					${r.history.length ? `<div class="dd-box"><h5>${__("History")}</h5><div class="dm-rt-history">${r.history.map((h) =>
 						`<div><time>${frappe.datetime.str_to_user(h.creation).slice(0, 16)}</time><span><b>${esc(__(h.event))}</b>${h.note ? ` · ${esc(h.note)}` : ""}
 						${h.amount ? ` · ${money(h.amount)}` : ""}</span></div>`).join("")}</div></div>` : ""}
@@ -349,7 +405,7 @@
 			__("Customer not home"), __("Confirm")));
 		act("assign", () => assignPicker(r, () => done(__("Driver assigned"))));
 		act("book", () => bookDialog(r, () => done(__("Time booked"))));
-		act("receive", () => receive(r, () => done(__("Received into the store"), false)));
+		act("receive", () => receive(r, () => done(__("Checked by the stock keeper"), false)));
 		act("cancel", () => frappe.prompt({ fieldtype: "Small Text", fieldname: "reason", reqd: 1, label: __("Why is it cancelled?") },
 			async (v) => { await call("cancel", { name, reason: v.reason }, true); done(__("Return cancelled: its time is free again")); },
 			__("Cancel return {0}?", [name]), __("Cancel return")));
@@ -412,24 +468,9 @@
 			fields: [{ fieldname: "scan", fieldtype: "Data", options: "Barcode", label: __("Scan a serial") }, { fieldname: "body", fieldtype: "HTML" }] });
 		d.$wrapper.on("hidden.bs.modal", () => d.$wrapper.remove());
 		const $b = d.fields_dict.body.$wrapper;
-		let way = null;
 		const taken = () => r.items.filter((i) => !state[i.si_detail].left);
-		const refund = () => Math.max(0, taken().reduce((n, i) => n + i.unit_value * i.qty, 0) - Math.max(flt(r.owed), 0));
 		$b.html(`<div class="dm-rt-lines"></div>
-			<div class="dm-rt-money" style="margin-top:12px">
-				<div class="dm-rt-total"><span>${__("Money back to the customer")}</span><b data-refund></b></div>
-				<div class="small dd-muted" data-owed></div>
-				<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" data-took>
-					<b>${__("The customer took the money now")}</b></label>
-				<div data-pay class="hidden">
-					<div class="dd-field"><label>${__("Paid by")} *</label><div class="dm-rt-ways">${r.refund_modes.map((m) =>
-						`<button type="button" class="btn btn-default btn-sm" data-way="${esc(m)}">${esc(__(m))}</button>`).join("")}</div></div>
-					<div class="dd-field"><label>${__("Customer signs: I received the money")} *</label><div class="dd-sign"></div></div>
-				</div>
-				<div class="small dd-muted" data-credit>${__("Not ticked: the money stays as the customer's credit; management pays it later.")}</div>
-			</div>`);
-		const sign = frappe.ui.form.make_control({ parent: $b.find(".dd-sign"), render_input: true,
-			df: { fieldtype: "Signature", fieldname: "signature", label: "" } });
+			<p class="small dd-muted" style="margin-top:10px">${__("No money at the door: the stock keeper checks the goods, then the Treasury pays the customer.")}</p>`);
 		const render = () => {
 			$b.find(".dm-rt-lines").html(r.items.map((i) => {
 				const s = state[i.si_detail];
@@ -444,8 +485,7 @@
 					${s.left ? `<input class="form-control input-sm" data-reason="${esc(i.si_detail)}" placeholder="${__("Why")}" value="${esc(s.reason)}">` : ""}
 				</div>`;
 			}).join(""));
-			$b.find("[data-refund]").text(money(refund()));
-			$b.find("[data-owed]").text(flt(r.owed) > 0 ? __("The customer owed {0} on the sale: it is taken from the value first.", [money(r.owed)]) : "");
+
 			$b.find("[data-left]").on("change", (e) => { state[e.currentTarget.dataset.left].left = e.currentTarget.checked; render(); });
 			$b.find("[data-reason]").on("input", (e) => { state[e.currentTarget.dataset.reason].reason = e.currentTarget.value; });
 			$b.find(".dm-rt-sn .dd-pill").css("cursor", "pointer").on("click", (e) => mark($(e.currentTarget).text().replace("✓", "").trim()));
@@ -461,15 +501,7 @@
 			if (sn) mark(sn);
 			d.set_value("scan", "");
 		});
-		$b.find("[data-took]").on("change", (e) => {
-			$b.find("[data-pay]").toggleClass("hidden", !e.currentTarget.checked);
-			$b.find("[data-credit]").toggleClass("hidden", e.currentTarget.checked);
-		});
-		$b.find("[data-way]").on("click", (e) => {
-			way = e.currentTarget.dataset.way;
-			$b.find("[data-way]").removeClass("active");
-			$(e.currentTarget).addClass("active");
-		});
+
 		d.set_primary_action(__("Collect"), async () => {
 			const lines = [];
 			for (const i of r.items) {
@@ -484,22 +516,14 @@
 					return frappe.msgprint(__("Check every serial of {0} first.", [esc(i.item_name || i.item_code)]));
 				lines.push({ si_detail: i.si_detail, serial_nos: want.length ? want : null });
 			}
-			const took = $b.find("[data-took]").is(":checked") && taken().length > 0;
-			const signature = took ? sign.get_value() : null;
-			if (took && !way) return frappe.msgprint(__("Choose how the customer got the money."));
-			if (took && !signature) return frappe.msgprint(__("Ask the customer to sign first."));
-			const msg = !taken().length ? __("Nothing is taken: the return goes back to customer service.")
-				: took ? __("Take the items and give the customer {0} by {1}?", [money(refund()), __(way)])
-				: __("Take the items? The money stays as the customer's credit.");
+			const msg = !taken().length ? __("Nothing is taken: the return goes back to customer service.") : __("Take the items?");
 			if (!(await sure(msg))) return;
-			const res = await call("collect", { name: r.name, lines: JSON.stringify(lines), took_money: took ? 1 : 0,
-				refund_mode: took ? way : null, signature }, true);
+			const res = await call("collect", { name: r.name, lines: JSON.stringify(lines) }, true);
 			d.hide();
 			frappe.msgprint({ title: __("Done"), indicator: "green", message: res.status === "New"
 				? __("Nothing taken: customer service will call the customer.")
-				: res.refund ? __("Collected. You paid {0} by {1}. Bring the goods to the stock keeper.", [money(res.refund), __(res.refund_mode)])
-				: __("Collected. The customer's credit: {0}. Bring the goods to the stock keeper.", [money(res.credit)]) });
-			done();
+				: __("Collected. Bring the goods to the stock keeper.") });
+						done();
 		});
 		render();
 		d.show();
@@ -507,38 +531,79 @@
 
 	// ------------------------------------------------------------------ receive (stock keeper)
 
-	async function receive(r, done) {
-		const lines = await call("receive_lines", { name: r.name });
-		const scanned = Object.fromEntries(lines.map((l) => [l.item_code, new Set()]));
-		const d = new frappe.ui.Dialog({ title: __("Receive return {0}", [r.name]), size: "large",
+async function receive(r, done) {
+		// The stock keeper decides each UNIT: accepted (Main store), damaged (Damaged store) or refused
+		// (back to the customer: Customer Items Store and a give-back ticket in Customer Service).
+		// A serialised unit is known by its serials: each serial scanned goes to the next unit of its item.
+		if (r.kind === "AC" && r.status === "Assigned") r.items.forEach((i) => { if (!flt(i.collected_qty)) i.collected_qty = i.qty; });
+		const items = r.items.filter((i) => flt(i.collected_qty) > 0);
+		const units = [];
+		items.forEach((i) => {
+			for (let n = 0; n < Math.round(flt(i.collected_qty)); n++)
+				units.push({ item: i, n: n + 1, serials: [], decision: "", reason: "" });
+		});
+		const want = (i) => (i.serial_nos || "").split("\n").filter(Boolean);
+		const per = (i) => (want(i).length ? i.serials_per_unit || 1 : 0);
+		const d = new frappe.ui.Dialog({ title: __("Check return {0}", [r.name]), size: "large",
 			fields: [{ fieldname: "scan", fieldtype: "Data", options: "Barcode", label: __("Scan serial number") }, { fieldname: "body", fieldtype: "HTML" }] });
 		d.$wrapper.on("hidden.bs.modal", () => d.$wrapper.remove());
-		const render = () => d.fields_dict.body.$wrapper.html(`<p class="small dd-muted">${__("From the Transit store into the Main store. Scan every serial.")}</p>
-			<div class="dm-rt-lines">${lines.map((l) => `<div class="dm-rt-line"><div class="dm-rt-line-head"><b>${esc(l.item_name || l.item_code)} × ${l.qty}</b>
-				${l.has_serial_no ? `<span>${scanned[l.item_code].size} / ${l.serials.length}</span>` : ""}</div>
-				${l.has_serial_no ? `<div class="dm-rt-sn">${l.serials.map((sn) => `<span class="dd-pill dd-pill-${scanned[l.item_code].has(sn) ? "green" : "gray"}">${esc(sn)}</span>`).join("")}</div>` : ""}
-			</div>`).join("")}</div>`);
+		const ways = [["Accepted", __("Accept (Main store)"), "btn-success"], ["Damaged", __("Damaged (Damaged store)"), "btn-warning"],
+			["Refused", __("Refuse (back to customer)"), "btn-danger"]];
+		const render = () => {
+			const $w = d.fields_dict.body.$wrapper.html(`<div class="dm-rt-lines">${units.map((u, k) => {
+				const i = u.item;
+				return `<div class="dm-rt-line"><div class="dm-rt-line-head"><b>${esc(i.item_name || i.item_code)}</b>
+					<span>${__("Unit {0} of {1}", [u.n, Math.round(flt(i.collected_qty))])}</span></div>
+					${per(i) ? `<div class="dm-rt-sn">${u.serials.length ? u.serials.map((sn) => `<span class="dd-pill dd-pill-green" data-unsn="${k}" data-sn="${esc(sn)}" style="cursor:pointer">✓ ${esc(sn)}</span>`).join("")
+						: `<span class="dd-muted small">${__("Scan the serial(s) of this unit")} (${per(i)})</span>`}</div>` : ""}
+					<div class="btn-group" style="margin-top:6px">${ways.map(([key, label, cls]) => `<button type="button" class="btn btn-xs ${u.decision === key ? cls : "btn-default"}"
+						data-unit="${k}" data-k="${key}">${label}</button>`).join("")}</div>
+					${u.decision === "Refused" || u.decision === "Damaged" ? `<input class="form-control input-sm" style="margin-top:6px" data-why="${k}"
+						placeholder="${u.decision === "Refused" ? __("Why refused (required)") : __("What is damaged")}" value="${esc(u.reason)}">` : ""}
+				</div>`;
+			}).join("")}</div>`);
+			$w.find("[data-unit]").on("click", (e) => { units[e.currentTarget.dataset.unit].decision = e.currentTarget.dataset.k; render(); });
+			$w.find("[data-why]").on("input", (e) => { units[e.currentTarget.dataset.why].reason = e.currentTarget.value; });
+			$w.find("[data-unsn]").on("click", (e) => {
+				const u = units[e.currentTarget.dataset.unsn];
+				u.serials = u.serials.filter((s) => s !== e.currentTarget.dataset.sn);
+				render();
+			});
+		};
 		d.fields_dict.scan.$input.on("change", () => {
 			const sn = (d.get_value("scan") || "").trim();
 			d.set_value("scan", "");
 			if (!sn) return;
-			const l = lines.find((x) => x.serials.includes(sn));
-			if (!l) return frappe.show_alert({ message: __("{0} is not on this return.", [sn]), indicator: "red" });
-			scanned[l.item_code].add(sn);
+			if (units.some((u) => u.serials.includes(sn))) return frappe.show_alert({ message: __("{0} is scanned already.", [sn]), indicator: "orange" });
+			// The next unit still missing this part (a bundle's unit holds one serial of each part).
+			const part = (i, s) => (i.serial_items || {})[s];
+			const u = units.find((x) => want(x.item).includes(sn) && x.serials.filter((s) => part(x.item, s) === part(x.item, sn)).length
+				< ((x.item.unit_parts || {})[part(x.item, sn)] || 1));
+			if (!u) return frappe.show_alert({ message: __("{0} is not on this return.", [sn]), indicator: "red" });
+			u.serials.push(sn);
 			render();
 		});
-		d.set_primary_action(__("Receive"), async () => {
-			if (lines.some((l) => l.has_serial_no && scanned[l.item_code].size < l.serials.length))
-				return frappe.msgprint(__("Scan every serial first."));
-			await call("receive", { name: r.name, scans: JSON.stringify(Object.fromEntries(lines.map((l) => [l.item_code, [...scanned[l.item_code]]]))) }, true);
+		d.set_primary_action(__("Save"), async () => {
+			for (const u of units) {
+				const name = esc(u.item.item_name || u.item.item_code);
+				if (u.serials.length < per(u.item)) return frappe.msgprint(__("Scan the serials of {0}, unit {1}.", [name, u.n]));
+				if (!u.decision) return frappe.msgprint(__("Choose what happens to {0}, unit {1}.", [name, u.n]));
+				if (u.decision === "Refused" && !u.reason.trim()) return frappe.msgprint(__("Write why {0}, unit {1} is refused.", [name, u.n]));
+			}
+			const decisions = units.map((u) => ({ si_detail: u.item.si_detail, decision: u.decision, serial_nos: u.serials, reason: u.reason.trim() }));
+			const res = await call("receive", { name: r.name, decisions: JSON.stringify(decisions) }, true);
 			d.hide();
+			frappe.msgprint({ title: __("Done"), indicator: "green", message: [
+				res.treasury_requests.length && __("Treasury request: {0}", [res.treasury_requests.join(", ")]),
+				res.support_tickets.length && __("Give-back tickets in Customer Service: {0}", [res.support_tickets.join(", ")]),
+			].filter(Boolean).join("<br>") || __("Saved.") });
 			done();
 		});
 		render();
 		d.show();
 	}
 
-	// ------------------------------------------------------------------ rows for the order tables
+			// ------------------------------------------------------------------ rows for the order tables
 
 	/** A pickup row in Driver Assignment / Delivery Schedule (``cols``: the cells after customer/address/when). */
 	function orderRow(r, { assign = false } = {}) {
@@ -550,13 +615,12 @@
 			<td data-label="${__("When")}">${D.whenCell({ ...r, order_type: r.kind === "AC" ? "AC" : "" })}
 				${r.kind === "AC" && r.ac_units ? `<span class="dd-sub">${__("{0} AC unit(s)", [r.ac_units])}</span>` : ""}</td>
 			<td data-label="${__("Type")}">${kindPill(r)}<span class="dd-sub">${esc(itemsText(r))}</span></td>
-			${assign ? `<td data-label="${__("Payment")}"><span class="dd-muted">${__("Money back")}: ${money(r.max_refund)}</span></td>
+				${assign ? `<td data-label="${__("Payment")}"><span class="dd-muted">${__("Value")}: ${money(r.return_value)}</span></td>
 				<td data-label="${__("Driver")}"><button class="dd-driver-btn ${r.driver ? "assigned" : "unassigned"}" data-assign="${esc(r.name)}">
 					<span>${r.driver ? esc(r.driver_name || r.driver) : (r.kind === "AC" ? __("Assign AC Tech") : __("Assign driver"))}</span>
 					${frappe.utils.icon(r.driver ? "edit" : "add", "xs")}</button></td>`
 				: `<td data-label="${__("Status")}">${statusPill(r.status)}</td>
-				<td data-label="${__("Money")}">${r.refund_entry ? `${money(r.refund_amount)}<span class="dd-sub">${esc(r.refund_mode)}</span>`
-					: r.status === "Assigned" ? `<span class="dd-muted">${__("Up to {0}", [money(r.max_refund)])}</span>` : `<span class="dd-muted">${__("Credit")}</span>`}</td>`}
+				<td data-label="${__("Value")}"><span class="dd-muted">${money(r.return_value)}</span></td>`}
 		</tr>`;
 	}
 

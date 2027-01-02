@@ -2,7 +2,7 @@
 
 Every car starts and ends its day at the main store. A car already out today loads a new order
 at the store with every item in stock that costs the least extra driving (v2 same-day pickup).
-The workshop is not a store: it is one fixed point in Delivery Settings (Car Routes tab).
+The workshop is in the main store: its point is the main store's point.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from frappe.model.document import Document
 from frappe.utils import cint, flt
 
 from delivery_management.slots.cart import component_rows, stock_qty
-from delivery_management.slots.settings import get_settings
 
 STORE = "Delivery Store"
 # A wide box around Bahrain: a point outside it is a typo (lat / lng swapped, a missing digit).
@@ -63,11 +62,9 @@ def store_of_warehouse(warehouse: str | None) -> frappe._dict | None:
 
 
 def workshop_point() -> tuple[float, float]:
-	point = get_settings().workshop_point
-	if not point:
-		frappe.throw(_("Set the workshop location in Delivery Settings (Car Routes tab) first."),
-			title=_("Workshop location missing"))
-	return point
+	"""The workshop is in the main store."""
+	main = main_store()
+	return check_point(main.latitude, main.longitude, _("the main store"))
 
 
 def stocked_stores(items, only: str | None = None) -> list[frappe._dict]:

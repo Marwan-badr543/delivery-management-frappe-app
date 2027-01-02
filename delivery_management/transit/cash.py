@@ -5,7 +5,7 @@ office receives it.
   Mode of Payment of type *Cash* goes into the company's **Cash With Drivers** account
   (not the store's cash), and a **Driver Cash** row says who holds how much, for which
   order. Other modes (card, transfer) are recorded as before.
-* **Received** (Goods in Transit page, ``receive``): the office counts the money; one
+* **Received** (Treasury page, ``receive``): the office counts the money; one
   Journal Entry moves it from Cash With Drivers into the store's cash account (the Cash
   mode's default account), each order logs "Cash handed over" and the rows are removed.
   So the Cash With Drivers balance is always the sum of the open rows.
@@ -86,9 +86,10 @@ def _what(row) -> str:
 def receive(names: list[str]) -> list[str]:
 	"""The office received these rows' cash: one Journal Entry per company and mode, the
 	orders logged, the rows removed. Returns the Journal Entries."""
-	# Checked here too, not only on the page API: only the accounts take drivers' cash.
-	if frappe.session.user != "Administrator" and not {"System Manager", "Accountant"} & set(frappe.get_roles()):
-		frappe.throw(_("Only the Accountant or the System Manager can see and receive drivers' cash."), frappe.PermissionError)
+	# Checked here too, not only on the page API: only the treasury takes drivers' cash.
+	from delivery_management.treasury.service import require
+
+	require()
 	names = list(dict.fromkeys(names or []))
 	if not names:
 		frappe.throw(_("Choose the cash to receive."))

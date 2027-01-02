@@ -791,7 +791,6 @@ def day_map(day, car_names: list[str] | None = None) -> dict:
 		day, as_dict=True)
 	stop_rows = [s for s in stop_rows if not car_names or s.car in car_names]
 	used = sorted({r.car for r in routes} | {s.car for s in stop_rows}, key=lambda c: car_rows.get(c, {}).get("car_name") or c)
-	settings = get_settings()
 	try:
 		depot = stores.main_store()
 	except frappe.ValidationError:
@@ -806,7 +805,6 @@ def day_map(day, car_names: list[str] | None = None) -> dict:
 		"stops": [_stop_out(s) for s in stop_rows],
 		"stores": [{"name": s.name, "store_name": s.store_name, "lat": flt(s.latitude), "lng": flt(s.longitude),
 			"is_main": cint(s.is_main)} for s in stores.active_stores()],
-		"workshop": {"lat": settings.workshop_point[0], "lng": settings.workshop_point[1]} if settings.workshop_point else None,
 		"depot": {"lat": flt(depot.latitude), "lng": flt(depot.longitude), "name": depot.store_name} if depot else None,
 	}
 

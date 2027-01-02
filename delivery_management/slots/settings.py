@@ -34,7 +34,6 @@ class SlotSettings:
 	ticket_pickup_minutes: int = 15
 	goods_return_minutes: int = 15
 	wall_installation_items: tuple[str, ...] = ()
-	workshop_point: tuple[float, float] | None = None  # (lat, lng)
 
 
 def get_settings() -> SlotSettings:
@@ -65,7 +64,6 @@ def get_settings() -> SlotSettings:
 		ticket_pickup_minutes=_int(doc.get("ticket_pickup_minutes"), 15),
 		goods_return_minutes=_int(doc.get("goods_return_minutes"), 15),
 		wall_installation_items=tuple(row.item_code for row in (doc.get("wall_installation_items") or [])),
-		workshop_point=_point(doc.get("workshop_latitude"), doc.get("workshop_longitude")),
 	)
 
 
@@ -73,6 +71,3 @@ def _int(value, default: int) -> int:
 	"""An Int setting; empty (never saved since the field was added) means the default."""
 	return default if value is None or value == "" else max(cint(value), 0)
 
-
-def _point(lat, lng) -> tuple[float, float] | None:
-	return (flt(lat), flt(lng)) if flt(lat) and flt(lng) else None

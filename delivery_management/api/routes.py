@@ -153,10 +153,10 @@ def get_road_lines(date=None, cars=None):
 
 @frappe.whitelist()
 def get_map_points():
-	"""The fixed places drawn on every map: the stores and the workshop."""
+	"""The fixed places drawn on every map: the stores (the workshop is in the main store)."""
 	_require_reader()
 	data = engine.day_map(today(), ["__none__"])
-	return {"stores": data["stores"], "workshop": data["workshop"], "depot": data["depot"]}
+	return {"stores": data["stores"], "depot": data["depot"]}
 
 
 # ---------------------------------------------------------------------------

@@ -3,7 +3,8 @@
 import frappe
 from frappe.utils import flt
 
-from delivery_management.api import control, drivers as api, stock_keeper
+from delivery_management.api import control, stock_keeper, treasury
+from delivery_management.api import drivers as api
 from delivery_management.tests.fixtures import send_out
 from delivery_management.tests.test_transit import TransitTestCase
 from delivery_management.transit import cash
@@ -43,7 +44,7 @@ class TestDriverCash(TransitTestCase):
 		listed = next(r for r in stock_keeper.get_cash() if r.name == row.name)
 		self.assertEqual(listed.goods, "With the driver")
 
-		[je] = stock_keeper.receive_cash([row.name])["journal_entries"]
+		[je] = treasury.receive_driver_cash([row.name])["journal_entries"]
 		self.assertEqual(frappe.db.get_value("Journal Entry", je, "docstatus"), 1)
 		self.assertEqual(self.held(), [])
 		self.assertEqual(account_balance(self.drivers_account), drivers_before)
@@ -55,8 +56,8 @@ class TestDriverCash(TransitTestCase):
 	def test_cash_cannot_be_received_twice(self):
 		api.record_payment(self.dn, 30, "Cash")
 		[row] = self.held()
-		stock_keeper.receive_cash([row.name])
-		self.assertRaisesRegex(frappe.ValidationError, "already received", stock_keeper.receive_cash, [row.name])
+		treasury.receive_driver_cash([row.name])
+		self.assertRaisesRegex(frappe.ValidationError, "already received", treasury.receive_driver_cash, [row.name])
 
 	def test_other_modes_go_to_their_account(self):
 		card = frappe.get_doc("Mode of Payment", "Credit Card")
@@ -84,7 +85,7 @@ class TestDriverCash(TransitTestCase):
 		frappe.set_user(self.driver)
 		try:
 			self.assertRaises(frappe.PermissionError, stock_keeper.get_cash)
-			self.assertRaises(frappe.PermissionError, stock_keeper.receive_cash, [self.held()[0].name])
+			self.assertRaises(frappe.PermissionError, treasury.receive_driver_cash, [self.held()[0].name])
 		finally:
 			frappe.set_user("Administrator")
 

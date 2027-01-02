@@ -38,18 +38,16 @@
   "driver_name",
   "not_home_count",
   "section_money",
-  "refund_mode",
-  "refund_amount",
-  "customer_took_money",
-  "refund_signature",
   "column_break_c",
   "return_value",
   "max_refund",
   "section_docs",
   "credit_note",
   "return_notes",
+  "treasury_requests",
+  "support_tickets",
+  "transit_entry",
   "column_break_d",
-  "refund_entry",
   "receive_entries",
   "collected_on",
   "received_on",
@@ -293,35 +291,6 @@
    "label": "Money"
   },
   {
-   "fieldname": "refund_mode",
-   "fieldtype": "Link",
-   "label": "Refund By",
-   "options": "Mode of Payment",
-   "description": "Empty: the customer keeps it as credit. Can be changed until the items are collected.",
-   "read_only": 1
-  },
-  {
-   "fieldname": "refund_amount",
-   "fieldtype": "Currency",
-   "label": "Refund Amount",
-   "options": "currency",
-   "read_only": 1,
-   "description": "Money given back. Can be changed until the goods are collected."
-  },
-  {
-   "fieldname": "customer_took_money",
-   "fieldtype": "Check",
-   "label": "Customer Took the Money",
-   "read_only": 1,
-   "description": "Ticked when the customer got the refund at the door (by the Refund By mode)."
-  },
-  {
-   "fieldname": "refund_signature",
-   "fieldtype": "Attach Image",
-   "label": "Customer Signature (money)",
-   "read_only": 1
-  },
-  {
    "fieldname": "column_break_c",
    "fieldtype": "Column Break"
   },
@@ -336,7 +305,7 @@
   {
    "fieldname": "max_refund",
    "fieldtype": "Currency",
-   "label": "Most Refund",
+   "label": "Customer Gets (most)",
    "options": "currency",
    "description": "The return value less what the customer still owes on the sale.",
    "read_only": 1
@@ -348,9 +317,8 @@
   },
   {
    "fieldname": "credit_note",
-   "fieldtype": "Link",
-   "label": "Credit Note",
-   "options": "Sales Invoice",
+   "fieldtype": "Small Text",
+   "label": "Credit Notes",
    "read_only": 1,
    "description": "Made by the system when the goods are collected."
   },
@@ -361,16 +329,30 @@
    "read_only": 1
   },
   {
-   "fieldname": "column_break_d",
-   "fieldtype": "Column Break"
+   "fieldname": "treasury_requests",
+   "fieldtype": "Small Text",
+   "label": "Treasury Requests",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
-   "fieldname": "refund_entry",
-   "fieldtype": "Link",
-   "label": "Refund Payment",
-   "options": "Payment Entry",
+   "fieldname": "support_tickets",
+   "fieldtype": "Small Text",
+   "label": "Give-back Tickets (refused)",
    "read_only": 1,
-   "description": "Made by the system for the refund."
+   "no_copy": 1
+  },
+  {
+   "fieldname": "transit_entry",
+   "fieldtype": "Link",
+   "label": "Into Transit (zero value)",
+   "options": "Stock Entry",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_d",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "receive_entries",
@@ -407,7 +389,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-28 21:00:00.000000",
+ "modified": "2027-01-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Return Request",

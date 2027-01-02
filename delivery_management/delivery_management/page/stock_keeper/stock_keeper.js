@@ -28,6 +28,7 @@ class StockKeeperPage {
 			${this.D.tabs([
 				{ key: "send", label: __("Send out"), icon: "arrow-up-right" },
 				{ key: "receive", label: __("Receive back"), icon: "arrow-down-left" },
+				{ key: "ac", label: __("AC returns"), icon: "arrow-down-left" },
 				{ key: "support", label: __("Support items"), icon: "tool" },
 			], this.tab)}
 			<div class="dd-panel dd-filter-panel"></div>
@@ -78,6 +79,7 @@ class StockKeeperPage {
 
 	async load() {
 		if (this.tab === "support") return this.loadSupport();
+		if (this.tab === "ac") return this.loadAcReturns();
 		const D = this.D;
 		const send = this.tab === "send";
 		this.$root.find(".dd-table thead").html(send
@@ -91,7 +93,7 @@ class StockKeeperPage {
 			: await sk_call("get_transit", { search: this.f.search, coming_back_only: 1 });
 		// Return pickups the drivers collected: their goods come back too.
 		const returns = send || !window.dm_returns ? []
-			: await window.dm_returns.call("get_in_transit", { search: this.f.search }).catch(() => []);
+			: await window.dm_returns.call("get_in_transit", { search: this.f.search, kind: "Goods" }).catch(() => []);
 		this.$root.find("[data-count-label]").text(__("{0} orders", [rows.length + returns.length]));
 		this.$root.find(`[data-count="${this.tab}"]`).text(rows.length + returns.length);
 		if (!rows.length && !returns.length) {
@@ -130,7 +132,6 @@ class StockKeeperPage {
 			if (e.type === "keydown" && e.key !== "Enter") return;
 			const r = returns.find((x) => x.name === e.currentTarget.dataset.return);
 			window.dm_returns.receive(r, () => {
-				frappe.show_alert({ message: __("Received into the store"), indicator: "green" });
 				this.load();
 			});
 		});
@@ -139,6 +140,32 @@ class StockKeeperPage {
 			if (e.type === "keydown" && e.key !== "Enter") return;
 			const name = $(e.currentTarget).data("name");
 			send ? this.openSend(name) : this.openReceive(this.rows.find((r) => r.name === name));
+		});
+	}
+
+	// ------------------------------------------------------------ AC returns
+	// AC pickups: they appear as soon as the AC Tech is assigned; the stock keeper checks each
+	// AC when it arrives: accept, damaged or refuse (back to the customer).
+	async loadAcReturns() {
+		const D = this.D;
+		this.$root.find(".dd-table thead").html(`<tr><th>${__("Return")}</th><th>${__("Customer")}</th><th>${__("AC Tech")}</th>
+			<th>${__("Day")}</th><th>${__("Coming back")}</th></tr>`);
+		const $tbody = this.$root.find(".dd-table tbody").html(D.skeleton(5));
+		const rows = window.dm_returns ? await window.dm_returns.call("get_in_transit", { search: this.f.search, kind: "AC" }) : [];
+		this.$root.find("[data-count-label]").text(__("{0} returns", [rows.length]));
+		this.$root.find('[data-count="ac"]').text(rows.length);
+		if (!rows.length) return $tbody.html(D.emptyRow(5, __("Nothing here"), __("No AC return with an AC Tech.")));
+		$tbody.html(rows.map((r) => `<tr data-return="${D.esc(r.name)}" tabindex="0" class="dd-return-row">
+			<td data-label="${__("Return")}"><span class="dd-dn">${D.esc(r.name)}</span> ${window.dm_returns.statusPill(r.status)}</td>
+			<td data-label="${__("Customer")}"><b>${D.esc(r.customer_name)}</b><span class="dd-sub">${D.phoneLink(r.phone)}</span></td>
+			<td data-label="${__("AC Tech")}">${D.esc(r.driver_name || r.driver || "")}</td>
+			<td data-label="${__("Day")}">${r.ac_date ? D.date(r.ac_date) : "—"}</td>
+			<td data-label="${__("Coming back")}" class="dd-long">${D.esc(window.dm_returns.itemsText(r))}</td></tr>`).join(""));
+		$tbody.find("tr[data-return]").on("click keydown", (e) => {
+			if (e.type === "keydown" && e.key !== "Enter") return;
+			const r = rows.find((x) => x.name === e.currentTarget.dataset.return);
+			r.items.forEach((i) => { if (!flt(i.collected_qty)) i.collected_qty = i.qty; });
+			window.dm_returns.receive(r, () => this.load());
 		});
 	}
 

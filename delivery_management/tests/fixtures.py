@@ -340,9 +340,6 @@ class RouteWorld:
 			side_effect=lambda pts: [[[a[1], a[0]], [b[1], b[0]]] for a, b in zip(pts, pts[1:])])
 		p.start()
 		case.addCleanup(p.stop)
-		frappe.db.set_single_value("Delivery Settings", {"workshop_latitude": MAIN_POINT[0] + 0.01,
-			"workshop_longitude": MAIN_POINT[1] + 0.01})
-		frappe.clear_document_cache("Delivery Settings", "Delivery Settings")
 		frappe.db.delete("Delivery Store", {"warehouse": ["in", [w for w in (main, branch) if w]]})
 		self.main_store = self._store("_DM Main Store", main, 1, MAIN_POINT)
 		self.branch_store = self._store("_DM Branch Store", branch, 0, BRANCH_POINT) if branch else None

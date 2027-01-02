@@ -2,7 +2,7 @@
  "actions": [],
  "autoname": "format:CR-{YYYY}-{#####}",
  "creation": "2026-10-26 10:00:00",
- "description": "A return or exchange made from the POS: what came back, into which store, and how the customer was paid.",
+ "description": "A return made from the POS or a cancel from Customer Service: what came back, into which store, and how the customer is paid.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -29,6 +29,7 @@
   "refunded_amount",
   "mode_of_payment",
   "credit_amount",
+  "treasury_request",
   "documents_section",
   "credit_note",
   "column_break_d",
@@ -206,6 +207,14 @@
    "description": "Left on the customer's account; the POS offers it as Customer Credit on the next sale."
   },
   {
+   "fieldname": "treasury_request",
+   "fieldtype": "Link",
+   "label": "Treasury Request",
+   "options": "Treasury Request",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "documents_section",
    "fieldtype": "Section Break",
    "label": "Documents"
@@ -247,7 +256,7 @@
   }
  ],
  "in_create": 1,
- "modified": "2026-12-28 14:00:00.000000",
+ "modified": "2026-12-31 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Customer Return",

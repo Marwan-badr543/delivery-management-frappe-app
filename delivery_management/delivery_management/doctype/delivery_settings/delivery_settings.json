@@ -43,10 +43,6 @@
   "ticket_pickup_minutes",
   "goods_return_minutes",
   "wall_installation_items",
-  "workshop_section",
-  "workshop_latitude",
-  "column_break_ws",
-  "workshop_longitude",
   "drivers_tab",
   "drivers_section",
   "ac_tech_max_orders_per_day",
@@ -54,11 +50,14 @@
   "delivery_charge_item",
   "ac_tech_day_limits_section",
   "ac_tech_day_limits",
+  "driver_telegram_section",
+  "driver_telegram",
   "support_tab",
   "support_section",
   "support_workshop_warehouse",
   "support_transit_warehouse",
   "support_store_warehouse",
+  "damaged_warehouse",
   "spare_parts_warehouse",
   "spare_parts_expense_account",
   "column_break_5",
@@ -329,30 +328,6 @@
    "description": "Service items that mean a wall installation (e.g. wall bracket). In an order with one, that many TVs (TV Items / TV Item Groups) take their Wall Install Minutes instead of their Table Install Minutes."
   },
   {
-   "fieldname": "workshop_section",
-   "fieldtype": "Section Break",
-   "label": "Workshop on the Map",
-   "description": "Where the workshop is. Cars bring customers' items here after a ticket pickup and load repaired items here before a ticket return."
-  },
-  {
-   "fieldname": "workshop_latitude",
-   "fieldtype": "Float",
-   "label": "Workshop Latitude",
-   "precision": "7",
-   "description": "Workshop position on the map. Ticket pickups drive the item here; returns load it here."
-  },
-  {
-   "fieldname": "column_break_ws",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "workshop_longitude",
-   "fieldtype": "Float",
-   "label": "Workshop Longitude",
-   "precision": "7",
-   "description": "Workshop position on the map. Ticket pickups drive the item here; returns load it here."
-  },
-  {
    "fieldname": "drivers_tab",
    "fieldtype": "Tab Break",
    "label": "Drivers"
@@ -396,6 +371,18 @@
    "description": "A different limit for one AC Tech on one day, instead of AC Tech Max AC Units per Day. 0 = day off. Also editable from the Driver Assignment page (AC tab)."
   },
   {
+   "fieldname": "driver_telegram_section",
+   "fieldtype": "Section Break",
+   "label": "Drivers on Telegram",
+   "description": "The bot (Telegram app) tells a driver when goods he has on the car were returned or cancelled and must come back."
+  },
+  {
+   "fieldname": "driver_telegram",
+   "fieldtype": "Table",
+   "label": "Drivers' Telegram",
+   "options": "Delivery Driver Telegram"
+  },
+  {
    "fieldname": "support_tab",
    "fieldtype": "Tab Break",
    "label": "Support"
@@ -426,6 +413,13 @@
    "options": "Warehouse",
    "label": "Customer Items Store",
    "description": "Where the stock keeper keeps a customer item the driver brought back (customer not home). Only customer items."
+  },
+  {
+   "fieldname": "damaged_warehouse",
+   "fieldtype": "Link",
+   "label": "Damaged Store",
+   "options": "Warehouse",
+   "description": "Returned goods the stock keeper accepts as damaged go here (not sellable)."
   },
   {
    "fieldname": "spare_parts_warehouse",
@@ -547,7 +541,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-28 21:00:00.000000",
+ "modified": "2026-12-31 15:10:00.000000",
  "modified_by": "Administrator",
  "module": "Delivery Management",
  "name": "Delivery Settings",

@@ -1,19 +1,19 @@
-// delivery_management: "Return / Exchange" in the POS Awesome header.
+// delivery_management: "Return" in the POS Awesome header.
 // 1. Find the sale (invoice / order number, customer name or mobile).
 // 2. Tap what comes back: goods the customer brings (serials by tapping them) and, on a
 //    delivery order, goods not delivered yet to cancel. They come back into this POS's
-//    own branch store. Choose the reason, and how the customer is paid: all in cash, keep as credit
-//    (exchange), or part cash.
-// 3. Done: the documents are made (api.returns.submit_return, see returns/service.py).
-//    "New sale for this customer" starts the exchange; the credit is offered in Payments.
+//    own branch store. Choose the reason, and how the customer is paid: cash from the drawer
+//    (in the shift), or another way: a request to the Treasury, with a note.
+// 3. The manager's PIN (POS Profile) is the last step, unless the return is only Small Items
+//    on a sale less than 48 hours old (api.returns.check_return).
+// 4. Done: the documents are made (api.returns.submit_return, see returns/service.py).
 //
 // "Customer money" tab: find the customer, then take a payment on what they owe (e.g. an
-// unpaid order) or pay out their credit in cash, with the reason. Both go in the
-// cashier's shift (orders/payments.py).
+// unpaid order), in the cashier's shift (orders/payments.py).
 (() => {
 	const API = "delivery_management.api.returns.";
 	const BTN_ID = "dm-return-btn";
-	const REASONS = ["Defective", "Wrong item", "Customer changed mind", "Damaged in delivery", "Exchange", "Other"];
+	const REASONS = ["Defective", "Wrong item", "Customer changed mind", "Damaged in delivery", "Other"];
 	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 	const round = (v) => Math.round((v || 0) * 1000) / 1000;
 	const call = (method, args, post) =>
@@ -47,10 +47,7 @@
 		value = round(value);
 		const clears = round(Math.min(Math.max(state.sale.outstanding_amount, 0), value));
 		const most = round(value - clears);
-		let refund = most;
-		if (state.payMode === "credit") refund = 0;
-		if (state.payMode === "part") refund = Math.min(Math.max(+state.partAmount || 0, 0), most);
-		return { value, clears, most, refund: round(refund), credit: round(most - refund) };
+		return { value, clears, most };
 	}
 
 	function anything() {
@@ -71,7 +68,7 @@
 	}
 
 	function tabs() {
-		return `<div class="dmr-tabs" role="tablist">${[["sale", __("Return / Exchange")], ["money", __("Customer money")]]
+		return `<div class="dmr-tabs" role="tablist">${[["sale", __("Return")], ["money", __("Customer money")]]
 			.map(([k, label]) => `<button type="button" role="tab" aria-selected="${state.tab === k}"
 				class="dmr-tab ${state.tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">${label}</button>`).join("")}</div>`;
 	}
@@ -94,7 +91,7 @@
 		}).join("");
 		const empty = state.results && !state.results.length
 			? `<p class="dmr-muted">${__("No sale found. Try the invoice number, order number, customer name or mobile.")}</p>` : "";
-		return shell(__("Return / Exchange"), `${tabs()}
+		return shell(__("Return"), `${tabs()}
 			<label class="dmr-label" for="dmr-q">${__("Find the sale")}</label>
 			<input id="dmr-q" class="dmr-input" type="search" autocomplete="off" value="${esc(state.query || "")}"
 				placeholder="${__("Invoice / order number, customer name or mobile")}">
@@ -164,6 +161,10 @@
 			}
 		}
 		if (line.max_cancel > 0) parts.push(stepper(line, "cancelled", line.max_cancel, __("Cancel (not delivered)")));
+		if (line.with_driver > 0) {
+			parts.push(`<div class="dmr-muted">${__("{0} out with the driver: it can be cancelled when he brings it back.", [line.with_driver])}
+				<button type="button" class="dmr-link" data-act="telldriver" data-row="${esc(line.si_detail)}">${__("Customer cancels it: tell the driver")}</button></div>`);
+		}
 		if (!parts.length) {
 			parts.push(`<span class="dmr-muted">${line.returned_before >= line.qty ? __("Already returned") : __("Nothing to return yet")}</span>`);
 		}
@@ -175,9 +176,9 @@
 		const s = state.sale;
 		const t = totals();
 		const reasons = REASONS.map((r) => `<option value="${esc(r)}" ${r === state.reason ? "selected" : ""}>${__(r)}</option>`).join("");
-		const modes = [["all", __("Give back cash")], ["credit", __("Keep as credit (exchange)")], ["part", __("Part cash")]]
+		const modes = [["cash", __("Cash from the drawer")], ["treasury", __("Another way (Treasury)")]]
 			.map(([k, label]) => `<button type="button" class="dmr-mode ${state.payMode === k ? "on" : ""}" data-act="mode" data-mode="${k}">${label}</button>`).join("");
-		const ok = anything() && state.reason && (state.payMode !== "part" || t.refund > 0);
+		const ok = anything() && state.reason && (t.most <= 0 || state.payMode === "cash" || (state.treasuryNote || "").trim());
 		const body = `
 			<div class="dmr-sale-head"><div><b>${esc(s.customer_name)}</b><div class="dmr-muted">${esc(s.name)}
 				${s.sales_order ? " · " + __("Delivery order") + " " + esc(s.sales_order) : " · " + __("Branch sale")}</div></div>
@@ -197,15 +198,27 @@
 				${t.clears > 0 ? `<div class="dmr-row"><span>${__("Clears what the customer still owes")}</span><b>− ${money(t.clears)}</b></div>` : ""}
 				<div class="dmr-row dmr-strong"><span>${__("Customer gets")}</span><b>${money(t.most)}</b></div>
 				${t.most > 0 ? `<div class="dmr-modes">${modes}</div>` : ""}
-				${t.most > 0 && state.payMode === "part" ? `<label class="dmr-label" for="dmr-part">${__("Cash now (the rest stays as credit)")}</label>
-					<input id="dmr-part" class="dmr-input" type="number" min="0" step="0.001" max="${t.most}" value="${esc(state.partAmount ?? "")}">` : ""}
-				${t.most > 0 ? `<div class="dmr-row"><span>${__("Cash from the drawer")}</span><b>${money(t.refund)}</b></div>
-					<div class="dmr-row"><span>${__("Kept as credit")}</span><b>${money(t.credit)}</b></div>` : ""}
+				${t.most > 0 && state.payMode === "treasury" ? `<label class="dmr-label" for="dmr-tmode">${__("Customer wants it by")}</label>
+					<select id="dmr-tmode" class="dmr-input">${s.modes.map((m) => `<option ${m === state.treasuryMode ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
+					<label class="dmr-label" for="dmr-tnote">${__("Note for the treasury")}</label>
+					<textarea id="dmr-tnote" class="dmr-input" rows="2">${esc(state.treasuryNote || "")}</textarea>` : ""}
 			</div>
 			${state.error ? `<div class="dmr-error">${state.error}</div>` : ""}`;
 		const footer = `<button type="button" class="dmr-btn" data-act="close">${__("Cancel")}</button>
 			<button type="button" class="dmr-btn dmr-primary" data-act="submit" ${ok ? "" : "disabled"}>${__("Confirm return")}</button>`;
-		return shell(__("Return / Exchange"), body, footer);
+		return shell(__("Return"), body, footer);
+	}
+
+	// The last step: the manager types the POS Profile's PIN.
+	function pinView() {
+		const body = `<p>${__("This return needs the manager's PIN:")}</p>
+			<ul>${state.pinWhy.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+			<label class="dmr-label" for="dmr-pin">${__("Manager PIN")}</label>
+			<input id="dmr-pin" class="dmr-input" type="password" inputmode="numeric" autocomplete="off" value="">
+			${state.error ? `<div class="dmr-error">${state.error}</div>` : ""}`;
+		const footer = `<button type="button" class="dmr-btn" data-act="pinback">${__("Back")}</button>
+			<button type="button" class="dmr-btn dmr-primary" data-act="pinok">${__("Allow and return")}</button>`;
+		return shell(__("Manager permission"), body, footer);
 	}
 
 	function doneView() {
@@ -215,7 +228,7 @@
 			<div class="dmr-tick" aria-hidden="true">✓</div>
 			<h4>${__("Return saved")} · ${esc(r.name)}</h4>
 			${r.refunded_amount > 0 ? `<p class="dmr-big">${__("Give the customer {0} from the drawer", [format_currency(r.refunded_amount, cur)])}</p>` : ""}
-			${r.credit_amount > 0 ? `<p>${__("{0} kept as credit: in Payments turn on <b>Customer Credit</b> on the next sale.", [format_currency(r.credit_amount, cur)])}</p>` : ""}
+			${r.treasury_request ? `<p class="dmr-big">${__("{0} will be paid by the Treasury (request {1}).", [format_currency(r.credit_amount, cur), esc(r.treasury_request)])}</p>` : ""}
 			${r.cleared_amount > 0 ? `<p class="dmr-muted">${__("{0} off what the customer owes.", [format_currency(r.cleared_amount, cur)])}</p>` : ""}
 			${r.tv_accounts.length ? `<p class="dmr-muted">${__("TV accounts deleted: {0}", [r.tv_accounts.map(esc).join(", ")])}</p>` : ""}
 			<p class="dmr-muted">${[r.credit_note && __("Credit Note") + " " + esc(r.credit_note),
@@ -223,18 +236,16 @@
 				.filter(Boolean).join(" · ")}</p>
 		</div>`;
 		const footer = `${r.credit_note ? `<button type="button" class="dmr-btn" data-act="print">${__("Print credit note")}</button>` : ""}
-			<button type="button" class="dmr-btn" data-act="close">${__("Close")}</button>
-			<button type="button" class="dmr-btn dmr-primary" data-act="newsale">${__("New sale for this customer")}</button>`;
-		return shell(__("Return / Exchange"), body, footer);
+			<button type="button" class="dmr-btn dmr-primary" data-act="close">${__("Close")}</button>`;
+		return shell(__("Return"), body, footer);
 	}
 
 	function customersView() {
 		const rows = (state.customers || []).map((c) => `<button type="button" class="dmr-sale" data-act="customer" data-name="${esc(c.name)}">
 			<div class="dmr-sale-top"><b>${esc(c.customer_name || c.name)}</b><span class="dmr-muted">${esc(c.mobile_no || "")}</span></div>
-			<div class="dmr-sale-tags">${c.credit > 0 ? `<span class="dmr-pill dmr-green">${__("Credit")} ${money(c.credit)}</span>` : ""}
-				${c.due > 0 ? `<span class="dmr-pill dmr-red">${__("Owes")} ${money(c.due)}</span>` : ""}</div></button>`).join("");
+			<div class="dmr-sale-tags">${c.due > 0 ? `<span class="dmr-pill dmr-red">${__("Owes")} ${money(c.due)}</span>` : ""}</div></button>`).join("");
 		const empty = state.customers && !state.customers.length ? `<p class="dmr-muted">${__("No customer found.")}</p>` : "";
-		return shell(__("Return / Exchange"), `${tabs()}
+		return shell(__("Return"), `${tabs()}
 			<label class="dmr-label" for="dmr-cq">${__("Find the customer")}</label>
 			<input id="dmr-cq" class="dmr-input" type="search" autocomplete="off" value="${esc(state.cquery || "")}"
 				placeholder="${__("Customer name or mobile")}">
@@ -263,18 +274,6 @@
 					<button type="button" class="dmr-btn dmr-primary dmr-wide" data-act="collect" ${+state.payAmount > 0 ? "" : "disabled"}>${__("Take payment")}</button>`
 				: `<p class="dmr-muted">${__("Nothing to pay.")}</p>`}
 			</section>
-			<section class="dmr-money">
-				<div class="dmr-row dmr-strong"><span>${__("Credit (from returns)")}</span><b>${money(c.credit)}</b></div>
-				${c.credit > 0 ? `<div class="dmr-grid"><div><label class="dmr-label" for="dmr-out">${__("Pay out from the drawer")}</label>
-						<input id="dmr-out" class="dmr-input" type="number" min="0" step="0.001" max="${c.credit}" value="${esc(state.outAmount ?? "")}"></div>
-					<div><label class="dmr-label" for="dmr-outmode">${__("Paid by")}</label>${modeSelect("dmr-outmode", state.outWith)}</div></div>
-					<label class="dmr-label" for="dmr-why">${__("Reason")}</label>
-					<input id="dmr-why" class="dmr-input" type="text" value="${esc(state.outReason || "")}"
-						placeholder="${__("e.g. returned yesterday, came back for the cash")}">
-					<button type="button" class="dmr-btn dmr-primary dmr-wide" data-act="payout"
-						${+state.outAmount > 0 && +state.outAmount <= c.credit && (state.outReason || "").trim() ? "" : "disabled"}>${__("Pay out credit")}</button>`
-				: `<p class="dmr-muted">${__("No credit to pay out.")}</p>`}
-			</section>
 			${state.error ? `<div class="dmr-error">${state.error}</div>` : ""}`;
 		return shell(__("Customer money"), body);
 	}
@@ -302,7 +301,7 @@
 			document.body.appendChild(root);
 		}
 		const focus = document.activeElement?.id;
-		root.innerHTML = { find: findView, return: returnView, done: doneView, money: moneyView,
+		root.innerHTML = { find: findView, return: returnView, pin: pinView, done: doneView, money: moneyView,
 			moneyDone: moneyDoneView }[state.step]();
 		if (state.busy) {
 			// The documents take a few seconds: show it, and keep a second tap from sending it twice.
@@ -348,7 +347,7 @@
 		const cm = await call("get_customer_money", { pos_profile: profile(), customer });
 		const first = cm.due[0];
 		Object.assign(state, { step: "money", cm, error: null, dueInvoice: first?.name, payAmount: first?.outstanding_amount,
-			payWith: cm.modes[0], outAmount: null, outWith: cm.modes[0], outReason: "", requestId: newId() });
+			payWith: cm.modes[0], requestId: newId() });
 		render();
 	}
 
@@ -371,22 +370,38 @@
 		const picked = {};
 		for (const line of sale.lines) picked[line.si_detail] = { returned: 0, cancelled: 0, serials: new Set() };
 		Object.assign(state, { step: "return", sale, picked, reason: "", notes: "",
-			payMode: "all", partAmount: null, error: null, requestId: newId() });
+payMode: "cash", treasuryNote: "", treasuryMode: sale.modes[0], pin: "", error: null, requestId: newId() });
 		render();
 	}
 
-	async function submit() {
-		if (state.busy) return;
-		const t = totals();
-		const lines = state.sale.lines.map((line) => {
+	function returnLines() {
+		return state.sale.lines.map((line) => {
 			const { returned, cancelled } = picked(line);
 			return { si_detail: line.si_detail, returned_qty: returned, cancelled_qty: cancelled,
 				serial_nos: [...state.picked[line.si_detail].serials] };
 		}).filter((l) => l.returned_qty + l.cancelled_qty > 0);
-		const data = { sales_invoice: state.sale.name, pos_profile: profile(), lines,
-			reason: state.reason, notes: state.notes, request_id: state.requestId };
-		if (state.payMode === "all") data.refund_all = 1;
-		else data.refund_amount = state.payMode === "credit" ? 0 : t.refund;
+	}
+
+	// The return is checked first: the PIN is asked only when it is needed.
+	async function submit() {
+		if (state.busy) return;
+		state.error = null;
+		const r = await call("check_return", { pos_profile: profile(),
+			data: JSON.stringify({ sales_invoice: state.sale.name, lines: returnLines() }) }, true);
+		if (r.needs_pin.length) {
+			state.pinWhy = r.needs_pin;
+			state.step = "pin";
+			return render();
+		}
+		save();
+	}
+
+	async function save() {
+		if (state.busy) return;
+		const data = { sales_invoice: state.sale.name, pos_profile: profile(), lines: returnLines(),
+			reason: state.reason, notes: state.notes, request_id: state.requestId,
+refund_way: state.payMode, treasury_note: state.treasuryNote, refund_mode: state.payMode === "treasury" ? state.treasuryMode : null,
+			pin: state.pin };
 		state.busy = true;
 		render();
 		try {
@@ -395,24 +410,9 @@
 		} catch (e) {
 			state.error = __("The return was not saved. Check the message and try again.");
 		}
+		state.pin = "";
 		state.busy = false;
 		render();
-	}
-
-	function newSale() {
-		const app = (() => {
-			let node = document.querySelector('[data-test="pos-navbar"]');
-			while (node && !node.__vue_app__) node = node.parentElement;
-			return node && node.__vue_app__;
-		})();
-		const customers = app?.config?.globalProperties?.$pinia?._s.get("customers");
-		const { customer, credit_amount: credit, currency } = state.result;
-		close();
-		customers?.setSelectedCustomer?.(customer);
-		if (credit > 0) {
-			frappe.show_alert({ message: __("Credit {0} is waiting: in Payments turn on Customer Credit.",
-				[format_currency(credit, currency)]), indicator: "green" }, 8);
-		}
 	}
 
 	function onClick(e) {
@@ -434,9 +434,24 @@
 		} else if (act === "customer") openCustomer(btn.dataset.name);
 		else if (act === "collect") {
 			moneyAction("collect_payment", { invoice: state.dueInvoice, amount: +state.payAmount, mode_of_payment: state.payWith });
-		} else if (act === "payout") {
-			moneyAction("pay_out_credit", { customer: state.cm.customer, amount: +state.outAmount, mode_of_payment: state.outWith,
-				reason: state.outReason });
+		}
+		else if (act === "telldriver") {
+			const line = state.sale.lines.find((l) => l.si_detail === btn.dataset.row);
+			frappe.prompt({ fieldname: "qty", fieldtype: "Int", label: __("How many does the customer cancel? (up to {0})", [line.with_driver]),
+				default: line.with_driver, reqd: 1 }, (v) => {
+				if (!(v.qty > 0 && v.qty <= line.with_driver)) return frappe.msgprint(__("Up to {0}.", [line.with_driver]));
+				call("tell_driver", { pos_profile: profile(), sales_order: state.sale.sales_order, note: state.reason || "",
+					lines: JSON.stringify([{ so_detail: line.so_detail, qty: v.qty }]) }, true)
+					.then((r) => frappe.show_alert({ message: __("Told on Telegram: {0}", [r.told.join(", ")]), indicator: "green" }));
+			}, __("Goods on the car"), __("Tell the driver"));
+		}
+		else if (act === "pinback") {
+			state.step = "return";
+			state.error = null;
+			render();
+		} else if (act === "pinok") {
+			state.pin = root.querySelector("#dmr-pin")?.value || "";
+			if (state.pin) save();
 		}
 		else if (act === "inc" || act === "dec") {
 			row[btn.dataset.field] += act === "inc" ? 1 : -1;
@@ -450,7 +465,7 @@
 		} else if (act === "submit") submit();
 		else if (act === "print") {
 			window.open(`/printview?doctype=Sales%20Invoice&name=${encodeURIComponent(state.result.credit_note)}&trigger_print=1`);
-		} else if (act === "newsale") newSale();
+		}
 	}
 
 	function onInput(e) {
@@ -465,20 +480,20 @@
 			state.dueInvoice = e.target.value;
 			state.payAmount = state.cm.due.find((d) => d.name === e.target.value)?.outstanding_amount;
 			render();
-		} else if (["dmr-pay", "dmr-out", "dmr-why"].includes(id)) {
-			state[{ "dmr-pay": "payAmount", "dmr-out": "outAmount", "dmr-why": "outReason" }[id]] = e.target.value;
-			const btn = root.querySelector(id === "dmr-pay" ? '[data-act="collect"]' : '[data-act="payout"]');
-			if (btn) btn.disabled = id === "dmr-pay" ? !(+state.payAmount > 0)
-				: !(+state.outAmount > 0 && +state.outAmount <= state.cm.credit && (state.outReason || "").trim());
+		} else if (id === "dmr-pay") {
+			state.payAmount = e.target.value;
+			const btn = root.querySelector('[data-act="collect"]');
+			if (btn) btn.disabled = !(+state.payAmount > 0);
 		} else if (id === "dmr-paymode") state.payWith = e.target.value;
-		else if (id === "dmr-outmode") state.outWith = e.target.value;
 		else if (id === "dmr-reason") {
 			state.reason = e.target.value;
 			render();
 		} else if (id === "dmr-notes") state.notes = e.target.value;
-		else if (id === "dmr-part") {
-			state.partAmount = e.target.value;
-			if (e.type === "change") render();
+else if (id === "dmr-tmode") state.treasuryMode = e.target.value;
+		else if (id === "dmr-tnote") {
+			state.treasuryNote = e.target.value;
+			const btn = root.querySelector('[data-act="submit"]');
+			if (btn) btn.disabled = !(anything() && state.reason && state.treasuryNote.trim());
 		}
 	}
 
@@ -493,10 +508,10 @@
 		btn.id = BTN_ID;
 		btn.type = "button";
 		btn.className = "dmr-open";
-		btn.title = __("Return or exchange goods of a sale, or take / pay out a customer's money");
+		btn.title = __("Return goods of a sale, or take a customer's payment");
 		btn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"
 			stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>
-			<span>${__("Return / Exchange")}</span>`;
+			<span>${__("Return")}</span>`;
 		btn.addEventListener("click", open);
 		anchor.parentElement.insertBefore(btn, anchor);
 	}

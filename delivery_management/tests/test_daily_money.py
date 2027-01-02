@@ -9,7 +9,9 @@ TV note points at its one planned car stop.
 import frappe
 from frappe.utils import flt
 
-from delivery_management.api import drivers as api, stock_keeper
+from delivery_management.api import drivers as api
+from delivery_management.api import treasury
+from delivery_management.treasury import service as treasury_service
 from delivery_management.drivers import assignment as asg
 from delivery_management.orders import split
 from delivery_management.orders.stock import held_for_split_notes
@@ -126,7 +128,7 @@ class TestDailyMoney(DailyCase):
 		self.audit("delivered")
 		row = frappe.get_all("Driver Cash", filters={"delivery_note": dn}, pluck="name")
 		self.assertEqual(len(row), 1)  # only the cash; Benefit is not held by the driver
-		stock_keeper.receive_cash(row)
+		treasury.receive_driver_cash(row)
 		self.audit("cash handed over")
 		self.assertEqual((account_balance(drivers_acc) - d0, account_balance(store_cash) - s0), (0, 60))
 
@@ -198,26 +200,35 @@ class TestDailyMoney(DailyCase):
 		self.audit("ticket booked")
 		store_cash = cash.store_cash_account("Cash", self.w.company.name)
 		drivers_acc = cash.drivers_account(self.w.company.name)
-		s0, d0, t0, m0 = account_balance(store_cash), account_balance(drivers_acc), stock(self.w.tv, self.transit), stock(self.w.tv, self.w.main)
-		self.collect_all(name, "Cash")
+		s0, d0, m0 = account_balance(store_cash), account_balance(drivers_acc), stock(self.w.tv, self.w.main)
+		self.collect_all(name)
 		self.audit("collected")
-		self.assertEqual((account_balance(store_cash) - s0, account_balance(drivers_acc) - d0), (-100, 0))
-		self.assertEqual((stock(self.w.tv, self.transit), stock(self.w.tv, self.w.main)), (t0 + 1, m0))
-		pickup.receive(name, {self.w.tv: ["_DMTV-M-1"]})
+		# No money moves at collection: the TV waits in the customer transit store at zero value.
+		self.assertEqual((account_balance(store_cash) - s0, account_balance(drivers_acc) - d0), (0, 0))
+		self.assertEqual((stock(self.w.tv, self.ctransit), stock(self.w.tv, self.w.main)), (1, m0))
+		res = pickup.receive(name, self.units(name, ("Accepted", "_DMTV-M-1", "")))
 		self.audit("received")
-		self.assertEqual((stock(self.w.tv, self.transit), stock(self.w.tv, self.w.main)), (t0, m0 + 1))
-		self.assertEqual(balance(self.customer), 0)
+		self.assertEqual((stock(self.w.tv, self.ctransit), stock(self.w.tv, self.w.main)), (0, m0 + 1))
+		self.assertEqual(balance(self.customer), -100)  # owed by the Treasury
+		treasury_service.pay(res["treasury_requests"][0], "Cash")
+		self.audit("treasury paid")
+		self.assertEqual((balance(self.customer), account_balance(store_cash) - s0), (0, -100))
 
 
 # ---------------------------------------------------------------------------- commission and installation
 
+from frappe.utils import add_days, add_months, getdate, nowdate
+
 import delivery_management.tests.test_commission_payment as _cp
 import delivery_management.tests.test_sales_stats as _ss
-from delivery_management.delivery_management.doctype.ac_tech_payment.ac_tech_payment import expense_account_of
-from delivery_management.delivery_management.doctype.sales_commission_payment import sales_commission_payment as scp
+from delivery_management.delivery_management.doctype.ac_tech_payment.ac_tech_payment import (
+	expense_account_of,
+)
+from delivery_management.delivery_management.doctype.sales_commission_payment import (
+	sales_commission_payment as scp,
+)
 from delivery_management.drivers import stats
 from delivery_management.stats import sales
-from frappe.utils import add_days, add_months, getdate, nowdate
 
 
 class TestDailyCommission(DailyCase):
@@ -258,8 +269,8 @@ class TestDailyCommission(DailyCase):
 		self.assertEqual(gl[self.cash], (0, 1.5))
 		# Next month: the customer calls, the driver collects one TV, the money goes back.
 		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
-		self.collect_all(name, "Cash")
-		pickup.receive(name, {self.w.tv: ["_DMTV-M-1"]})
+		self.collect_all(name)
+		pickup.receive(name, self.units(name, ("Accepted", "_DMTV-M-1", "")))
 		self.audit("returned")
 		note = frappe.db.get_value(pickup.RR, name, "credit_note")
 		self.assertEqual(frappe.db.get_value("Sales Invoice", note, "dm_salesman"), _ss.SECOND)
@@ -318,14 +329,36 @@ class TestDailyInstallation(DailyCase):
 		self.audit("AC return booked")
 		self.assertEqual(self.ac_reserved(add_days(self.slot_date, 2)), 1)
 		pickup.assign(name, tech)
-		self.collect_all(name, "Cash")
+		self.collect_all(name)
 		self.audit("AC collected")
-		pickup.receive(name, {self.w.ac: ["_DMAC-M-OLD1"]})
+		res = pickup.receive(name, self.units(name, ("Accepted", "_DMAC-M-OLD1", "")))
 		self.audit("AC received")
 		self.assertEqual(stock(self.w.ac, self.w.main), 3)
+		treasury_service.pay(res["treasury_requests"][0], "Cash")
+		self.audit("treasury paid")
 		self.assertEqual(outstanding(frappe.db.get_value(pickup.RR, name, "credit_note")), 0)
 		# The paid installation stays paid; the returned unit does not make it payable again.
 		self.assertEqual(next(r for r in stats.installation_stats(start, end, tech))["unpaid"], 0)
+		self.assertEqual(balance(self.customer), 0)
+
+	def test_ac_refused_straight_from_the_ac_tech(self):
+		"""The AC Tech brings the AC to the stock keeper (no collect): refused, it is the customer's again."""
+		tech = user("_dm.daily.ac2@example.com", "AC Tech")
+		self.settings(ac_tech_max_orders_per_day=5)
+		si, so = self.order([(self.w.ac, 1, 300)])
+		dn = self.note(so)
+		asg.assign(dn, tech)
+		send_out(dn, {self.w.ac: ["_DMAC-M-OLD1"]})
+		api.mark_delivered_by_office(dn)
+		line = next(l for l in returns.get_sale(si)["lines"] if l["item_code"] == self.w.ac)
+		name = pickup.create({"sales_invoice": si, "reason": "Defective", "phone": "33001122", "area": self.area,
+			"block_no": "1", "road_no": "2", "building_no": "3", "address": "Flat 4", "ac_date": str(add_days(self.slot_date, 2)),
+			"lines": [{"si_detail": line["si_detail"], "qty": 1, "serial_nos": ["_DMAC-M-OLD1"]}]})
+		pickup.assign(name, tech)
+		res = pickup.receive(name, self.units(name, ("Refused", "_DMAC-M-OLD1", "Not faulty")))
+		self.assertEqual((res["credit_notes"], res["treasury_requests"], len(res["support_tickets"])), ([], [], 1))
+		self.assertEqual(frappe.db.get_value("Serial No", "_DMAC-M-OLD1", "warehouse"), self.cstore)
+		self.assertEqual(frappe.db.get_value(pickup.RR, name, "status"), "Done")
 		self.assertEqual(balance(self.customer), 0)
 
 	def company_name(self):

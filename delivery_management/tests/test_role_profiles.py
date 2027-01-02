@@ -54,13 +54,13 @@ class TestRoleProfiles(DeliveryTestCase):
 			self.assertEqual(page_roles(page) - {"System Manager"}, roles, page)
 
 	def test_sales_sells_but_cannot_take_cash_tickets_or_returns(self):
-		from delivery_management.api import return_requests, stock_keeper, support
+		from delivery_management.api import return_requests, stock_keeper, support, treasury
 
 		self.as_("Salesman")
 		self.assertTrue(frappe.has_permission("Sales Invoice", "create"))
 		self.assertTrue(frappe.has_permission("Sales Order", "create"))
 		self.assertRaises(frappe.PermissionError, stock_keeper.get_cash)
-		self.assertRaises(frappe.PermissionError, stock_keeper.receive_cash, "[]")
+		self.assertRaises(frappe.PermissionError, treasury.receive_driver_cash, "[]")
 		self.assertRaises(frappe.PermissionError, support.create_ticket, {"subject": "x"})
 		self.assertRaises(frappe.PermissionError, return_requests.create, {"reason": "x"})
 
@@ -86,14 +86,14 @@ class TestRoleProfiles(DeliveryTestCase):
 		self.assertRaises(frappe.PermissionError, stock_keeper.get_cash)
 
 	def test_delivery_manager_takes_goods_never_cash(self):
-		from delivery_management.api import stock_keeper
+		from delivery_management.api import stock_keeper, treasury
 		from delivery_management.transit import cash
 
 		self.as_("Delivery Manager")
 		self.assertEqual(stock_keeper.can_receive_cash(), {"goods": True, "cash": False})
 		stock_keeper.get_transit()
 		self.assertRaises(frappe.PermissionError, stock_keeper.get_cash)
-		self.assertRaises(frappe.PermissionError, stock_keeper.receive_cash, '["x"]')
+		self.assertRaises(frappe.PermissionError, treasury.receive_driver_cash, '["x"]')
 		self.assertRaises(frappe.PermissionError, cash.receive, ["x"])
 		self.assertFalse(frappe.has_permission("Driver Cash", "read"))
 

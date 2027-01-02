@@ -1,25 +1,22 @@
 """Return pickups (Return Request), the cancel rules, the commission of returns and free items."""
 
 import frappe
-from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
 from frappe.utils import flt
 
 from delivery_management.orders import guards
 from delivery_management.returns import pickup
 from delivery_management.returns import service as returns
-from delivery_management.tests.fixtures import send_out
+from delivery_management.tests.fixtures import send_out, warehouse
 from delivery_management.tests.test_returns import ReturnsTestCase, outstanding, stock
-
-
-SIGNATURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
 
 
 class PickupTestCase(ReturnsTestCase):
 	def setUp(self):
 		super().setUp()
-		from delivery_management.returns.setup import ensure_refund_modes
-
-		ensure_refund_modes()
+		self.ctransit, self.cstore = warehouse("_DM Customer Transit"), warehouse("_DM Customer Store")
+		self.damaged = warehouse("_DM Damaged")
+		self.settings(support_transit_warehouse=self.ctransit, support_store_warehouse=self.cstore,
+			damaged_warehouse=self.damaged)
 		self.transit = frappe.db.get_single_value("Delivery Settings", "transit_warehouse")
 		self.driver = self.routes.driver  # goods returns go with the booked car's main driver
 
@@ -43,81 +40,122 @@ class PickupTestCase(ReturnsTestCase):
 			"block_no": "1", "road_no": "2", "building_no": "3", "address": "Flat 4",
 			"lines": [{"si_detail": line["si_detail"], "qty": qty, "serial_nos": serials}], **self.slot()})
 
-	def collect_all(self, name, mode=None):
+	def collect_all(self, name):
 		req = frappe.get_doc(pickup.RR, name)
 		return pickup.collect(name, [{"si_detail": r.si_detail, "serial_nos": (r.serial_nos or "").split()}
-			for r in req.items], took_money=1 if mode else 0, refund_mode=mode, signature=SIGNATURE if mode else None)
+			for r in req.items])
+
+	def units(self, name, *decisions):
+		"""One decision per unit, in the ticket's order: ``(decision, serial or None, reason)``."""
+		row = frappe.get_doc(pickup.RR, name).items[0]
+		return [{"si_detail": row.si_detail, "decision": d, "serial_nos": [sn] if sn else [], "reason": why}
+			for d, sn, why in decisions]
 
 
 class TestPickup(PickupTestCase):
-	def test_whole_journey_cash_from_the_driver(self):
-		from delivery_management.transit import cash
-
+	def test_collected_goods_wait_in_transit_at_zero_value(self):
 		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
 		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
 		req = frappe.get_doc(pickup.RR, name)
 		# Booked on the call: a Pickup stop of the car, its main driver collects.
-		self.assertEqual((req.status, req.return_value, req.max_refund), ("Assigned", 100, 100))
+		self.assertEqual((req.status, req.return_value), ("Assigned", 100))
 		self.assertEqual((req.car, req.driver), (self.routes.car, self.driver))
 		stop = frappe.db.get_value("Car Stop", self.stop(name), ["stop_type", "units"], as_dict=True)
 		self.assertEqual((stop.stop_type, stop.units), ("Pickup", 1))
 		# Held: the POS cannot return the same TV while the pickup is open.
 		line = returns.get_sale(si)["lines"][0]
 		self.assertEqual((line["max_return"], line["serial_nos"]), (1, ["_DMTV-M-2"]))
-		# Not an AC Tech job: nobody assigns it by hand.
 		self.assertRaisesRegex(frappe.ValidationError, "car booked", pickup.assign, name, self.driver)
-		# The money needs the way and the customer's signature.
-		lines = [{"si_detail": req.items[0].si_detail, "serial_nos": ["_DMTV-M-1"]}]
-		self.assertRaises(frappe.ValidationError, pickup.collect, name, lines, 1, None, SIGNATURE)
-		self.assertRaises(frappe.ValidationError, pickup.collect, name, lines, 1, "Cash", None)
-		self.assertRaises(frappe.ValidationError, pickup.collect, name, [{**lines[0], "serial_nos": ["_DMTV-M-2"]}])
-		in_transit = stock(self.w.tv, self.transit)
-		self.collect_all(name, "Cash")
+		self.assertRaises(frappe.ValidationError, pickup.collect, name,
+			[{"si_detail": req.items[0].si_detail, "serial_nos": ["_DMTV-M-2"]}])
+		self.collect_all(name)
 		self.assertIsNone(self.stop(name))
-		self.assertEqual(frappe.db.get_value("Car Stop", req.stop, "state"), "Done")
 		req.reload()
-		self.assertEqual((req.status, req.customer_took_money, req.refund_mode, req.refund_amount), ("Collected", 1, "Cash", 100))
-		self.assertTrue(req.refund_signature)
-		self.assertEqual(stock(self.w.tv, self.transit), in_transit + 1)
-		self.assertEqual(frappe.db.get_value("Serial No", "_DMTV-M-1", "warehouse"), self.transit)
+		# No money, no return documents: the TV is still the customer's, in the transit store at zero value.
+		self.assertEqual(req.status, "Collected")
+		self.assertFalse(req.credit_note or req.treasury_requests)
+		self.assertEqual(stock(self.w.tv, self.ctransit), 1)
+		self.assertEqual(frappe.db.get_value("Serial No", "_DMTV-M-1", "warehouse"), self.ctransit)
+		self.assertEqual(frappe.db.get_value("Stock Entry", req.transit_entry, "total_incoming_value"), 0)
+		self.assertEqual(outstanding(si), 0)
+
+	def test_accepted_unit_is_returned_and_the_treasury_pays(self):
+		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
+		name = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
+		self.collect_all(name)
+		self.assertRaisesRegex(frappe.ValidationError, "decide each", pickup.receive, name, [])
+		self.assertRaisesRegex(frappe.ValidationError, "scan exactly", pickup.receive, name,
+			self.units(name, ("Accepted", "_DMTV-M-2", "")))
+		main = stock(self.w.tv, self.w.main)
+		res = pickup.receive(name, self.units(name, ("Accepted", "_DMTV-M-1", "")))
+		req = frappe.get_doc(pickup.RR, name)
+		self.assertEqual(req.status, "Done")
+		self.assertEqual((stock(self.w.tv, self.w.main), stock(self.w.tv, self.ctransit)), (main + 1, 0))
+		self.assertEqual(frappe.db.get_value("Serial No", "_DMTV-M-1", "warehouse"), self.w.main)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", req.credit_note, "grand_total"), -100)
-		self.assertEqual(outstanding(req.credit_note), 0)  # refunded in full
-		# The refund comes straight out of the cash account: nothing held by the driver, nothing in Goods in Transit.
-		self.assertFalse(frappe.db.exists("Driver Cash", {"payment_entry": req.refund_entry}))
-		self.assertFalse(frappe.db.exists("Driver Cash", {"return_request": name}))
-		pe = frappe.get_doc("Payment Entry", req.refund_entry)
-		self.assertNotEqual(pe.paid_from, cash.drivers_account(req.company))
-		self.assertEqual(pe.paid_from, get_bank_cash_account("Cash", req.company)["account"])
 		# The commission belongs to the salesman of the sale.
 		self.assertEqual(frappe.db.get_value("Sales Invoice", req.credit_note, "dm_salesman"),
 			frappe.db.get_value("Sales Invoice", si, "dm_salesman"))
-		# The customer's signature is on the ticket, the Credit Note and the return note.
-		for dt, dn in [(pickup.RR, name), ("Sales Invoice", req.credit_note), ("Delivery Note", req.return_notes.split()[0])]:
-			self.assertTrue(frappe.db.exists("File", {"attached_to_doctype": dt, "attached_to_name": dn,
-				"file_name": ["like", "%signature%"]}), dt)
+		[tr] = res["treasury_requests"]
+		self.assertEqual(frappe.db.get_value("Treasury Request", tr, ["status", "amount", "source"]),
+			("Pending", 100, "Stock Keeper"))
 
-		# The stock keeper scans it in.
-		self.assertRaises(frappe.ValidationError, pickup.receive, name, {})
-		main = stock(self.w.tv, self.w.main)
-		pickup.receive(name, {self.w.tv: ["_DMTV-M-1"]})
-		self.assertEqual(stock(self.w.tv, self.w.main), main + 1)
-		self.assertEqual(frappe.db.get_value(pickup.RR, name, "status"), "Done")
+	def test_each_unit_decided_alone(self):
+		"""Two TVs of one line: one accepted, one damaged, one refused, per unit, serial or not."""
+		si, so = self.delivered_order([(self.w.tv, 3, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2", "_DMTV-M-3"]})
+		name = self.request(si, self.w.tv, 3, ["_DMTV-M-1", "_DMTV-M-2", "_DMTV-M-3"])
+		self.collect_all(name)
+		self.assertRaisesRegex(frappe.ValidationError, "why", pickup.receive, name, self.units(name,
+			("Accepted", "_DMTV-M-1", ""), ("Damaged", "_DMTV-M-2", ""), ("Refused", "_DMTV-M-3", "")))
+		res = pickup.receive(name, self.units(name, ("Accepted", "_DMTV-M-1", ""), ("Damaged", "_DMTV-M-2", "Screen"),
+			("Refused", "_DMTV-M-3", "Not ours to take")))
+		where = {sn: frappe.db.get_value("Serial No", sn, "warehouse") for sn in ("_DMTV-M-1", "_DMTV-M-2", "_DMTV-M-3")}
+		self.assertEqual(where, {"_DMTV-M-1": self.w.main, "_DMTV-M-2": self.damaged, "_DMTV-M-3": self.cstore})
+		self.assertEqual(len(res["credit_notes"]), 2)  # one per store
+		self.assertEqual(sorted(-flt(frappe.db.get_value("Sales Invoice", n, "grand_total")) for n in res["credit_notes"]),
+			[100, 100])
+		self.assertEqual(stock(self.w.tv, self.ctransit), 0)
+		[ticket] = res["support_tickets"]
+		self.assertEqual(frappe.db.get_value("Issue", ticket, "sm_serial_no"), "_DMTV-M-3")
+		# The refused TV waits in the Customer Items Store: not returnable until it is given back.
+		self.assertEqual(returns.get_sale(si)["lines"][0]["max_return"], 0)
 
-	def test_money_by_another_way_or_kept_as_credit(self):
-		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
-		first = self.request(si, self.w.tv, 1, ["_DMTV-M-1"])
-		self.collect_all(first, "Benefit")
-		req = frappe.get_doc(pickup.RR, first)
-		pe = frappe.db.get_value("Payment Entry", req.refund_entry, ["paid_from", "paid_amount", "mode_of_payment"], as_dict=True)
-		self.assertEqual((pe.mode_of_payment, flt(pe.paid_amount)), ("Benefit", 100))
-		self.assertEqual(pe.paid_from, get_bank_cash_account("Benefit", req.company)["account"])  # the mode's account
-		self.assertFalse(frappe.db.exists("Driver Cash", {"return_request": first}))
+	def test_bundle_units_decided_alone(self):
+		from delivery_management.tests.test_orders import tv_bundle
 
-		second = self.request(si, self.w.tv, 1, ["_DMTV-M-2"])
-		self.collect_all(second)
-		req = frappe.get_doc(pickup.RR, second)
-		self.assertFalse(req.refund_entry)
-		self.assertEqual(outstanding(req.credit_note), -100)  # the customer's credit
+		bundle = tv_bundle(self.w)
+		si, so = self.delivered_order([(bundle, 2, 150)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
+		name = self.request(si, bundle, 2, ["_DMTV-M-1", "_DMTV-M-2"])
+		self.collect_all(name)
+		self.assertEqual((stock(self.w.tv, self.ctransit), stock(self.w.pipe, self.ctransit)), (2, 4))
+		# One unit with both TVs: refused, each unit carries its own.
+		self.assertRaisesRegex(frappe.ValidationError, "own serials", pickup.receive, name, [
+			{"si_detail": frappe.get_doc(pickup.RR, name).items[0].si_detail, "decision": "Accepted",
+				"serial_nos": ["_DMTV-M-1", "_DMTV-M-2"]},
+			{"si_detail": frappe.get_doc(pickup.RR, name).items[0].si_detail, "decision": "Accepted", "serial_nos": []}])
+		main = (stock(self.w.tv, self.w.main), stock(self.w.pipe, self.w.main))
+		res = pickup.receive(name, self.units(name, ("Accepted", "_DMTV-M-1", ""), ("Refused", "_DMTV-M-2", "Broken by customer")))
+		self.assertEqual((stock(self.w.tv, self.w.main), stock(self.w.pipe, self.w.main)), (main[0] + 1, main[1] + 2))
+		self.assertEqual((stock(self.w.tv, self.cstore), stock(self.w.pipe, self.cstore)), (1, 2))
+		self.assertEqual((stock(self.w.tv, self.ctransit), stock(self.w.pipe, self.ctransit)), (0, 0))
+		self.assertEqual(len(res["support_tickets"]), 3)  # the TV and the 2 pipes of the refused unit
+		self.assertEqual(-flt(frappe.db.get_value("Sales Invoice", res["credit_notes"][0], "grand_total")), 150)
+
+	def test_treasury_pays_or_rejects(self):
+		from delivery_management.treasury import service as treasury
+
+		si = self.branch_sale([(self.w.pipe, 4, 5)])
+		a = self.give_back(si, {self.w.pipe: (2, 0)}, refund="treasury")
+		b = self.give_back(si, {self.w.pipe: (2, 0)}, refund="treasury")
+		pe = treasury.pay(a["treasury_request"], "Cash", "paid at the office")
+		self.assertEqual(frappe.db.get_value("Treasury Request", a["treasury_request"], ["status", "payment_entry"]),
+			("Paid", pe))
+		self.assertEqual(outstanding(a["credit_note"]), 0)
+		self.assertRaises(frappe.ValidationError, treasury.pay, a["treasury_request"], "Cash")  # once
+		self.assertRaises(frappe.ValidationError, treasury.reject, b["treasury_request"], "")  # a reason
+		treasury.reject(b["treasury_request"], "Customer keeps credit")
+		self.assertEqual(frappe.db.get_value("Treasury Request", b["treasury_request"], "status"), "Rejected")
+		self.assertEqual(outstanding(b["credit_note"]), -10)  # nothing else moves
 
 	def test_not_home_left_and_cancel(self):
 		si, so = self.delivered_order([(self.w.tv, 2, 100)], {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})

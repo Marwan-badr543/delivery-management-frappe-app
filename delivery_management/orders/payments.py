@@ -1,14 +1,9 @@
-"""Customer money outside a sale: a payment on a sale that is still owed, or cash out of
-the customer's credit.
+"""Customer money outside a sale: a payment on a sale that is still owed.
 
 * ``collect``: the customer pays (part of) a sale still owed (an unpaid Order's invoice,
-  ``orders.service``).
-* ``pay_out``: the customer takes in cash the credit that returns left (the Credit
-  Notes still open), oldest first.
-
-Both are Payment Entries. From the POS their Reference No is the cashier's shift, so the
-shift closing counts them (a payment in, a pay-out out of the drawer); on delivery
-(Delivery Schedule page) it is the Delivery Note.
+  ``orders.service``). A Payment Entry: from the POS its Reference No is the cashier's shift,
+  so the shift closing counts it; on delivery (Delivery Schedule page) it is the Delivery Note.
+* A return's credit is paid by the Treasury (``treasury.service``), never at the POS.
 """
 
 from __future__ import annotations
@@ -63,51 +58,9 @@ def open_credit_notes(customer: str, company: str, lock: bool = False) -> list:
 	)
 
 
-def pay_out(customer: str, company: str, amount, mode_of_payment: str, reference_no: str, remarks: str):
-	"""Payment Entry (Pay) giving the customer ``amount`` of their credit in cash."""
-	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
-	from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
-
-	amount = flt(amount, 3)
-	if amount <= 0:
-		frappe.throw(_("Enter an amount greater than zero."))
-	notes = open_credit_notes(customer, company, lock=True)
-	credit = flt(sum(n.credit for n in notes), 3)
-	if amount > credit + EPSILON:
-		frappe.throw(_("The customer has {0} of credit; that is the most that can be paid out.").format(credit),
-			title=_("Not enough credit"))
-	pe = get_payment_entry(SI, notes[0].name)
-	pe.set("references", [])
-	left = amount
-	for note in notes:
-		take = min(note.credit, left)
-		if take <= EPSILON:
-			break
-		# A Credit Note is paid out with a negative allocation (ERPNext's own sign).
-		pe.append("references", {"reference_doctype": SI, "reference_name": note.name, "allocated_amount": -take})
-		left = flt(left - take, 3)
-	pe.mode_of_payment = mode_of_payment
-	pe.paid_from = get_bank_cash_account(mode_of_payment, company)["account"]
-	pe.paid_from_account_currency = frappe.get_cached_value("Account", pe.paid_from, "account_currency")
-	pe.paid_amount = pe.received_amount = amount
-	pe.update({"reference_no": reference_no, "reference_date": nowdate(), "remarks": remarks})
-	pe.flags.ignore_permissions = True
-	pe.insert()
-	pe.submit()
-	return pe
-
-
 def available_credit(customer: str, company: str) -> list[dict]:
-	"""POS Awesome's Customer Credit, each return's credit read from its outstanding amount.
-
-	POS Awesome also subtracts the cash paid out against a return, which ERPNext has
-	already taken off the outstanding amount, so a credit paid out from the drawer would
-	be counted twice. Advances (unallocated payments) are POS Awesome's own.
-	"""
+	"""POS Awesome's Customer Credit. A return's credit is never spent on a new sale (no
+	exchange): the Treasury pays it. Only advances (unallocated payments) are offered."""
 	from posawesome.posawesome.api.payments import get_available_credit
 
-	invoices = frappe.get_all(SI, filters={"outstanding_amount": ["<", 0], "docstatus": 1, "customer": customer,
-		"company": company}, fields=["name", "outstanding_amount", "is_return"], order_by="posting_date, creation")
-	return [{"type": "Invoice", "credit_origin": r.name, "total_credit": -flt(r.outstanding_amount),
-		"credit_to_redeem": 0, "source_type": "Sales Return" if r.is_return else "Sales Invoice"} for r in invoices] + \
-		[r for r in get_available_credit(customer, company) if r["type"] != "Invoice"]
+	return [r for r in get_available_credit(customer, company) if r["type"] != "Invoice"]

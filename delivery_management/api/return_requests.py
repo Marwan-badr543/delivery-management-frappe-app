@@ -28,7 +28,7 @@ def _require_viewer():
 
 @frappe.whitelist()
 def get_setup():
-	return {"office": pickup.is_office(), "stock": pickup._has(pickup.STOCK_ROLES), "refund_modes": pickup.refund_modes(),
+	return {"office": pickup.is_office(), "stock": pickup._has(pickup.STOCK_ROLES),
 		"areas": frappe.get_all("Delivery Area", filters={"enabled": 1}, pluck="name", order_by="name")}
 
 
@@ -54,11 +54,41 @@ def get_sale(invoice):
 	"""What of this sale can come back: each line with ``max_return`` and its serials."""
 	pickup.require_office()
 	sale = service.get_sale(invoice)
+	# Not delivered yet (in the store, or on a car): cancelled, not picked up.
+	sale["cancel_lines"] = [line for line in sale["lines"] if not sale["update_stock"]
+		and (line.get("max_cancel", 0) > 0 or line.get("with_driver", 0) > 0)]
 	sale["lines"] = [line for line in sale["lines"] if line.get("max_return", 0) > 0]
+	sale["modes"] = frappe.get_all("Mode of Payment", filters={"enabled": 1}, pluck="name", order_by="name")
 	# an AC goes back with an AC Tech on an AC day, the rest with a driver in a slot
 	for line, own in zip(sale["lines"], profile_lines([[{"item_code": l["item_code"], "qty": 1}] for l in sale["lines"]])):
 		line["is_ac"] = bool(own.ac_units)
 	return sale
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_order(data):
+	"""The customer cancels goods not delivered yet on the phone: the order's documents are
+	returned like a POS return (no PIN, no drawer); if he paid, a Treasury Request pays him back."""
+	from delivery_management.api.drivers import _with_full_rights
+	from delivery_management.orders.service import quiet_messages
+
+	pickup.require_office()
+	data = _json(data)
+	data["lines"] = [{"si_detail": r["si_detail"], "cancelled_qty": r["qty"]} for r in data.get("lines") or []]
+	# Customer Service may not have the desk rights on invoices: the access was checked above.
+	with quiet_messages(), _with_full_rights() as user:
+		data["requested_by"] = user
+		return service.make_return(data, source="Customer Service")
+
+
+@frappe.whitelist(methods=["POST"])
+def tell_driver(sales_order, lines, note=None):
+	"""Goods on a car the customer cancels (``lines``: ``[{so_detail, qty}]``): the driver takes
+	them off the note; he is told on Telegram."""
+	from delivery_management.returns import recall
+
+	pickup.require_office()
+	return {"told": recall.tell_driver(sales_order, _json(lines), note)}
 
 
 @frappe.whitelist()
@@ -129,9 +159,9 @@ def get_detail(name):
 		"book": office and is_open, "cancel": office and is_open,
 		"assign": asg.can_manage() and req.kind == pickup.AC and req.status in (pickup.BOOKED, pickup.ASSIGNED),
 		"collect": req.status == pickup.ASSIGNED and (mine or asg.can_manage()),
-		"receive": req.status == pickup.COLLECTED and pickup._has(pickup.STOCK_ROLES),
+		"receive": pickup._has(pickup.STOCK_ROLES) and (req.status == pickup.COLLECTED
+			or (req.kind == pickup.AC and req.status == pickup.ASSIGNED)),
 	}
-	row["refund_modes"] = pickup.refund_modes() if row["can"]["collect"] else []
 	return row
 
 
@@ -156,30 +186,29 @@ def not_home(name, note=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def collect(name, lines, took_money=0, refund_mode=None, signature=None):
-	return pickup.collect(name, _json(lines), took_money, refund_mode, signature)
+def collect(name, lines):
+	return pickup.collect(name, _json(lines))
 
 
 # ---------------------------------------------------------------- Goods in Transit / Stock Keeper
 
 
 @frappe.whitelist()
-def get_in_transit(search=None, driver=None):
-	"""Collected pickups: their goods are in the Transit store until the stock keeper scans them in."""
+def get_in_transit(search=None, driver=None, kind=None):
+	"""Pickups on the way to the stock keeper, who accepts or refuses each item: goods once
+	collected; an AC as soon as its AC Tech is assigned (Stock Keeper, AC returns tab)."""
 	_require_viewer()
+	if kind == pickup.AC:
+		return pickup.listing([pickup.ASSIGNED, pickup.COLLECTED], search, driver=driver or None, limit=200,
+			order_by="ac_date asc", kind=pickup.AC)["rows"]
 	return pickup.listing([pickup.COLLECTED], search, driver=driver or None, limit=200,
-		order_by="collected_on asc")["rows"]
-
-
-@frappe.whitelist()
-def receive_lines(name):
-	pickup.require_stock()
-	return pickup.stock_lines(frappe.get_doc(pickup.RR, name))
+		order_by="collected_on asc", kind=kind or None)["rows"]
 
 
 @frappe.whitelist(methods=["POST"])
-def receive(name, scans=None):
-	return pickup.receive(name, _json(scans) or {})
+def receive(name, decisions):
+	"""``decisions``: ``[{si_detail, decision (Accepted / Damaged / Refused), serial_nos, reason}]``."""
+	return pickup.receive(name, _json(decisions) or [])
 
 
 # ---------------------------------------------------------------- rows for the order lists

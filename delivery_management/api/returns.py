@@ -1,8 +1,8 @@
-"""Endpoints of the POS Return / Exchange screen (``public/js/pos_returns.bundle.js``).
+"""Endpoints of the POS Return screen (``public/js/pos_returns.bundle.js``).
 
 The cashier must be a user of the POS Profile; the documents are then made for them:
 a return by ``returns.service`` (Credit Note, Return Delivery Note), a customer's
-payment or credit paid out by ``orders.payments`` (Payment Entry in the cashier's shift).
+payment by ``orders.payments`` (Payment Entry in the cashier's shift).
 """
 
 import json
@@ -63,6 +63,7 @@ def get_sale(pos_profile, invoice):
 	if sale["company"] != profile.company:
 		frappe.throw(_("Invoice {0} belongs to another company.").format(invoice))
 	sale["store"] = profile.warehouse  # goods come back into this branch only
+	sale["modes"] = frappe.get_all("Mode of Payment", filters={"enabled": 1}, pluck="name", order_by="name")
 	sale["history"] = _history(sale)
 	return sale
 
@@ -98,6 +99,26 @@ def _history(sale) -> dict:
 	for c in credits:
 		c.made_by = frappe.utils.get_fullname(c.pop("owner"))
 	return {"notes": notes, "credit_notes": credits}
+
+
+@frappe.whitelist(methods=["POST"])
+def check_return(pos_profile, data):
+	"""Before the last step: does this return need the manager's PIN, and why."""
+	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
+	_profile(pos_profile)
+	sale = service.get_sale(data.sales_invoice)
+	service._plan(sale, data.lines or [])
+	return {"needs_pin": service.needs_pin(sale, data.lines or [])}
+
+
+@frappe.whitelist(methods=["POST"])
+def tell_driver(pos_profile, sales_order, lines, note=None):
+	"""Goods on a car the customer cancels (``lines``: ``[{so_detail, qty}]``): the driver takes
+	them off the note; he is told on Telegram."""
+	from delivery_management.returns import recall
+
+	_profile(pos_profile)
+	return {"told": recall.tell_driver(sales_order, frappe.parse_json(lines) if isinstance(lines, str) else lines, note)}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -171,17 +192,6 @@ def collect_payment(data):
 		frappe.throw(_("Invoice {0} is not a sale of this company.").format(data.invoice))
 	return _once(data.request_id, lambda: payments.collect(data.invoice, data.amount, _mode(profile, data),
 		service.open_shift(profile.name), _("Paid at the POS ({0})").format(data.notes or data.invoice)))
-
-
-@frappe.whitelist(methods=["POST"])
-def pay_out_credit(data):
-	"""The customer takes (part of) their credit in cash, from the cashier's drawer."""
-	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
-	profile = _profile(data.pos_profile)
-	if not (data.reason or "").strip():
-		frappe.throw(_("Write why the credit is paid out."))
-	return _once(data.request_id, lambda: payments.pay_out(data.customer, profile.company, data.amount,
-		_mode(profile, data), service.open_shift(profile.name), _("Credit paid out at the POS: {0}").format(data.reason)))
 
 
 @frappe.whitelist()

@@ -1,0 +1,22 @@
+{
+ "actions": [],
+ "creation": "2026-12-31 15:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["driver", "telegram_username"],
+ "fields": [
+  {"fieldname": "driver", "fieldtype": "Link", "label": "Driver / AC Tech", "options": "User", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "telegram_username", "fieldtype": "Data", "label": "Telegram Username", "reqd": 1, "in_list_view": 1,
+   "description": "Without @. The driver must send any message to the bot once, so the bot knows his chat."}
+ ],
+ "istable": 1,
+ "modified": "2026-12-31 15:00:00",
+ "modified_by": "Administrator",
+ "module": "Delivery Management",
+ "name": "Delivery Driver Telegram",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

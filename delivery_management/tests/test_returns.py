@@ -43,6 +43,9 @@ def store_reserved(item_code, wh):
 	return flt(frappe.db.get_value("Bin", {"item_code": item_code, "warehouse": wh}, "reserved_qty"))
 
 
+PIN = "4321"
+
+
 class ReturnsTestCase(DeliveryTestCase):
 	def setUp(self):
 		super().setUp()
@@ -55,6 +58,9 @@ class ReturnsTestCase(DeliveryTestCase):
 		self.use_cars(self.w.main, self.w.branch)
 		self.delivery = {"area": self.area, "block_no": "305", "road_no": "512", "building_no": "1102",
 			**self.car_time(self.slot_date), "ac_date": str(add_days(self.slot_date, 1))}
+		from frappe.utils.password import set_encrypted_password
+
+		set_encrypted_password("POS Profile", self.w.pos_profile, PIN, "dm_return_pin")
 		self.stock_gap_before = self.stock_gap()
 		self.reserved_before = store_reserved(self.w.tv, self.w.main)
 
@@ -102,11 +108,11 @@ class ReturnsTestCase(DeliveryTestCase):
 				spec = lines[line["item_code"]]
 				req.append({"si_detail": line["si_detail"], "returned_qty": spec[0], "cancelled_qty": spec[1],
 					"serial_nos": spec[2] if len(spec) > 2 else None})
-		data = {"sales_invoice": invoice, "pos_profile": self.w.pos_profile, "lines": req, **extra}
+		data = {"sales_invoice": invoice, "pos_profile": self.w.pos_profile, "lines": req, "pin": PIN, **extra}
 		if refund == "all":
-			data["refund_all"] = 1
-		else:
-			data["refund_amount"] = refund
+			data["refund_way"] = "cash"
+		else:  # the Treasury pays it
+			data.update(refund_way="treasury", treasury_note=data.get("treasury_note") or "test", refund_mode="Cash")
 		return returns.make_return(data)
 
 	# ------------------------------------------------------------------ checks
@@ -140,7 +146,7 @@ class ReturnsTestCase(DeliveryTestCase):
 		return sum(flt(p.expected_amount) for p in closing.payment_reconciliation if p.mode_of_payment == "Cash")
 
 	def available_credit(self):
-		"""Customer Credit as POS Awesome offers it (its endpoint is replaced by the app's)."""
+		"""Customer Credit as POS Awesome offers it: return credit is never offered (the Treasury pays it)."""
 		return flt(sum(r["total_credit"] for r in api.get_available_credit(self.customer, self.w.company.name)), 3)
 
 
@@ -180,32 +186,22 @@ class TestBranchReturn(ReturnsTestCase):
 		self.assertEqual(stock(self.w.pipe, self.w.branch), 5)
 		self.assertEqual(returns.get_sale(si)["lines"][0]["max_return"], 0)
 
-	def test_keep_as_credit_then_exchange_pays_only_the_difference(self):
+	def test_treasury_refund_leaves_the_drawer_alone(self):
 		si = self.branch_sale([(self.w.pipe, 2, 5)])
 		cash_before = self.expected_cash()
-		result = self.give_back(si, {self.w.pipe: (2, 0)}, refund=0, reason="Exchange")
+		result = self.give_back(si, {self.w.pipe: (2, 0)}, refund="treasury", treasury_note="Wants Benefit")
 		self.assertEqual((result["refunded_amount"], result["credit_amount"]), (0, 10))
-		self.assertEqual((balance(self.customer), self.available_credit()), (-10, 10))
 		self.assertEqual(self.expected_cash(), cash_before)  # no cash moved
+		self.assertEqual((balance(self.customer), self.available_credit()), (-10, 0))  # never offered in the POS
+		tr = frappe.get_doc("Treasury Request", result["treasury_request"])
+		self.assertEqual((tr.status, tr.source, tr.amount, tr.credit_note, tr.note), ("Pending", "POS Return", 10,
+			result["credit_note"], "Wants Benefit"))
 
-		# The new sale uses the credit (POS Awesome "Customer Credit"); cash only for the rest.
-		invoice = self.w.draft_invoice([(self.w.tv, 1, 100)])
-		invoice["payments"][0]["amount"] = 90
-		data = dict(DATA, redeemed_customer_credit=10, customer_credit_dict=[{"type": "Invoice",
-			"credit_origin": result["credit_note"], "total_credit": 10, "credit_to_redeem": 10}])
-		new = service.submit_pos_invoice(invoice, data, {})["name"]
-		self.assertEqual((outstanding(new), outstanding(result["credit_note"]), balance(self.customer)), (0, 0, 0))
-		self.assertEqual(self.expected_cash(), cash_before + 90)
-
-	def test_part_refund_part_credit(self):
-		si = self.branch_sale([(self.w.pipe, 4, 5)])
-		result = self.give_back(si, {self.w.pipe: (4, 0)}, refund=15)
-		self.assertEqual((result["refunded_amount"], result["credit_amount"]), (15, 5))
-		self.assertEqual((balance(self.customer), self.available_credit()), (-5, 5))
-
-	def test_refund_never_more_than_the_return(self):
+	def test_treasury_refund_needs_a_note(self):
 		si = self.branch_sale([(self.w.pipe, 2, 5)])
-		self.assertRaisesRegex(frappe.ValidationError, "at most", self.give_back, si, {self.w.pipe: (1, 0)}, refund=6)
+		self.assertRaisesRegex(frappe.ValidationError, "note", returns.make_return, {"sales_invoice": si,
+			"pos_profile": self.w.pos_profile, "pin": PIN, "refund_way": "treasury", "lines": [
+				{"si_detail": returns.get_sale(si)["lines"][0]["si_detail"], "returned_qty": 1}]})
 
 	def test_serial_must_be_one_sold_on_this_sale(self):
 		si = self.branch_sale([(self.w.tv, 1, 100)])
@@ -343,8 +339,7 @@ class TestOrderReturn(ReturnsTestCase):
 		payments.collect(si, 40, "Cash", "x", "deposit")
 		self.deliver(so, {self.w.tv: ["_DMTV-M-1"]})
 		self.assertEqual(balance(self.customer), 60)
-		self.assertRaisesRegex(frappe.ValidationError, "at most", self.give_back, si, {self.w.tv: (1, 0)}, refund=100)
-		result = self.give_back(si, {self.w.tv: (1, 0)}, refund=40)
+		result = self.give_back(si, {self.w.tv: (1, 0)})
 		self.assertEqual((result["cleared_amount"], result["refunded_amount"]), (60, 40))
 		self.assertEqual((balance(self.customer), outstanding(si), outstanding(result["credit_note"])), (0, 0, 0))
 
@@ -444,39 +439,6 @@ class TestInvoiceAcTech(ReturnsTestCase):
 		self.assertEqual(tech_of(), (None, None, None))
 
 
-class TestExchange(ReturnsTestCase):
-	"""Return with the money kept as credit, then a new sale paid (partly) with it."""
-
-	def credit(self):
-		si = self.branch_sale([(self.w.pipe, 2, 5)])
-		return self.give_back(si, {self.w.pipe: (2, 0)}, refund=0)["credit_note"]
-
-	def with_credit(self, credit_note, amount):
-		return dict(DATA, redeemed_customer_credit=amount, customer_credit_dict=[{"type": "Invoice",
-			"credit_origin": credit_note, "total_credit": amount, "credit_to_redeem": amount}])
-
-	def test_exchange_into_a_paid_delivery_order(self):
-		cn = self.credit()
-		invoice = self.w.draft_invoice([(self.w.tv, 1, 100)])
-		invoice["payments"][0]["amount"] = 90
-		result = service.submit_pos_order(invoice, self.with_credit(cn, 10), self.delivery)
-		self.assertEqual((outstanding(result["name"]), outstanding(cn), balance(self.customer)), (0, 0, 0))
-
-	def test_exchange_into_an_order_paid_on_delivery(self):
-		cn = self.credit()
-		invoice = self.w.draft_invoice([(self.w.tv, 1, 100)])
-		result = service.submit_pos_order(invoice, self.with_credit(cn, 10), self.delivery, unpaid=True)
-		self.assertEqual((outstanding(result["name"]), outstanding(cn), balance(self.customer)), (90, 0, 90))
-
-	def test_credit_bigger_than_the_new_sale(self):
-		cn = self.credit()
-		invoice = self.w.draft_invoice([(self.w.pipe, 1, 5)])
-		invoice["payments"][0]["amount"] = 0
-		result = service.submit_pos_invoice(invoice, self.with_credit(cn, 5), {})
-		self.assertEqual((outstanding(result["name"]), outstanding(cn), balance(self.customer)), (0, -5, -5))
-		self.assertEqual(self.available_credit(), 5)
-
-
 class TestStoreReservation(ReturnsTestCase):
 	"""Goods given back are not reserved for the order any more (Bin reserved qty, what the
 	store sees), while the rest of the order stays reserved."""
@@ -524,8 +486,7 @@ class TestStoreReservation(ReturnsTestCase):
 
 
 class TestCustomerMoney(ReturnsTestCase):
-	"""Money at the till outside a sale: a payment on what a customer owes, and their
-	credit paid out in cash. Both are in the cashier's shift."""
+	"""Money at the till outside a sale: a payment on what a customer owes, in the cashier's shift."""
 
 	def money(self, method, **data):
 		data = {"pos_profile": self.w.pos_profile, "request_id": frappe.generate_hash(), **data}
@@ -541,30 +502,6 @@ class TestCustomerMoney(ReturnsTestCase):
 		self.assertRaisesRegex(frappe.ValidationError, "cannot be greater", self.money, "collect_payment",
 			invoice=si, amount=41)
 
-	def test_credit_paid_out_later_from_the_drawer(self):
-		si = self.branch_sale([(self.w.pipe, 4, 5)])
-		cn = self.give_back(si, {self.w.pipe: (4, 0)}, refund=0)["credit_note"]
-		self.assertEqual(api.get_customer_money(self.w.pos_profile, self.customer)["credit"], 20)
-		cash = self.expected_cash()
-		self.assertRaisesRegex(frappe.ValidationError, "why", self.money, "pay_out_credit", customer=self.customer,
-			amount=15)
-		out = self.money("pay_out_credit", customer=self.customer, amount=15, reason="Came back next day")
-		self.assertEqual(out["payment_type"], "Pay")
-		self.assertEqual((outstanding(cn), balance(self.customer), self.available_credit()), (-5, -5, 5))
-		self.assertEqual(self.expected_cash(), cash - 15)
-		self.assertRaisesRegex(frappe.ValidationError, "most that can be paid out", self.money, "pay_out_credit",
-			customer=self.customer, amount=6, reason="again")
-		self.assert_balanced(out["payment_entry"])
-
-	def test_pay_out_takes_the_oldest_credit_first(self):
-		for qty in (1, 2):
-			si = self.branch_sale([(self.w.pipe, qty, 5)])
-			self.give_back(si, {self.w.pipe: (qty, 0)}, refund=0)
-		notes = payments.open_credit_notes(self.customer, self.w.company.name)
-		self.money("pay_out_credit", customer=self.customer, amount=8, reason="cash")
-		self.assertEqual([outstanding(n.name) for n in notes], [0, -7])  # 5 then 10 of credit
-		self.assertEqual(self.available_credit(), 7)
-
 	def test_retried_request_pays_once(self):
 		si, so = self.order([(self.w.tv, 1, 100)], unpaid=True)
 		request_id = frappe.generate_hash()
@@ -572,3 +509,117 @@ class TestCustomerMoney(ReturnsTestCase):
 		frappe.db.after_commit.run()  # what a committed request leaves behind
 		again = self.money("collect_payment", invoice=si, amount=30, request_id=request_id)
 		self.assertEqual((first["payment_entry"], outstanding(si)), (again["payment_entry"], 70))
+
+
+class TestReturnRules(ReturnsTestCase):
+	"""The PIN, the Customer Service cancel, the delivery charge and goods already on a car."""
+
+	def line(self, si, item):
+		return next(l for l in returns.get_sale(si)["lines"] if l["item_code"] == item)
+
+	def test_pin_only_for_big_items_or_old_sales(self):
+		frappe.db.set_value("Item", self.w.pipe, "dm_small_item", 1)
+		frappe.db.set_value("Item", self.w.tv, "dm_small_item", 0)
+		si = self.branch_sale([(self.w.tv, 1, 100), (self.w.pipe, 2, 5)])
+		pipe = {"si_detail": self.line(si, self.w.pipe)["si_detail"], "returned_qty": 1}
+		tv = {"si_detail": self.line(si, self.w.tv)["si_detail"], "returned_qty": 1,
+			"serial_nos": self.line(si, self.w.tv)["serial_nos"]}
+		base = {"sales_invoice": si, "pos_profile": self.w.pos_profile, "refund_way": "cash"}
+		returns.make_return({**base, "lines": [pipe]})  # small item, new sale: no PIN
+		self.assertRaisesRegex(frappe.ValidationError, "Wrong PIN", returns.make_return, {**base, "lines": [tv]})
+		self.assertRaisesRegex(frappe.ValidationError, "Wrong PIN", returns.make_return, {**base, "lines": [tv], "pin": "1"})
+		returns.make_return({**base, "lines": [tv], "pin": PIN})
+		# Older than 48 hours: even a small item needs the PIN.
+		frappe.db.set_value("Sales Invoice", si, "creation", add_days(nowdate(), -3))
+		self.assertTrue(returns.needs_pin(returns.get_sale(si), [pipe]))
+
+	def test_customer_service_cancel_goes_to_the_treasury(self):
+		si, so = self.order([(self.w.tv, 3, 100)])
+		self.deliver(so, {self.w.tv: ["_DMTV-M-1"]}, qty={self.w.tv: 1})
+		data = {"sales_invoice": si, "treasury_note": "Wants it by Benefit", "refund_mode": "Cash",
+			"lines": [{"si_detail": self.line(si, self.w.tv)["si_detail"], "cancelled_qty": 1}]}
+		bad = {**data, "lines": [{**data["lines"][0], "returned_qty": 1, "cancelled_qty": 0, "serial_nos": ["_DMTV-M-1"]}]}
+		self.assertRaisesRegex(frappe.ValidationError, "pickup", returns.make_return, bad, source="Customer Service")
+		cash = self.expected_cash()
+		result = returns.make_return(data, source="Customer Service")
+		self.assertEqual(self.expected_cash(), cash)  # no drawer
+		tr = frappe.get_doc("Treasury Request", result["treasury_request"])
+		self.assertEqual((tr.source, tr.amount, tr.note), ("Customer Service", 100, "Wants it by Benefit"))
+
+	def test_branch_sale_is_not_cancelled_by_customer_service(self):
+		si = self.branch_sale([(self.w.pipe, 1, 5)])
+		self.assertRaises(frappe.ValidationError, returns.make_return, {"sales_invoice": si, "treasury_note": "x",
+			"lines": [{"si_detail": self.line(si, self.w.pipe)["si_detail"], "cancelled_qty": 1}]},
+			source="Customer Service")
+
+	def test_delivery_charge_refunded_only_when_nothing_is_delivered(self):
+		si, so = self.order([(self.w.tv, 2, 100), (self.w.service, 1, 10)])
+		# One TV cancelled: the trip still happens, the charge stays.
+		part = self.give_back(si, {self.w.tv: (0, 1)})
+		self.assertEqual(part["refunded_amount"], 100)
+		# The last TV cancelled: no trip, the charge comes back on the same Credit Note.
+		rest = self.give_back(si, {self.w.tv: (0, 1)})
+		self.assertEqual(rest["refunded_amount"], 110)
+		self.assertEqual(len(frappe.get_all("Sales Invoice Item", filters={"parent": rest["credit_note"]})), 2)
+		self.assertEqual((outstanding(si), balance(self.customer)), (0, 0))
+		self.assertEqual(self.notes(so), [])
+
+	def test_split_order_keeps_its_charge_when_a_part_was_delivered(self):
+		from delivery_management.orders import split
+		from delivery_management.routes import orders as route_orders
+
+		si, so = self.order([(self.w.tv, 2, 100), (self.w.service, 1, 10)])
+		[first] = self.notes(so)
+		tv_row = next(r.name for r in frappe.get_doc("Delivery Note", first).items if r.item_code == self.w.tv)
+		part = split.split(first, {tv_row: 1}, delivery_date=self.slot_date)
+		route_orders.book_note(part, self.routes.car, self.slot_date, "16:00")
+		deliver_note(part, {self.w.tv: ["_DMTV-M-1"]})  # the part without the charge is delivered
+		result = self.give_back(si, {self.w.tv: (0, 1)})  # the other TV (with the charge) cancelled
+		self.assertEqual(result["refunded_amount"], 100)  # the trip happened: the charge stays
+
+	def test_delivered_order_keeps_its_delivery_charge(self):
+		si, so = self.order([(self.w.tv, 1, 100), (self.w.service, 1, 10)])
+		self.deliver(so, {self.w.tv: ["_DMTV-M-1"]})
+		result = self.give_back(si, {self.w.tv: (1, 0, ["_DMTV-M-1"])})
+		self.assertEqual(result["refunded_amount"], 100)
+
+	def test_goods_on_a_car_the_driver_takes_off(self):
+		from unittest.mock import patch
+
+		from delivery_management.returns import recall
+
+		si, so = self.order([(self.w.tv, 2, 100)])
+		[dn] = self.notes(so)
+		send_out(dn, {self.w.tv: ["_DMTV-M-1", "_DMTV-M-2"]})
+		tv = self.line(si, self.w.tv)
+		self.assertEqual(tv["with_driver"], 2)
+		with patch.object(recall, "_chat_id", return_value="42"), patch.object(recall.frappe, "enqueue") as sent:
+			told = recall.tell_driver(so, [{"so_detail": tv["so_detail"], "qty": 1}], "Customer changed mind")
+			self.assertRaisesRegex(frappe.ValidationError, "Only 1", recall.tell_driver, so,
+				[{"so_detail": tv["so_detail"], "qty": 2}])
+		self.assertEqual(len(told), 1)
+		self.assertIn("× 1", sent.call_args.kwargs["text"])
+		row = frappe.get_doc("Delivery Note", dn).items[0]
+		self.assertEqual(row.dm_take_off_qty, 1)
+		# The driver takes it off at the customer: credited, the mark cleared.
+		frappe.set_user(self.routes.driver)
+		try:
+			r = drivers.take_off_note(dn, [{"dn_detail": row.name, "qty": 1, "serials": ["_DMTV-M-2"]}])
+		finally:
+			frappe.set_user("Administrator")
+		self.assertTrue(r["credit_notes"])
+		self.assertEqual(frappe.db.get_value("Delivery Note Item", row.name, "dm_take_off_qty"), 0)
+
+	def test_history_records_the_real_user_not_administrator(self):
+		from delivery_management.control import log
+
+		cs = user("_dm.hist.cs@example.com", "Customer Service")
+		frappe.set_user(cs)
+		try:
+			with drivers._with_full_rights():
+				self.assertEqual(frappe.session.user, "Administrator")
+				log.add("Order cancelled", note="_dm history check")
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Order Log", {"note": "_dm history check"}, "user"), cs)
+		self.assertFalse(frappe.flags.dm_real_user)

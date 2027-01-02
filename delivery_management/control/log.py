@@ -30,7 +30,7 @@ def add(event: str, *, sales_order=None, sales_invoice=None, delivery_note=None,
 		if sales_invoice else frappe.db.get_value("Issue", support_ticket, ["customer", "customer_name"], as_dict=True) \
 		if support_ticket else None
 	frappe.get_doc({
-		"doctype": LOG, "event": event, "at": now_datetime(), "user": frappe.session.user, "driver": driver,
+		"doctype": LOG, "event": event, "at": now_datetime(),"user": frappe.flags.dm_real_user or frappe.session.user, "driver": driver,
 		"sales_order": sales_order, "sales_invoice": sales_invoice, "delivery_note": delivery_note,
 		"support_ticket": support_ticket, "customer": party and party.customer, "customer_name": party and party.customer_name,
 		"amount": amount, "mode_of_payment": mode_of_payment, "items": items_text(items) if isinstance(items, list) else items,

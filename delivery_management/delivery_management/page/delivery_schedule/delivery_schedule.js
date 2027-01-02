@@ -442,6 +442,7 @@ class DeliverySchedulePage {
 							${i.serial_no ? `<small>${__("Serial")}: ${D.esc(i.serial_no.split("\n").join(", "))}</small>` : ""}
 							${(bundles[i.item_code] || []).map((p) => `<small>• ${D.esc(p.item_name || p.item_code)} × ${p.qty}</small>`).join("")}
 							${i.returned_qty > 0 ? `<small class="dd-no">${__("Returned")}: ${i.returned_qty} · ${__("Received")}: ${i.qty - i.returned_qty}</small>` : ""}
+							${i.take_off_qty > 0 ? `<small class="dd-pill dd-pill-red">${__("Customer cancelled: take off {0}", [i.take_off_qty])}</small>` : ""}
 						</div><b>× ${i.qty - (i.returned_qty || 0)}</b></div>`).join("")}</div></div>
 					<div class="dd-box"><h5>${__("Payment")}</h5>
 						<div class="dd-kv">
@@ -612,10 +613,11 @@ class DeliverySchedulePage {
 		const hasSn = (i) => (i.serials || []).some((g) => g.serials.length);
 		const $body = d.fields_dict.body.$wrapper.html(`<p class="text-muted small">${__("The customer signs only for what stays. Tick the serials that come back; enter a quantity only for items without serials.")}</p>
 			<div class="dd-items">${o.items.map((i) => `<div class="dd-item"><div><b>${D.esc(i.item_name || i.item_code)}</b> × ${i.qty}
+				${i.take_off_qty > 0 ? `<small class="dd-pill dd-pill-red">${__("Customer cancelled: take off {0}", [i.take_off_qty])}</small>` : ""}
 				${(i.serials || []).map((g) => `<small>${D.esc(g.item_code)}: ${g.serials.map((sn) => `<label style="margin-right:10px;font-weight:normal">
 					<input type="checkbox" data-back-sn="${D.esc(i.name)}" value="${D.esc(sn)}"> ${D.esc(sn)}</label>`).join("")}</small>`).join("")}</div>
 				<input type="number" class="form-control input-xs" style="width:90px" min="0" max="${i.qty}" step="1"
-					data-back-qty="${D.esc(i.name)}" value="0" ${hasSn(i) ? `readonly tabindex="-1" title="${__("Set by the serials ticked")}"` : ""}></div>`).join("")}</div>`);
+data-back-qty="${D.esc(i.name)}" value="${hasSn(i) ? 0 : (i.take_off_qty || 0)}" ${hasSn(i) ? `readonly tabindex="-1" title="${__("Set by the serials ticked")}"` : ""}></div>`).join("")}</div>`);
 		$body.on("change", "[data-back-sn]", (e) => {
 			const row = o.items.find((i) => i.name === e.currentTarget.dataset.backSn);
 			// A bundle has one serial per component per unit: the units back are the most ticked in one component.

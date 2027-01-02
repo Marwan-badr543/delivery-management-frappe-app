@@ -35,12 +35,15 @@ class TestSalesDashboard(OrdersTestCase):
 		self.assertIn(dashboard.ONLINE, areas2)
 
 	def test_partly_returned_sale_still_counts_less_the_return(self):
+		from frappe.utils.password import set_encrypted_password
+
 		from delivery_management.returns import service as returns
 
+		set_encrypted_password("POS Profile", self.w.pos_profile, "4321", "dm_return_pin")
 		status, areas, top = self.counts()
 		name = self.sell([(self.w.tv, 2, 100)])
 		line = returns.get_sale(name)["lines"][0]
-		returns.make_return({"sales_invoice": name, "pos_profile": self.w.pos_profile, "refund_all": 1,
+		returns.make_return({"sales_invoice": name, "pos_profile": self.w.pos_profile, "refund_way": "cash", "pin": "4321",
 			"lines": [{"si_detail": line["si_detail"], "returned_qty": 1, "serial_nos": line["serial_nos"][:1]}]})
 		_status2, areas2, top2 = self.counts()
 		self.assertEqual(areas2[self.w.pos_profile] - areas.get(self.w.pos_profile, 0), 1)
